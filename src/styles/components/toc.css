@@ -1,0 +1,53 @@
+/* 目次。本文の右レール（デスクトップ）と本文前のボックス（モバイル）。 */
+
+@layer components {
+  nav[aria-labelledby="toc-title"] {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--muted);
+    font-size: var(--font-size-ui);
+    line-height: 1.6;
+
+    ol {
+      display: grid;
+      gap: 0.2em;
+      padding: 0;
+      list-style: none;
+    }
+
+    li[data-depth="3"] {
+      padding-inline-start: 0.9em;
+      font-size: 0.95em;
+    }
+
+    a {
+      display: block;
+      padding-block: 0.14em;
+      color: inherit;
+      text-decoration: none;
+
+      &:hover,
+      &[aria-current="location"] {
+        color: var(--ink);
+      }
+
+      &[aria-current="location"] {
+        font-weight: 600;
+      }
+    }
+  }
+
+  nav[aria-labelledby="toc-title"] > h2 {
+    --label-spacing: 0.14em;
+    margin-block-end: var(--space-2);
+  }
+
+  nav[aria-labelledby="toc-title"] {
+    a:hover {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+  }
+}

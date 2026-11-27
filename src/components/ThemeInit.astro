@@ -1,0 +1,19 @@
+---
+import { PALETTES, PALETTE_STORAGE_KEY } from "../lib/appearance";
+
+const paletteIds = PALETTES.map((palette) => palette.id);
+---
+
+<script
+	is:inline
+	define:vars={{ paletteIds, storageKey: PALETTE_STORAGE_KEY }}
+>
+	(() => {
+		try {
+			const stored = localStorage.getItem(storageKey);
+			if (stored && paletteIds.includes(stored)) {
+				document.documentElement.dataset.palette = stored;
+			}
+		} catch {}
+	})();
+</script>

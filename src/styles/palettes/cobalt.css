@@ -1,0 +1,105 @@
+/* scrapbox.io/saqula/settings-theme-my の #1463E4 / #D6D7DC。青と銀だけ、影なし。 */
+@layer base {
+  :root[data-palette="cobalt"] {
+    --co-paper: #d6d7dc;
+    --co-paper-raised: #dcdde2;
+    --co-paper-soft: #c9cbd2;
+    --co-ink: #10306b;
+    --co-grey: #46557a;
+    --co-line: #aeb3c2;
+    --co-line-strong: #1463e4;
+    --co-blue: #0f4fbe;
+    --co-blue-bright: #1463e4;
+    --co-blue-soft: #c3d3f4;
+    --co-red: #b83228;
+    --co-code: #e2e3e7;
+
+    --co-syn-comment: #6b7a99;
+    --co-syn-keyword: #0f4fbe;
+    --co-syn-string: #0f6b57;
+    --co-syn-number: #a13a00;
+    --co-syn-function: #5a3ec8;
+    --co-syn-type: #8a4b00;
+    --co-syn-variable: #10306b;
+    --co-syn-constant: #a13a5a;
+    --co-syn-punctuation: #46557a;
+    --co-syn-operator: #0f4fbe;
+    --co-syn-tag: #a13a5a;
+    --co-syn-attribute: #0f4fbe;
+    --co-syn-property: #0f4fbe;
+    --co-syn-meta: #6b7a99;
+
+    @media (prefers-color-scheme: dark) {
+      --co-paper: #15171c;
+      --co-paper-raised: #1b1e24;
+      --co-paper-soft: #22262d;
+      --co-ink: #d6d7dc;
+      --co-grey: #9aa3b5;
+      --co-line: #333844;
+      --co-line-strong: #5b9cff;
+      --co-blue: #5b9cff;
+      --co-blue-bright: #7db1ff;
+      --co-blue-soft: #1d2b44;
+      --co-red: #ff7a7a;
+      --co-code: #1b1e24;
+
+      --co-syn-comment: #7f8aa3;
+      --co-syn-keyword: #7db1ff;
+      --co-syn-string: #86d3b6;
+      --co-syn-number: #ffb86b;
+      --co-syn-function: #c9b0ff;
+      --co-syn-type: #ffd479;
+      --co-syn-variable: #d6d7dc;
+      --co-syn-constant: #ff9db0;
+      --co-syn-punctuation: #9aa3b5;
+      --co-syn-operator: #7db1ff;
+      --co-syn-tag: #ff9db0;
+      --co-syn-attribute: #7db1ff;
+      --co-syn-property: #7db1ff;
+      --co-syn-meta: #7f8aa3;
+    }
+  }
+
+  :root[data-palette="cobalt"] {
+    --base: var(--co-paper);
+    --surface: var(--co-paper-raised);
+    --surface-muted: var(--co-paper-soft);
+    --ink: var(--co-ink);
+    --muted: var(--co-grey);
+    --line: var(--co-line);
+    --line-strong: var(--co-line-strong);
+
+    --primary: var(--co-blue);
+    --on-primary: #f4f5f8;
+    --primary-soft: var(--co-blue-soft);
+    --primary-bright: var(--co-blue-bright);
+    --on-primary-bright: #f4f5f8;
+
+    --danger: var(--co-red);
+    --link: var(--co-blue);
+
+    --syntax-bg: var(--co-code);
+    --syntax-text: var(--co-ink);
+    --syntax-comment: var(--co-syn-comment);
+    --syntax-keyword: var(--co-syn-keyword);
+    --syntax-string: var(--co-syn-string);
+    --syntax-number: var(--co-syn-number);
+    --syntax-function: var(--co-syn-function);
+    --syntax-type: var(--co-syn-type);
+    --syntax-variable: var(--co-syn-variable);
+    --syntax-constant: var(--co-syn-constant);
+    --syntax-punctuation: var(--co-syn-punctuation);
+    --syntax-operator: var(--co-syn-operator);
+    --syntax-tag: var(--co-syn-tag);
+    --syntax-attribute: var(--co-syn-attribute);
+    --syntax-property: var(--co-syn-property);
+    --syntax-meta: var(--co-syn-meta);
+
+    --shadow: none;
+
+    @media (prefers-color-scheme: dark) {
+      --on-primary: #0c1424;
+      --on-primary-bright: #0c1424;
+    }
+  }
+}

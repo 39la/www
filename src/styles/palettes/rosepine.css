@@ -1,0 +1,94 @@
+/* Rose Pine。ライトは Dawn、ダークは Rose Pine。https://rosepinetheme.com/palette */
+@layer base {
+  :root[data-palette="rosepine"] {
+    --rp-base: #faf4ed;
+    --rp-surface: #fffaf3;
+    --rp-overlay: #f2e9e1;
+    --rp-muted: #9893a5;
+    --rp-subtle: #797593;
+    --rp-text: #575279;
+    --rp-love: #b4637a;
+    --rp-gold: #ea9d34;
+    --rp-rose: #d7827e;
+    --rp-pine: #286983;
+    --rp-foam: #56949f;
+    --rp-iris: #907aa9;
+    --rp-highlight-low: #f4ede8;
+    --rp-highlight-med: #dfdad9;
+    --rp-highlight-high: #cecacd;
+
+    @media (prefers-color-scheme: dark) {
+      --rp-base: #191724;
+      --rp-surface: #1f1d2e;
+      --rp-overlay: #26233a;
+      --rp-muted: #6e6a86;
+      --rp-subtle: #908caa;
+      --rp-text: #e0def4;
+      --rp-love: #eb6f92;
+      --rp-gold: #f6c177;
+      --rp-rose: #ebbcba;
+      --rp-pine: #31748f;
+      --rp-foam: #9ccfd8;
+      --rp-iris: #c4a7e7;
+      --rp-highlight-low: #21202e;
+      --rp-highlight-med: #403d52;
+      --rp-highlight-high: #524f67;
+    }
+  }
+
+  :root[data-palette="rosepine"] {
+    --base: var(--rp-base);
+    --surface: var(--rp-surface);
+    --surface-muted: var(--rp-overlay);
+    --ink: var(--rp-text);
+    /* Dawn の subtle は補助文には薄いので、text を混ぜて 4.5 近くまで上げる */
+    --muted: color-mix(in oklab, var(--rp-subtle) 62%, var(--rp-text));
+    --line: var(--rp-highlight-med);
+    --line-strong: var(--rp-highlight-high);
+
+    --primary: var(--rp-pine);
+    --on-primary: #ffffff;
+    --primary-soft: var(--rp-overlay);
+
+    --danger: var(--rp-love);
+    --link: var(--rp-pine);
+
+    --syntax-bg: var(--rp-overlay);
+    --syntax-text: var(--rp-text);
+    --syntax-comment: var(--rp-muted);
+    --syntax-keyword: var(--rp-pine);
+    --syntax-string: var(--rp-love);
+    --syntax-number: var(--rp-rose);
+    --syntax-function: var(--rp-foam);
+    --syntax-type: var(--rp-iris);
+    --syntax-variable: var(--rp-text);
+    --syntax-constant: var(--rp-love);
+    --syntax-punctuation: var(--rp-subtle);
+    --syntax-operator: var(--rp-pine);
+    --syntax-tag: var(--rp-love);
+    --syntax-attribute: var(--rp-gold);
+    --syntax-property: var(--rp-foam);
+    --syntax-meta: var(--rp-muted);
+
+    --shadow: 0 1px 2px rgb(87 82 121 / 0.08), 0 10px 30px rgb(87 82 121 / 0.06);
+
+    @media (prefers-color-scheme: dark) {
+      --primary: var(--rp-rose);
+      --on-primary: var(--rp-base);
+      --link: var(--rp-rose);
+
+      --syntax-keyword: var(--rp-foam);
+      --syntax-string: var(--rp-gold);
+      --syntax-number: var(--rp-rose);
+      --syntax-function: var(--rp-iris);
+      --syntax-type: var(--rp-iris);
+      --syntax-constant: var(--rp-love);
+      --syntax-operator: var(--rp-foam);
+      --syntax-tag: var(--rp-love);
+      --syntax-attribute: var(--rp-gold);
+      --syntax-property: var(--rp-foam);
+
+      --shadow: 0 1px 2px rgb(0 0 0 / 0.28), 0 10px 30px rgb(0 0 0 / 0.18);
+    }
+  }
+}

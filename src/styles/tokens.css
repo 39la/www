@@ -1,0 +1,267 @@
+/* 全体で共有する尺度とUIトークン。色の意味名は colors.css、色の生値は palettes/ が持つ。
+   ブレークポイント: 44rem（詰め）/ 64rem（目次2カラム）/ 32rem（カードの文字サイズ）。 */
+@layer base {
+  :root {
+    color-scheme: light dark;
+
+    /* 欧文より和文を優先する。Latin も和文フォントのものを使う。 */
+    --font-sans:
+      "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP",
+      "Helvetica Neue", Arial, sans-serif;
+    --font-mono:
+      "SFMono-Regular", "Cascadia Mono", Consolas, "Liberation Mono", Menlo, ui-monospace, monospace;
+
+    --font-size-body: clamp(1rem, 0.97rem + 0.1vw, 1.0625rem);
+    --font-size-small: 0.9rem;
+    --font-size-ui: 0.85rem;
+    --font-size-label: 0.7rem;
+
+    /* 見出しのスケール。plain（装飾なし）でも階層が読める差を保つ。 */
+    --text-h1: clamp(1.65rem, 3.6vw, 2.15rem);
+    --text-h2: clamp(1.4rem, 3vw, 1.6rem);
+    --text-h3: 1.15rem;
+    --text-h4: 1rem;
+
+    --leading-body: 1.8;
+    --leading-tight: 1.25;
+    --leading-code: 1.6;
+
+    /* 本文は 44em（CJK で約44字）。 */
+    --measure: 44em;
+
+    /* 段落・ブロック・見出しの余白。フローの正本は prose.css。 */
+    --para-gap: 0.9em;
+    --flow-block: 1.15em;
+    --flow-media: 1.5em;
+    --flow-rule: 2rem;
+    --flow-heading-2: 2.4rem;
+    --flow-heading-3: 1.9rem;
+    --flow-heading-4: 1.5rem;
+    --list-indent: 1.15em;
+
+    --page-width: 72rem;
+    --page-gutter: 1rem;
+
+    --toc-width: 14rem;
+    --toc-gap: clamp(2rem, 5vw, 4.5rem);
+    --toc-sticky-top: 4.75rem;
+    --page-main-max: calc(var(--measure) + var(--toc-width) + var(--toc-gap));
+
+    --z-topbar: 30;
+    --z-skip-link: 100;
+
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.5rem;
+    --space-6: 2rem;
+    --space-7: 3rem;
+
+    --rule: 1px solid var(--line);
+
+    --link-color: var(--link);
+
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --duration: 0.2s;
+
+    --focus-ring-width: 2px;
+    --focus-ring-offset: 3px;
+    --focus-ring-color: var(--primary);
+
+    --brand-bg: transparent;
+    --brand-padding: 0;
+    --brand-radius: 0;
+    --brand-shadow: none;
+    --brand-font: inherit;
+    --brand-weight: 700;
+    --brand-spacing: 0.02em;
+
+    --control-color: var(--ink);
+    --control-muted-color: var(--muted);
+    --control-focus-bg: var(--control-bg);
+    --control-shadow: none;
+    --control-font-size: var(--font-size-ui);
+
+    --label-color: var(--muted);
+    --label-size: var(--font-size-label);
+    --label-weight: 600;
+    --label-spacing: 0.12em;
+    --label-transform: uppercase;
+
+    --index-label-font: inherit;
+
+    --card-aspect: 1 / 1;
+
+    --card-title-lines: 2;
+    --card-title-bg: transparent;
+    --card-title-padding: 0;
+    --card-title-border: 0;
+
+    --card-summary-padding: 0;
+    --card-summary-flex: 0 0 auto;
+
+    --card-meta-weight: 600;
+    --card-meta-padding: 0;
+
+    --line-indent: 1.1rem;
+    --line-gutter: 0.9rem;
+    --code-bg: var(--syntax-bg);
+    --code-text: var(--syntax-text);
+    --code-comment: var(--syntax-comment);
+    --code-keyword: var(--syntax-keyword);
+    --code-string: var(--syntax-string);
+    --code-number: var(--syntax-number);
+    --code-function: var(--syntax-function);
+    --code-type: var(--syntax-type);
+    --code-variable: var(--syntax-variable);
+    --code-constant: var(--syntax-constant);
+    --code-punctuation: var(--syntax-punctuation);
+    --code-operator: var(--syntax-operator);
+    --code-tag: var(--syntax-tag);
+    --code-attribute: var(--syntax-attribute);
+    --code-property: var(--syntax-property);
+    --code-meta: var(--syntax-meta);
+
+    --astro-code-background: var(--code-bg);
+    --astro-code-foreground: var(--code-text);
+    --astro-code-token-comment: var(--code-comment);
+    --astro-code-token-constant: var(--code-constant);
+    --astro-code-token-string: var(--code-string);
+    --astro-code-token-string-expression: var(--code-string);
+    --astro-code-token-number: var(--code-number);
+    --astro-code-token-keyword: var(--code-keyword);
+    --astro-code-token-function: var(--code-function);
+    --astro-code-token-built_in: var(--code-function);
+    --astro-code-token-type: var(--code-type);
+    --astro-code-token-class: var(--code-type);
+    --astro-code-token-variable: var(--code-variable);
+    --astro-code-token-variable-constant: var(--code-constant);
+    --astro-code-token-variable-language: var(--code-keyword);
+    --astro-code-token-variable-special: var(--code-constant);
+    --astro-code-token-property: var(--code-property);
+    --astro-code-token-operator: var(--code-operator);
+    --astro-code-token-punctuation: var(--code-punctuation);
+    --astro-code-token-tag: var(--code-tag);
+    --astro-code-token-attribute: var(--code-attribute);
+    --astro-code-token-regexp: var(--code-string);
+    --astro-code-token-meta: var(--code-meta);
+    --astro-code-token-deletion: var(--danger);
+    --astro-code-token-addition: var(--code-string);
+    --astro-code-token-title: var(--code-function);
+    --astro-code-token-params: var(--code-text);
+    --astro-code-token-literal: var(--code-constant);
+    --astro-code-token-symbol: var(--code-constant);
+    --astro-code-token-selector: var(--code-keyword);
+    --astro-code-token-doctag: var(--code-comment);
+    --astro-code-token-emphasis: italic;
+    --astro-code-token-strong: bold;
+
+    --radius-sm: 0;
+
+    --line-dot-display: block;
+    --line-dot-size: 0.3em;
+    --line-dot-color: var(--primary);
+    --line-text-padding: 1.05em;
+    --line-hover-bg: color-mix(in oklab, var(--primary) 12%, transparent);
+    --line-guide: 1px solid var(--line);
+    --heading-weight: 700;
+    --heading-spacing: 0;
+
+    --link-decoration: none;
+    --link-decoration-hover: underline;
+    --link-thickness: 0.1em;
+    --link-offset: 0.16em;
+
+    --quote-border: 3px solid var(--primary);
+    --quote-bg: color-mix(in oklab, var(--primary) 7%, transparent);
+    --quote-font: var(--font-sans);
+
+    --code-border: 1px solid var(--line-strong);
+    --code-radius: 0;
+    --control-border: 1px solid transparent;
+    --control-radius: 0;
+    --control-bg: var(--surface-muted);
+    --control-hover-bg: var(--surface-muted);
+    --control-hover-border: transparent;
+
+    --notice-border: 1px solid var(--line-strong);
+    --notice-radius: 0;
+    --notice-bg: var(--primary-soft);
+    --notice-color: var(--ink);
+    --notice-shadow: none;
+
+    --preview-border: 1px solid var(--line-strong);
+    --preview-radius: 0;
+    --preview-shadow: none;
+
+    --topbar-border: 0;
+    --topbar-bg: var(--primary-bright);
+    --topbar-color: var(--on-primary-bright);
+    --topbar-label-color: color-mix(in oklab, var(--on-primary-bright) 82%, transparent);
+    --topbar-padding-block: 0.75rem;
+    --topbar-backdrop: none;
+
+    --brand-color: var(--on-primary-bright);
+    --brand-hover-color: var(--on-primary-bright);
+    --brand-hover-bg: transparent;
+
+    --index-columns: repeat(auto-fill, minmax(172px, 1fr));
+    --index-gap: 0;
+    --index-bar-border: 0;
+    --index-label-size: clamp(1.3rem, 3vw, 1.8rem);
+    --index-label-weight: 700;
+    --index-label-spacing: 0.08em;
+    --index-label-transform: uppercase;
+
+    --card-padding: 0;
+    --card-link-padding: var(--space-4);
+    --card-gap: 0.3rem;
+    --card-bg: var(--base);
+    --card-hover-bg: var(--primary-bright);
+
+    --card-title-color: var(--primary);
+    --card-title-hover-color: var(--on-primary-bright);
+    --card-title-size: 1rem;
+    --card-title-weight: 600;
+    --card-summary-color: var(--primary);
+    --card-summary-size: 0.8rem;
+    --card-summary-lines: 4;
+
+    --card-meta-display: block;
+    --card-meta-color: var(--muted);
+    --card-meta-size: 0.6rem;
+    --card-meta-spacing: 0.12em;
+  }
+
+  body[data-page-kind="index"] {
+    --topbar-border: 0;
+    --topbar-bg: var(--primary-bright);
+    --topbar-color: var(--on-primary-bright);
+    --topbar-label-color: color-mix(in oklab, var(--on-primary-bright) 82%, transparent);
+    --topbar-padding-block: 0.75rem;
+    --topbar-backdrop: none;
+
+    --brand-color: var(--on-primary-bright);
+    --brand-hover-color: var(--on-primary-bright);
+    --brand-hover-bg: transparent;
+
+    --control-border: 0;
+    --control-radius: 0;
+    --control-bg: var(--on-primary);
+    --control-color: var(--primary);
+    --control-muted-color: color-mix(in oklab, var(--primary) 70%, var(--base));
+    --control-focus-bg: var(--on-primary);
+    --control-hover-bg: var(--on-primary);
+    --control-hover-border: 0;
+    --control-shadow: none;
+  }
+
+  /* 英語は 66ch。--page-main-max はここでも計算し直す。 */
+  html[lang="en"] {
+    --measure: 66ch;
+    --page-main-max: calc(var(--measure) + var(--toc-width) + var(--toc-gap));
+    --leading-body: 1.7;
+    --para-gap: 0.8em;
+  }
+}

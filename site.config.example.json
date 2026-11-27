@@ -1,0 +1,24 @@
+{
+  "site": {
+    "url": "https://example.com",
+    "name": "my-docs",
+    "description": "My documentation."
+  },
+  "content": {
+    "sources": [
+      {
+        "name": "docs",
+        "dir": "/path/to/docs",
+        "include": ["**/*.{md,mdx,csn}"],
+        "formats": ["markdown", "cosense"],
+        "ignoreFiles": [".contentignore"]
+      }
+    ],
+    "duplicates": {
+      "mode": "prefer-markdown"
+    }
+  },
+  "build": {
+    "outDir": "dist"
+  }
+}

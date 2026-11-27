@@ -1,0 +1,80 @@
+---
+interface Heading {
+	depth: number;
+	slug: string;
+	text: string;
+}
+
+interface Props {
+	headings: Heading[];
+	label?: string;
+}
+
+const { headings, label = "目次" } = Astro.props;
+const items = headings.filter((heading) => heading.depth === 2 || heading.depth === 3);
+---
+
+{
+	items.length > 0 && (
+		<nav aria-labelledby="toc-title">
+			<h2 id="toc-title">
+				{label}
+			</h2>
+			<ol>
+				{items.map((heading) => (
+					<li data-depth={heading.depth}>
+						<a href={`#${heading.slug}`}>{heading.text}</a>
+					</li>
+				))}
+			</ol>
+		</nav>
+	)
+}
+
+<script>
+	const toc = document.querySelector<HTMLElement>('nav[aria-labelledby="toc-title"]');
+
+	if (toc) {
+		const decodeHash = (hash: string) => {
+			try {
+				return decodeURIComponent(hash.slice(1));
+			} catch {
+				return hash.slice(1);
+			}
+		};
+
+		const links = new Map<string, HTMLAnchorElement>();
+		for (const link of toc.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')) {
+			links.set(decodeHash(link.hash), link);
+		}
+
+		const headings = Array.from(
+			document.querySelectorAll<HTMLElement>("article :is(h2, h3)"),
+		).filter((heading) => links.has(heading.id));
+
+		if (headings.length > 0) {
+			const setCurrent = (id: string) => {
+				for (const [key, link] of links) {
+					if (key === id) link.setAttribute("aria-current", "location");
+					else link.removeAttribute("aria-current");
+				}
+			};
+
+			const observer = new IntersectionObserver(
+				(entries) => {
+					const visible = entries
+						.filter((entry) => entry.isIntersecting)
+						.sort(
+							(a, b) =>
+								a.boundingClientRect.top - b.boundingClientRect.top,
+						);
+
+					if (visible[0]) setCurrent(visible[0].target.id);
+				},
+				{ rootMargin: "0px 0px -60% 0px", threshold: 0 },
+			);
+
+			for (const heading of headings) observer.observe(heading);
+		}
+	}
+</script>

@@ -1,0 +1,327 @@
+- メタデータやる
+  - [x] sitemap
+  - [x] robots.txt
+  - [x] llms.txt
+    - [x] llms-full.txt
+    - [x] llm対応→ビルド前content（.md, .mdx, .csn）を見れるエンドポイント
+  - favicon
+  - /.well-known/
+    - [ ] security.txt
+    - [ ] resourcesync
+    - [ ] api-catalog
+  - SNS / Embed / 埋め込み
+    - [x] Open Graph Protocol
+    - [x] Twitter Card（summary_large_image）
+    - [x] デフォルトOGP画像（1200x630, `/og.png`）
+    - [ ] oEmbed
+    - [x] ページごとのOGP画像（Takumi + Noto Sans JP）
+      - 全ページ分をビルド時生成（1206枚 / 約21MB / ビルド +20s程度）
+    - Twitter / Discord は OGP / Twitter Card を利用
+  - markdownのfrontmatter
+    - [ ] date / updated（blocked: 正本未決定）
+  - HTMLレイヤー
+    - [x] セマンティックHTML
+    - [x] HTML契約（HTML.md）
+    - [ ] Document Metadata
+    - [ ] Typed Links
+    - [ ] アクセシビリティ
+  - HTTPレイヤー
+    - [ ] Content Negotiation
+  - セマンティックWeb
+    - [ ] Schema.org
+    - [ ] JSON-LD
+    - [ ] Microformats2
+  - フィード
+    - [ ] RSS
+      - [ ] XMLのスタイリングデータもつけちゃってもいいかもね
+    - [ ] Atom
+    - [ ] JSON Feed
+    - blocked: date / updated の正本が決まるまで保留
+  - [ ] ActivityPub
+  - [ ] ActivityStreams
+
+- 配信の最適化
+  - 配信アセットのサイズ最適化
+    - [ ] minify
+      - [ ] HTML
+      - [ ] CSS
+      - [ ] JS
+    - [ ] 画像の最適化
+    - [ ] フォントの最適化
+
+- メディア
+  - 画像
+    - 基本jpeg xlに寄せるつもり
+      - webpはフォールバックに
+    - アニメもアルファもいけるしjpegロスレス圧縮できるし　最強！
+  - 動画←どしよか
+  - 音声←どしよか
+
+- `*.en.*` 対応
+  - 方針: `ja` がデフォルト（サフィックスなし）、`en` のみ追加。`foo.en.<ext>` → `/en/foo/`
+  - 翻訳は同じディレクトリ・同じベースファイル名。英語タイトルは変えてよい
+  - `.en` は予約サフィックス。`p5.js.csn` などを言語と誤認しない
+  - index は分けない。`/` に ja/en を混在させる
+    - まずは1ファイル=1カード。翻訳ペアの重複が気になったら1カードにまとめる
+  - 自動リダイレクトはしない。ページ上部に翻訳リンクを出す
+  - [x] 言語判定 / slug / URL（MDXはfilePath基準）
+  - [x] `/en/[...slug]` ルート
+  - [x] 翻訳ペア検証（同一slug、同一言語重複、source不一致）
+  - [x] 翻訳通知
+  - [x] `<html lang>` / `hreflang` / OGP locale
+  - [x] Cosenseリンクの en→ja フォールバック
+  - [x] raw / llms / sitemap / OGP画像の言語対応
+  - [x] index検索を両言語対応
+  - [x] 一時的なja/enペアで検証済み
+  - [ ] 英語UI（保留: 検索、ナビ、404など）
+
+- h1どうしよう？
+  - 私は基本markdownではh1を書く（しかもファイル名と同じ）を好むが、いかんせんcsnもあるし
+  - ファイル名 < frontmetter < ファイル内h1 かな
+
+- メタデータ
+  - 自動生成で、frontmatter優先、が基本路線
+  - [ ] OGP
+    - [ ] デフォルトOGP
+    - 手動指定も
+  - [ ] サムネイル
+    - OGPとは一応別（プレビュー、関連ページ、トップページの表示を想定）
+    - Scrapboxの一番目の画像を自動選択
+      - frontmatter指定も一応できる
+  - [ ] description
+  - [ ] 更新時間
+  - [ ] 公開非公開
+
+- markdown方言の対応
+  - [ ] note
+  - [ ] Zenn
+  - [ ] Qiita
+  - [ ] Github
+
+- 種々の機能/実装/監査
+  - パーマリンク
+    - ワンクリックコピーを足すならjs必要
+  - 検索
+  - relation / 関係グラフ
+    - 関連ページ表示
+    - [x] 双方向リンク（outgoing / backlinks）
+    - [x] 2 hop link（無向距離2）
+    - [x] Cosense内部リンク・ハッシュタグ
+    - [x] MDX Markdownリンク
+    - [x] `graph:false` / `links:text|missing` / `build:false` の扱い
+    - [x] content digestで再構築
+    - [x] ページ下部のHTMLボックス
+    - [x] リンク関係ボックスのCSS
+    - [ ] グラフ可視化UI
+      - Obsidianライクな
+    - [ ] MDXのJSX `<a>` / 生HTMLアンカー
+    - 外部リンク・projectリンク・翻訳リンク・indexはリンクグラフに含めない
+  - プレビュー
+    - Wikipediaイメージ
+  - サムネイル
+  - パンくず
+  - リダイレクト・エイリアス・曖昧さ回避・別名
+    - 同じ課題は正規化でも対応できる可能性はありそう
+
+- cosense構文の対応
+  - ブラケッティング
+    - 拡張した構文を一部取り込む（CSSのみ）
+    - 対応している記号に対応するクラスを受けてればあとはCSSもそのまま受け入れられるはず
+  - `[.icon]`
+
+- indieweb
+  - [ ] Webmention
+  - [ ] Webring
+  - [ ] バナー（意匠俺が作らないと
+    - [ ] 誰かのバナーをつける
+  - [ ] WebFinger
+  - [ ] Schema.org
+
+- Activitypub
+  - つぶやき的な機能もつけるか
+  - 静的ファイルだけでいい
+  - fedifyつける
+  - mastodon / misskeyと本格的な対話
+    - reaction
+
+- PKMS統合
+  - DB埋め込み・連携機能
+    - レコードとページの関連付け機能
+    - ページ自体にDBそのもの、またはDBのビューを埋め込む
+      - またはビルド過程での利用
+    - DB候補
+      - YouTube
+      - Spotify
+      - Soundcloud
+      - X / Twitter
+  - Scrapboxのinfobox的な発想
+    - DBや一覧ページを自分で作るのではなく、ページの集合側からDBを作る発想は参考になる
+      - 文芸的データベース←いい言葉
+  - LSP
+    - 以下はScrapbox的なもの
+      - [ ] 補完機能
+      - [ ] 分割機能
+      - [ ] リネーム機能（Jetbrainsのリファクタリングに近い）
+      - [ ] 統合機能
+        - リリンクなども含む
+  - 各種言語的な分析
+    - 自動リンク
+    - 形態素解析
+      - 頻出している言葉を立項候補に、とかはできそうなんだよな
+
+- csnとmdの相互運用
+  - [ ] markdownの拡張構文としてcsnのブラケッティングなど一部を受け入れる
+  - [ ] 箇条書きなど基本的な構文の相互変換
+- Gitでの来歴追跡
+  - ページ開いたときに、そのページのコミット履歴見れたら楽しいかも
+  - ツリーUI　いいね
+
+- AI向け情報
+  - 元`.md`, `.mdx`, `.csn`の公開
+  - `llms.txt`
+    - `llms-full.txt`
+  - `robots.txt`
+    - 全部を明示的に許可する
+  - ダンプの公開
+    - Github Actionsが使えると思う
+  - 追加情報の公開
+    - ScrapboxのExport for AI
+      - [ ] 1 hop links
+      - [ ] 2 hop links
+    - グラフ関係
+  - MCP: 俺はアンチなのでいいかな
+
+- 遊び
+  - [ ] ssh
+  - [ ] telnet
+  - [ ] curl対応
+
+- `[slug]/`
+  - `index.html`
+  - `index.{md,mdx}`
+  - `links.json`→linkset+json
+  - `og.jxl`
+  - `og.webp`
+  - annotations.json→標準仕様ある
+
+- 一ページ単位でできそうな遊び
+  - mdxを使って、SSG側を触るのではなく一ページ単位でコード・コンテンツを密結合に埋め込む
+  - ghostty-web埋め込み
+  - 章デザイン一覧
+  - 目次デザイン一覧
+  - p5.js
+  - 俺の今のリアルタイム情報
+    - Spotify / Soundcloud / last.fmで今聞いてる音楽
+
+- <script>
+- <iframe>
+  - YouTube
+  - Spotify: 曲、アルバム、アーティスト、
+  - nicovideo
+  - X / Twitter
+  - bandcamp
+  - Soundcloud
+- URL正規化
+  - URL DBを働かせるため
+  - あと追跡クエリを除きたい
+  - ビルド処理ではなく、formatter / linterとして取り入れたい
+
+- 公開設定
+  - 注: 基本的にはオープン精神で、大体は公開したい、が方針なので、それと「事故りたくない」をどう両立するかは一考
+    - デフォルトをnoindex, ビルド対象に統一する
+    - diaryなどクリティカルなところはまとめてignoreできるようにする
+      - もちろんfrontmatterで上書きできるように
+    - .contentignore形式導入（これはnode_modulesなど余計なところを見ないように、もあるので
+      - .gitignoreに普通に置き換えられる可能性はある
+  - [x] 独立フラグ（build / index / noindex / graph / links / feed / llms / raw）
+  - [x] ページ単位の設定
+  - [x] `.csn` の任意YAML frontmatter
+  - [x] noindex（meta robots + sitemap除外）
+  - [x] unlisted
+    - [x] トップページからの削除 → `index: false`
+    - [x] グラフ関係のみ消す → `graph: false`
+    - [x] リンクを外す（テキストは残る）→ `links: text`
+    - [x] 赤リンクにする → `links: missing`
+    - [x] URL知ってる場合のみたどり着ける → `build: true` + `index: false`
+  - [x] 非公開
+    - [x] ビルドの対象外 → `build: false`（devでは直接URLで閲覧可）
+  - [x] sitemap / llms / llms-full / raw のフィルタ
+  - 単位
+    - [x] ページ単位
+    - [ ] ディレクトリ単位
+    - [ ] 区間単位（ページのある一節, タグなど？）
+    - [ ] 画像のみ（著作権対策）
+  - [ ] URLパラメータで、わかる人にはすぐ外せるみたいな緩い制限もありかもね
+  - 未実装メモ
+    - [ ] `graph` フラグを使うグラフUI
+    - [ ] `feed` フラグを使うフィード出力（date / updated 待ち）
+
+- 対応フォーマット
+  - `.md`
+  - `.mdx`
+    - モチベーション: HTML Energy的なものと、軽く書ける公開ウェブとの両立
+    - でもhtmlって.mdでも書けるんだっけ？知らんかった
+    - まぁどっちにせよ、そのページだけのカスタム、そのページだけのコンポーネント...みたいなのをやリたいモチベーションはある
+      - ジェネラティブやp5.js, その他コード実験も同じページ粒度として扱いたい
+  - `.csn` / `.sb`
+
+- HTML設計
+  - セマンティクスを重視
+
+- CSS・スタイリングについて
+  - 俺が他のところに持ち出せるように、結構単位分けちゃいたいんだよな
+  - セマンティックなCSSを重視
+    - classlessとは言わないが、class lightに
+  - 活用
+    - custom properties
+    - layer
+    - container
+    - `:where` `:has`
+    - `light-dark()`
+  - ヘッダー
+  - 本文
+    - タイポグラフィ・組版
+    - 目次
+    - 章
+    - 箇条書き/インデント
+  - その他
+    - モーダル
+    - アコーディオン
+    - フォーム（多分ない）
+  - トップのgrid
+  - 関係ページ
+  - プレビュー
+  - フッター
+  - [ ] ラボの候補を選び、`decor/` のリセットを外して本文へ適用する
+  - [ ] 装飾バリエーションを実ブラウザで詰める
+  - [ ] リンクプレビューの外部リンク対応（必要なら）
+  - [x] カードのサムネイル（frontmatter `thumbnail`、無ければ本文の最初のリモート画像。Cobalt で表示）
+  - [x] モバイルでトップバーを静的にし、1カラムに落とす
+  - [x] 自動要約（frontmatter が無いページは本文から抽出）
+  - [ ] 配色 + 本文 + トップを一括で切り替えるプリセット
+  - [ ] テーマのビジュアル回帰テスト
+  - [x] Cosense の見出し写像（目次対応）
+  - [x] リンク関係ボックスのCSS
+
+- lifelog / crawler連携
+  - これは今後本格的に考える
+
+- telnet / ssh / curlへの対応
+- オマージュ
+  - OGP
+    - YouTubeサムネイルオマージュ
+    - Zenn
+    - Qiita
+    - Github
+
+## Blocked
+
+- [ ] date / updated
+  - 正本の候補: frontmatter / git commit / ファイル履歴
+  - 未決定のため、sitemap の lastmod、JSON-LD の datePublished / dateModified、Microformats2 の dt-published / dt-updated、RSS / Atom / JSON Feed は保留
+  - 決定後にやること:
+    - [ ] page frontmatter の date / updated
+    - [ ] Cosense の日付推定（ファイル名が `YYYY-MM-DD` のもの）
+    - [ ] sitemap の lastmod
+    - [ ] JSON-LD / Microformats2 の日付
+    - [ ] RSS / Atom / JSON Feed

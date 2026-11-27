@@ -1,0 +1,50 @@
+/* #0000FF / #000 / #FFF の3色と、警告用の赤。ダークでは黒と白の役割が入れ替わる。 */
+@layer base {
+  :root[data-palette="brutal"] {
+    --bt-blue: #0000ff;
+    --bt-black: #000000;
+    --bt-white: #ffffff;
+    --bt-red: #ff004d;
+
+    @media (prefers-color-scheme: dark) {
+      --bt-blue: #7a7aff;
+      --bt-black: #0b0b0b;
+      --bt-white: #f2f2f2;
+      --bt-red: #ff6b8a;
+    }
+  }
+
+  :root[data-palette="brutal"] {
+    --base: var(--bt-white);
+    --surface: var(--bt-white);
+    --surface-muted: color-mix(in oklab, var(--bt-white), var(--bt-black) 6%);
+    --ink: var(--bt-black);
+    --muted: color-mix(in oklab, var(--bt-black) 65%, var(--bt-white));
+    --line: color-mix(in oklab, var(--bt-black) 20%, var(--bt-white));
+    --line-strong: var(--bt-black);
+
+    --primary: var(--bt-blue);
+    --on-primary: var(--bt-white);
+    --primary-soft: color-mix(in oklab, var(--bt-blue) 14%, var(--bt-white));
+
+    --danger: var(--bt-red);
+    --link: var(--bt-blue);
+
+    --shadow: 4px 4px 0 var(--bt-black);
+
+    @media (prefers-color-scheme: dark) {
+      --base: var(--bt-black);
+      --surface: var(--bt-black);
+      --surface-muted: color-mix(in oklab, var(--bt-black), var(--bt-white) 8%);
+      --ink: var(--bt-white);
+      --muted: color-mix(in oklab, var(--bt-white) 65%, var(--bt-black));
+      --line: color-mix(in oklab, var(--bt-white) 20%, var(--bt-black));
+      --line-strong: var(--bt-white);
+
+      --on-primary: var(--bt-black);
+      --primary-soft: color-mix(in oklab, var(--bt-blue) 22%, var(--bt-black));
+
+      --shadow: 4px 4px 0 var(--bt-white);
+    }
+  }
+}

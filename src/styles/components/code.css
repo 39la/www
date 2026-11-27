@@ -1,0 +1,70 @@
+/* コードブロック。Cosense の figure.code-block と Shiki の pre.astro-code を同じ契約で扱う。 */
+@layer components {
+  .code-block {
+    overflow: hidden;
+    border: var(--code-border);
+    border-radius: var(--code-radius);
+    background: var(--code-bg);
+
+    figcaption {
+      padding: var(--space-2) var(--space-3);
+      border-block-end: var(--code-border);
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: var(--font-size-ui);
+    }
+
+    pre {
+      margin: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+    }
+  }
+
+  .astro-code {
+    border: var(--code-border);
+    border-radius: var(--code-radius);
+
+    code {
+      display: block;
+      min-width: max-content;
+    }
+
+    .line {
+      padding: 0;
+      border-radius: 0;
+
+      &::before {
+        display: none;
+      }
+    }
+  }
+
+  pre {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+
+    &::-webkit-scrollbar {
+      height: 8px;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      border-radius: 999px;
+      background: var(--line-strong);
+    }
+
+    @media (max-width: 44rem) {
+      padding: var(--space-3);
+      font-size: 0.92em;
+    }
+  }
+
+  .code-block {
+    border-radius: 0;
+  }
+
+  .astro-code {
+    border-radius: 0;
+  }
+}

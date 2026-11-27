@@ -1,0 +1,126 @@
+---
+import Layout from "./Layout.astro";
+import LinkRelations from "../components/LinkRelations.astro";
+import TableOfContents from "../components/TableOfContents.astro";
+import { languageLabel } from "../lib/language";
+import { getRelatedLinks } from "../lib/links/graph";
+import {
+    pageFormat,
+    pageLanguage,
+    pagePath,
+    pageSlug,
+    pageSource,
+    pageSummary,
+    pageTitle,
+    pageVisibility,
+    type PageEntry,
+} from "../lib/pages";
+import { pageOgPath, pageRawPath, SITE_NAME } from "../lib/site";
+import { getAlternateEntries, getTranslationSet } from "../lib/translations";
+
+interface Props {
+    entry: PageEntry;
+    headings?: { depth: number; slug: string; text: string }[];
+}
+
+const { entry, headings = [] } = Astro.props;
+const title = pageTitle(entry);
+const description = pageSummary(entry) ?? `${SITE_NAME}: ${title}`;
+const format = pageFormat(entry);
+const language = pageLanguage(entry);
+const source = pageSource(entry);
+const slug = pageSlug(entry);
+const canonicalPath = pagePath(entry);
+const visibility = pageVisibility(entry);
+const translationSet = await getTranslationSet(entry);
+const translations = translationSet
+    ? Object.values(translationSet.entries).filter(
+          (translation): translation is PageEntry => Boolean(translation),
+      )
+    : [entry];
+const isSameEntry = (a: PageEntry, b: PageEntry) =>
+    a.collection === b.collection && a.id === b.id;
+const otherTranslations = translations.filter(
+    (translation) =>
+        !isSameEntry(translation, entry) &&
+        pageVisibility(translation).links === "resolve",
+);
+const alternateEntries = getAlternateEntries(translationSet);
+const alternates =
+    alternateEntries.length > 1
+        ? alternateEntries.map((translation) => ({
+              language: pageLanguage(translation),
+              href: pagePath(translation),
+          }))
+        : [];
+const ogImage = pageOgPath(entry);
+const ogImageAlt = `${SITE_NAME} — ${title}`;
+const rawHref = visibility.raw ? pageRawPath(entry) : undefined;
+const rawType = visibility.raw
+    ? format === "cosense"
+        ? "text/plain"
+        : "text/markdown"
+    : undefined;
+const related = await getRelatedLinks(entry);
+const tocHeadings = headings.filter(
+    (heading) =>
+        (heading.depth === 2 || heading.depth === 3) &&
+        heading.slug !== "footnote-label",
+);
+const hasToc = tocHeadings.length > 0;
+---
+
+<Layout
+    title={title}
+    description={description}
+    pageKind="page"
+    slug={slug}
+    format={format}
+    source={source || undefined}
+    canonicalPath={canonicalPath}
+    noindex={visibility.noindex}
+    ogType="article"
+    ogImage={ogImage}
+    ogImageAlt={ogImageAlt}
+    language={language}
+    alternates={alternates}
+    rawHref={rawHref}
+    rawType={rawType}
+>
+    <main class="page-main" id="main" data-toc={hasToc ? "true" : undefined}>
+        <div>
+            {otherTranslations.length > 0 && (
+                <nav aria-label={language === "ja" ? "言語" : "Language"}>
+                    <span>
+                        {language === "ja"
+                            ? "この記事には英語版があります。"
+                            : "This article is also available in Japanese."}
+                    </span>
+                    {otherTranslations.map((translation) => (
+                        <a
+                            href={pagePath(translation)}
+                            hreflang={pageLanguage(translation)}
+                            lang={pageLanguage(translation)}
+                        >
+                            {languageLabel(pageLanguage(translation))}
+                        </a>
+                    ))}
+                </nav>
+            )}
+
+            <article
+                data-format={format}
+                data-source={source || undefined}
+                data-slug={slug}
+                data-lang={language}
+            >
+                <slot />
+            </article>
+            <LinkRelations related={related} />
+        </div>
+        <TableOfContents
+            headings={tocHeadings}
+            label={language === "ja" ? "目次" : "Contents"}
+        />
+    </main>
+</Layout>

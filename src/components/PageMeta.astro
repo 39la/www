@@ -1,0 +1,57 @@
+---
+import type { PageMetadata } from "../lib/output/metadata";
+import { SITE_NAME } from "../lib/site";
+
+interface Props {
+	metadata: PageMetadata;
+}
+
+const { metadata } = Astro.props;
+const { openGraph, raw } = metadata;
+---
+
+<meta name="description" content={metadata.description} />
+{metadata.noindex && <meta name="robots" content="noindex" />}
+{metadata.canonical && <link rel="canonical" href={metadata.canonical} />}
+{
+	metadata.alternates.map((alternate) => (
+		<link
+			rel="alternate"
+			hreflang={alternate.language}
+			href={alternate.href}
+		/>
+	))
+}
+{metadata.alternates.length > 0 && metadata.xDefault && (
+	<link rel="alternate" hreflang="x-default" href={metadata.xDefault} />
+)}
+{
+	openGraph && (
+		<Fragment>
+			<meta property="og:type" content={openGraph.type} />
+			<meta property="og:title" content={openGraph.title} />
+			<meta property="og:description" content={openGraph.description} />
+			<meta property="og:url" content={openGraph.url} />
+			<meta property="og:site_name" content={SITE_NAME} />
+			<meta property="og:locale" content={openGraph.locale} />
+			{openGraph.alternateLocales.map((locale) => (
+				<meta property="og:locale:alternate" content={locale} />
+			))}
+			<meta property="og:image" content={openGraph.image} />
+			<meta property="og:image:type" content="image/png" />
+			<meta property="og:image:width" content="1200" />
+			<meta property="og:image:height" content="630" />
+			<meta property="og:image:alt" content={openGraph.imageAlt} />
+			{openGraph.section && (
+				<meta property="article:section" content={openGraph.section} />
+			)}
+			<meta name="twitter:card" content="summary_large_image" />
+			<meta name="twitter:title" content={openGraph.title} />
+			<meta name="twitter:description" content={openGraph.description} />
+			<meta name="twitter:image" content={openGraph.image} />
+			<meta name="twitter:image:alt" content={openGraph.imageAlt} />
+		</Fragment>
+	)
+}
+{raw && <link rel="alternate" type={raw.type} href={raw.href} title="Source" />}
+<title>{metadata.title}</title>

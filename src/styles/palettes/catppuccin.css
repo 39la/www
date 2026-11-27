@@ -1,0 +1,101 @@
+/* Catppuccin。ライトは Latte、ダークは Mocha。https://catppuccin.com/palette */
+@layer base {
+  :root[data-palette="catppuccin"] {
+    --ct-rosewater: #dc8a78;
+    --ct-flamingo: #dd7878;
+    --ct-pink: #ea76cb;
+    --ct-mauve: #8839ef;
+    --ct-red: #d20f39;
+    --ct-maroon: #e64553;
+    --ct-peach: #fe640b;
+    --ct-yellow: #df8e1d;
+    --ct-green: #40a02b;
+    --ct-teal: #179299;
+    --ct-sky: #04a5e5;
+    --ct-sapphire: #209fb5;
+    --ct-blue: #1e66f5;
+    --ct-lavender: #7287fd;
+    --ct-text: #4c4f69;
+    --ct-subtext1: #5c5f77;
+    --ct-subtext0: #6c6f85;
+    --ct-overlay2: #7c7f93;
+    --ct-overlay1: #8c8fa1;
+    --ct-overlay0: #9ca0b0;
+    --ct-surface2: #acb0be;
+    --ct-surface1: #bcc0cc;
+    --ct-surface0: #ccd0da;
+    --ct-base: #eff1f5;
+    --ct-mantle: #e6e9ef;
+    --ct-crust: #dce0e8;
+
+    @media (prefers-color-scheme: dark) {
+      --ct-rosewater: #f5e0dc;
+      --ct-flamingo: #f2cdcd;
+      --ct-pink: #f5c2e7;
+      --ct-mauve: #cba6f7;
+      --ct-red: #f38ba8;
+      --ct-maroon: #eba0ac;
+      --ct-peach: #fab387;
+      --ct-yellow: #f9e2af;
+      --ct-green: #a6e3a1;
+      --ct-teal: #94e2d5;
+      --ct-sky: #89dceb;
+      --ct-sapphire: #74c7ec;
+      --ct-blue: #89b4fa;
+      --ct-lavender: #b4befe;
+      --ct-text: #cdd6f4;
+      --ct-subtext1: #bac2de;
+      --ct-subtext0: #a6adc8;
+      --ct-overlay2: #9399b2;
+      --ct-overlay1: #7f849c;
+      --ct-overlay0: #6c7086;
+      --ct-surface2: #585b70;
+      --ct-surface1: #45475a;
+      --ct-surface0: #313244;
+      --ct-base: #1e1e2e;
+      --ct-mantle: #181825;
+      --ct-crust: #11111b;
+    }
+  }
+
+  :root[data-palette="catppuccin"] {
+    --base: var(--ct-base);
+    --surface: var(--ct-mantle);
+    --surface-muted: var(--ct-crust);
+    --ink: var(--ct-text);
+    --muted: var(--ct-subtext0);
+    --line: var(--ct-surface0);
+    --line-strong: var(--ct-surface1);
+
+    --primary: var(--ct-mauve);
+    --on-primary: var(--ct-base);
+    --primary-soft: var(--ct-surface0);
+
+    --danger: var(--ct-red);
+    --link: var(--ct-blue);
+
+    --syntax-bg: var(--ct-mantle);
+    --syntax-text: var(--ct-text);
+    --syntax-comment: var(--ct-overlay0);
+    --syntax-keyword: var(--ct-mauve);
+    --syntax-string: var(--ct-green);
+    --syntax-number: var(--ct-peach);
+    --syntax-function: var(--ct-blue);
+    --syntax-type: var(--ct-yellow);
+    --syntax-variable: var(--ct-text);
+    --syntax-constant: var(--ct-red);
+    --syntax-punctuation: var(--ct-subtext0);
+    --syntax-operator: var(--ct-sky);
+    --syntax-tag: var(--ct-red);
+    --syntax-attribute: var(--ct-peach);
+    --syntax-property: var(--ct-blue);
+    --syntax-meta: var(--ct-overlay0);
+
+    --shadow: 0 1px 2px rgb(76 79 105 / 0.08), 0 10px 30px rgb(76 79 105 / 0.06);
+
+    @media (prefers-color-scheme: dark) {
+      --surface-muted: var(--ct-surface0);
+      --shadow: 0 1px 2px rgb(0 0 0 / 0.28), 0 10px 30px rgb(0 0 0 / 0.18);
+    }
+  }
+}

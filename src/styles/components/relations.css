@@ -1,0 +1,79 @@
+/* ページのクローム。翻訳通知と関連ページ。 */
+@layer components {
+  main > div > nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border: var(--notice-border);
+    border-radius: var(--notice-radius);
+    background: var(--notice-bg);
+    color: var(--notice-color);
+    box-shadow: var(--notice-shadow);
+    font-size: var(--font-size-small);
+
+    a {
+      font-weight: 600;
+    }
+  }
+
+  aside {
+    display: grid;
+    gap: var(--space-6);
+  }
+
+  aside [data-card-grid] {
+    --card-grid-columns: repeat(auto-fill, minmax(148px, 1fr));
+  }
+
+  aside [data-card-grid] > [data-grid-label] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: var(--card-aspect);
+    padding: var(--space-3);
+    text-align: center;
+    background: var(--base);
+
+    &:hover {
+      background: var(--base);
+    }
+
+    h3 {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--space-1);
+      color: var(--primary);
+      font-family: var(--font-mono);
+      font-size: var(--font-size-label);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      line-height: 1.4;
+      text-transform: uppercase;
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+    }
+
+    span {
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: var(--font-size-small);
+      letter-spacing: 0;
+    }
+  }
+
+  aside section[data-relation="outgoing"] [data-grid-label],
+  aside section[data-relation="incoming"] [data-grid-label] {
+    background: var(--primary-bright);
+
+    h3,
+    span {
+      color: var(--on-primary-bright);
+    }
+  }
+}

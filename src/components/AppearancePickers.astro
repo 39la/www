@@ -1,0 +1,53 @@
+---
+import { DEFAULT_PALETTE, PALETTES, PALETTE_STORAGE_KEY } from "../lib/appearance";
+
+const paletteIds = PALETTES.map((palette) => palette.id);
+---
+
+<label>
+	<span>配色</span>
+	<select data-palette-picker aria-label="配色">
+		{
+			PALETTES.map((palette) => (
+				<option value={palette.id}>{palette.label}</option>
+			))
+		}
+	</select>
+</label>
+
+<script
+	define:vars={{
+		paletteIds,
+		fallback: DEFAULT_PALETTE,
+		storageKey: PALETTE_STORAGE_KEY,
+	}}
+>
+	(() => {
+		const root = document.documentElement;
+		const select = document.querySelector("[data-palette-picker]");
+		if (!select) return;
+
+		const allowed = new Set(paletteIds);
+		const normalize = (value) =>
+			value && allowed.has(value) ? value : fallback;
+
+		root.dataset.palette = normalize(root.dataset.palette);
+		select.value = root.dataset.palette;
+
+		select.addEventListener("change", () => {
+			const next = normalize(select.value);
+			root.dataset.palette = next;
+			select.value = next;
+			try {
+				localStorage.setItem(storageKey, next);
+			} catch {}
+		});
+
+		window.addEventListener("storage", (event) => {
+			if (event.key !== storageKey) return;
+			const next = normalize(event.newValue);
+			root.dataset.palette = next;
+			select.value = next;
+		});
+	})();
+</script>

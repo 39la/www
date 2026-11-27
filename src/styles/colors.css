@@ -1,0 +1,36 @@
+@layer base {
+  :root {
+    --surface: color-mix(in oklab, var(--base), var(--ink) 4%);
+    --surface-muted: color-mix(in oklab, var(--base), var(--ink) 8%);
+
+    --muted: color-mix(in oklab, var(--ink), var(--base) 38%);
+
+    --line: color-mix(in oklab, var(--base), var(--ink) 12%);
+    --line-strong: color-mix(in oklab, var(--base), var(--ink) 28%);
+
+    --primary-soft: color-mix(in oklab, var(--primary) 14%, var(--base));
+    --primary-bright: var(--primary);
+    --on-primary-bright: var(--on-primary);
+
+    --link: var(--primary);
+
+    --syntax-bg: var(--surface-muted);
+    --syntax-text: var(--ink);
+    --syntax-comment: var(--muted);
+    --syntax-keyword: var(--primary);
+    --syntax-string: var(--primary);
+    --syntax-number: var(--primary);
+    --syntax-function: var(--primary);
+    --syntax-type: var(--primary);
+    --syntax-variable: var(--ink);
+    --syntax-constant: var(--danger);
+    --syntax-punctuation: var(--muted);
+    --syntax-operator: var(--primary);
+    --syntax-tag: var(--primary);
+    --syntax-attribute: var(--ink);
+    --syntax-property: var(--primary);
+    --syntax-meta: var(--muted);
+
+    --shadow: none;
+  }
+}

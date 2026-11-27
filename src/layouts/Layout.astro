@@ -1,0 +1,118 @@
+---
+import "../styles/layers.css";
+import "../styles/tokens.css";
+import "../styles/colors.css";
+import "../styles/base.css";
+import "../styles/layout/shell.css";
+import "../styles/layout/topbar.css";
+import "../styles/layout/footer.css";
+import "../styles/components/labels.css";
+import "../styles/components/cards.css";
+import "../styles/page/index.css";
+import "../styles/components/toc.css";
+import "../styles/components/relations.css";
+import "../styles/page/prose.css";
+import "../styles/components/code.css";
+import "../styles/components/cosense.css";
+import "../styles/components/link-preview.css";
+import "../styles/typeset.css";
+import "../styles/utilities.css";
+import "../styles/palettes/rosepine.css";
+import "../styles/palettes/scrapbox.css";
+import "../styles/palettes/catppuccin.css";
+import "../styles/palettes/brutal.css";
+import "../styles/palettes/cobalt.css";
+import PageMeta from "../components/PageMeta.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import ThemeInit from "../components/ThemeInit.astro";
+import Topbar from "../components/Topbar.astro";
+import { DEFAULT_PALETTE } from "../lib/appearance";
+import { DEFAULT_LANGUAGE, type Language } from "../lib/language";
+import { resolvePageMetadata, type AlternateLink } from "../lib/output/metadata";
+import { SITE_DESCRIPTION, SITE_NAME } from "../lib/site";
+
+interface Props {
+    title?: string;
+    description?: string;
+    pageKind?: string;
+    slug?: string;
+    format?: string;
+    source?: string;
+    canonicalPath?: string;
+    noindex?: boolean;
+    rawHref?: string;
+    rawType?: string;
+    ogType?: "website" | "article";
+    ogImage?: string;
+    ogImageAlt?: string;
+    language?: Language;
+    alternates?: AlternateLink[];
+}
+
+const {
+    title = SITE_NAME,
+    description = SITE_DESCRIPTION,
+    pageKind,
+    slug,
+    format,
+    source,
+    canonicalPath,
+    noindex = false,
+    rawHref,
+    rawType,
+    ogType = "website",
+    ogImage,
+    ogImageAlt = `${SITE_NAME} — ${SITE_DESCRIPTION}`,
+    language = DEFAULT_LANGUAGE,
+    alternates = [],
+} = Astro.props;
+
+const metadata = resolvePageMetadata({
+    site: Astro.site,
+    title,
+    description,
+    canonicalPath,
+    noindex,
+    ogType,
+    ogImage,
+    ogImageAlt,
+    language,
+    alternates,
+    source,
+    rawHref,
+    rawType,
+});
+---
+
+<!doctype html>
+<html
+    lang={language}
+    data-site={SITE_NAME}
+    data-palette={DEFAULT_PALETTE}
+>
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="generator" content={Astro.generator} />
+        <ThemeInit />
+        <PageMeta metadata={metadata} />
+        <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    </head>
+    <body
+        data-page-kind={pageKind}
+        data-slug={slug}
+        data-format={format}
+        data-source={source || undefined}
+        data-lang={language}
+    >
+        <a href="#main">本文へ</a>
+        <Topbar />
+        <slot />
+        <SiteFooter />
+
+        <script>
+            import "../scripts/link-preview";
+        </script>
+    </body>
+</html>

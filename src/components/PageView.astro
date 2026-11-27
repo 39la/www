@@ -1,0 +1,63 @@
+---
+import { render } from "astro:content";
+import PageLayout from "../layouts/PageLayout.astro";
+import { renderCosense, type LinkResolution } from "../lib/content/cosense-render";
+import { getPageIndex } from "../lib/links";
+import {
+	getPages,
+	isCosensePage,
+	pageLanguage,
+	pagePath,
+	pageVisibility,
+	type PageEntry,
+} from "../lib/pages";
+
+interface Props {
+	entry: PageEntry;
+}
+
+const { entry } = Astro.props;
+const language = pageLanguage(entry);
+
+let cosenseHtml: string | undefined;
+let Content: Awaited<ReturnType<typeof render>>["Content"] | undefined;
+let headings: Awaited<ReturnType<typeof render>>["headings"] = [];
+
+if (isCosensePage(entry)) {
+	const pages = await getPages();
+	const index = getPageIndex(pages);
+
+	const rendered = renderCosense(entry.body ?? "", {
+		resolveLink: (title): LinkResolution | undefined => {
+			const target = index.find(title, language);
+			if (!target) return undefined;
+
+			const visibility = pageVisibility(target);
+			if (visibility.links === "text") {
+				return { mode: "text", lang: pageLanguage(target) };
+			}
+			if (visibility.links === "resolve") {
+				return {
+					mode: "link",
+					href: pagePath(target),
+					lang: pageLanguage(target),
+				};
+			}
+
+			return undefined;
+		},
+	});
+
+	cosenseHtml = rendered.html;
+	headings = rendered.headings;
+} else {
+	const rendered = await render(entry);
+	Content = rendered.Content;
+	headings = rendered.headings;
+}
+---
+
+<PageLayout entry={entry} headings={headings}>
+	{cosenseHtml && <Fragment set:html={cosenseHtml} />}
+	{Content && <Content />}
+</PageLayout>
