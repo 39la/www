@@ -26,6 +26,9 @@ const visibility = z
 const pageFields = {
   summary: z.string().optional(),
   thumbnail: z.string().optional(),
+  /** 明示指定だけ。通常は git の履歴から取る。 */
+  date: z.string().optional(),
+  updated: z.string().optional(),
   /** 一覧・llms で使うセクション名。loader が source 内の先頭ディレクトリから埋める。 */
   section: z.string().optional(),
   visibility,

@@ -257,8 +257,8 @@
     --control-shadow: none;
   }
 
-  /* 英語は 66ch。--page-main-max はここでも計算し直す。 */
-  html[lang="en"] {
+  /* ラテン文字は 66ch。--page-main-max はここでも計算し直す。 */
+  html[data-script="latin"] {
     --measure: 66ch;
     --page-main-max: calc(var(--measure) + var(--toc-width) + var(--toc-gap));
     --leading-body: 1.7;

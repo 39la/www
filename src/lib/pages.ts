@@ -2,6 +2,14 @@ import type { CollectionEntry } from "astro:content";
 import { getCollection } from "astro:content";
 import { content, contentFormats } from "./config";
 import { cosenseImageUrls, cosensePlainText } from "./content/cosense";
+import {
+  detectPageConflicts,
+  reportConflicts,
+  takeConflicts,
+  type Conflict,
+  type PageRef,
+} from "./conflicts";
+import { pageDates as gitPageDates, type PageDates } from "./content/dates";
 import { contentVersion } from "./content/version";
 import {
   DEFAULT_LANGUAGE,
@@ -59,52 +67,40 @@ async function loadPages(): Promise<PageEntry[]> {
     formats.has("cosense") ? getCollection("cosense") : Promise.resolve([]),
   ]);
 
-  return dedupePages([...pages, ...cosense]).filter((entry) => !isReservedPage(entry));
+  const deduped = dedupePages([...pages, ...cosense]);
+  const conflicts: Conflict[] = [
+    ...takeConflicts(),
+    ...deduped.conflicts,
+    ...detectPageConflicts(deduped.entries.map(toPageRef), { defaultLanguage: DEFAULT_LANGUAGE }),
+  ];
+
+  const dropped = reportConflicts(conflicts, (conflict) =>
+    conflict.kind === "duplicate-page"
+      ? content.duplicates.mode === "error"
+        ? "error"
+        : "warn"
+      : content.conflicts.mode === "error"
+        ? "error"
+        : "skip",
+  );
+
+  return deduped.entries.filter((entry) => !dropped.has(entryPath(entry)));
 }
 
-/**
- * サイト側の静的なファイルと衝突する slug。
- * 例: `robots.txt.csn` は `/robots.txt/` ではなく `/robots.txt` と衝突する。
- */
-const RESERVED_DEFAULT_SLUGS = new Set([
-  "404.html",
-  "favicon.svg",
-  "link-previews.json",
-  "llms-full.txt",
-  "llms.txt",
-  "og.png",
-  "robots.txt",
-  "sitemap.xml",
-]);
-
-const reportedReserved = new Set<string>();
-
-function isReservedPage(entry: PageEntry): boolean {
-  if (pageLanguage(entry) !== DEFAULT_LANGUAGE) return false;
-  if (!RESERVED_DEFAULT_SLUGS.has(pageSlug(entry).toLowerCase())) return false;
-
-  const key = entryPath(entry);
-  if (!reportedReserved.has(key)) {
-    reportedReserved.add(key);
-    console.warn(
-      [
-        `[content] 静的ルートと衝突するためスキップしました: /${pageSlug(entry)}/`,
-        `  ${entryPath(entry)}`,
-        "ファイル名を変えるか、`.contentignore` で除外してください。",
-      ].join("\n"),
-    );
-  }
-
-  return true;
+function toPageRef(entry: PageEntry): PageRef {
+  return {
+    source: entryPath(entry),
+    slug: pageSlug(entry),
+    url: pagePath(entry),
+    language: pageLanguage(entry),
+  };
 }
-
-const reportedDuplicates = new Set<string>();
 
 /**
  * 同じ URL になるページを 1 つに畳む。
  * 内容が同じなら黙って捨て、違うなら `content.duplicates` の方針で選ぶ。
  */
-function dedupePages(entries: PageEntry[]): PageEntry[] {
+function dedupePages(entries: PageEntry[]): { entries: PageEntry[]; conflicts: Conflict[] } {
   const groups = new Map<string, PageEntry[]>();
 
   for (const entry of entries) {
@@ -114,21 +110,31 @@ function dedupePages(entries: PageEntry[]): PageEntry[] {
     else groups.set(key, [entry]);
   }
 
-  if (groups.size === entries.length) return entries;
+  if (groups.size === entries.length) return { entries, conflicts: [] };
 
-  return [...groups.values()].map((group) =>
-    group.length === 1 ? group[0]! : resolveDuplicate(group),
+  const conflicts: Conflict[] = [];
+  const resolved = [...groups.values()].map((group) =>
+    group.length === 1 ? group[0]! : resolveDuplicate(group, conflicts),
   );
+
+  return { entries: resolved, conflicts };
 }
 
-function resolveDuplicate(group: PageEntry[]): PageEntry {
+function resolveDuplicate(group: PageEntry[], conflicts: Conflict[]): PageEntry {
   const sorted = [...group].sort((a, b) => entryPath(a).localeCompare(entryPath(b)));
   const { mode } = content.duplicates;
-
-  if (mode === "error") throw new Error(duplicateMessage(sorted));
-
-  const preferredCollection = mode === "prefer-markdown" ? "pages" : "cosense";
+  const preferredCollection = mode === "prefer-cosense" ? "cosense" : "pages";
   const winner = sorted.find((entry) => entry.collection === preferredCollection) ?? sorted[0]!;
+
+  if (mode === "error") {
+    conflicts.push({
+      kind: "duplicate-page",
+      subject: pagePath(winner),
+      reason: `同じ URL になるページが複数あります: ${sorted.map(entryPath).join(", ")}`,
+      hint: "content.duplicates.mode で解決するか、ファイル名を変えてください。",
+    });
+    return winner;
+  }
 
   for (const entry of sorted) {
     if (entry === winner) continue;
@@ -136,27 +142,17 @@ function resolveDuplicate(group: PageEntry[]): PageEntry {
       continue;
     }
 
-    const key = `${entryPath(winner)} -> ${entryPath(entry)}`;
-    if (reportedDuplicates.has(key)) continue;
-    reportedDuplicates.add(key);
-    console.warn(
-      [
-        `[content] 同じ URL のページをスキップしました: ${pagePath(winner)}`,
-        `  採用: ${entryPath(winner)}`,
-        `  除外: ${entryPath(entry)}`,
-      ].join("\n"),
-    );
+    conflicts.push({
+      kind: "duplicate-page",
+      subject: pagePath(winner),
+      reason: `同じ URL のページを 1 つに畳みました（${entryPath(entry)} は内容が違います）`,
+      hint: "content.duplicates.mode の採用方針で選んでいます。ファイル名を変えると解消します。",
+      keep: entryPath(winner),
+      drop: entryPath(entry),
+    });
   }
 
   return winner;
-}
-
-function duplicateMessage(entries: PageEntry[]): string {
-  return [
-    `同じ URL になるページが複数あります: ${pagePath(entries[0]!)}`,
-    ...entries.map((entry) => `  - ${entry.collection}: ${entryPath(entry)}`),
-    "`site.config.json` の `content.duplicates.mode` で解決するか、ファイル名を変えてください。",
-  ].join("\n");
 }
 
 function entryPath(entry: PageEntry): string {
@@ -388,6 +384,33 @@ function truncateExcerpt(text: string): string {
   const cut = Math.max(slice.lastIndexOf("。"), slice.lastIndexOf(". "), slice.lastIndexOf("、"));
 
   return cut >= SUMMARY_MAX_CHARS * 0.6 ? slice.slice(0, cut + 1) : `${slice.trimEnd()}…`;
+}
+
+/**
+ * ページの日付。
+ *
+ * frontmatter の `date` / `updated` を優先し、無ければ git の author date を使う
+ * （初コミット = created、最終コミット = updated）。git 管理下でなければ空になる。
+ * 呼び出し側は値が無いことを前提に扱う（sitemap の lastmod などは省略する）。
+ */
+export async function pageDates(entry: PageEntry): Promise<PageDates> {
+  const git = await gitPageDates(entryPath(entry));
+  const explicitCreated = explicitDate(entry.data.date);
+  const explicitUpdated = explicitDate(entry.data.updated);
+
+  return {
+    created: explicitCreated ?? git?.created,
+    // 公開日だけ指定されたページは、更新日も同じ日として扱う。
+    updated: explicitUpdated ?? git?.updated ?? explicitCreated,
+  };
+}
+
+function explicitDate(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  if (!trimmed) return undefined;
+
+  const parsed = new Date(trimmed);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
 }
 
 const titleCollator = new Intl.Collator("ja");

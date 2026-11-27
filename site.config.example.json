@@ -2,7 +2,16 @@
   "site": {
     "url": "https://example.com",
     "name": "my-docs",
-    "description": "My documentation."
+    "description": "My documentation.",
+    "author": "Your Name",
+    "me": ["https://github.com/example"],
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "security": {
+      "contact": ["mailto:security@example.com"],
+      "policy": "https://example.com/security/",
+      "preferredLanguages": ["ja", "en"]
+    },
+    "languages": ["ja", "en"]
   },
   "content": {
     "sources": [
@@ -16,6 +25,9 @@
     ],
     "duplicates": {
       "mode": "prefer-markdown"
+    },
+    "conflicts": {
+      "mode": "skip"
     }
   },
   "build": {

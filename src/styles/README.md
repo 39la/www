@@ -226,7 +226,7 @@ article h2 {
 }
 ```
 
-英語は `html[lang="en"]` で `--measure: 66ch` / `--leading-body: 1.7` に切り替える。和文の `em` は合成斜体を避けて圏点（`text-emphasis: dot`）にする。
+ラテン文字の言語は `html[data-script="latin"]` で `--measure: 66ch` / `--leading-body: 1.7` に切り替える（`data-script` は Layout が言語タグから出す）。和文の `em` は合成斜体を避けて圏点（`text-emphasis: dot`）にする。
 
 ## 組版（typeset.css）
 

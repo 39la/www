@@ -12,7 +12,8 @@
     "typecheck": "bunx tsrs --noEmit --fast",
     "lint": "bunx vp lint",
     "format": "bunx vp fmt .",
-    "format:check": "bunx vp fmt --check ."
+    "format:check": "bunx vp fmt --check .",
+    "test": "bun test"
   },
   "dependencies": {
     "@astrojs/mdx": "^8.1.3",
@@ -28,6 +29,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@types/bun": "^1.4.5",
     "tsrs": "7.1.0-beta.tsrs4",
     "typescript": "^6.0.0",
     "vite-plus": "1.8.0"

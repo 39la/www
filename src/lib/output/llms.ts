@@ -7,7 +7,7 @@ import {
   pageVisibility,
   type PageEntry,
 } from "../pages";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, pageRawUrl, pageUrl } from "../site";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, pageSourceUrl, pageUrl } from "../site";
 import { isRaw } from "../visibility";
 
 export function groupPagesBySection(pages: PageEntry[]): [string, PageEntry[]][] {
@@ -38,7 +38,7 @@ export function llmsEntry(entry: PageEntry): string {
 }
 
 export function llmsFullEntry(entry: PageEntry): string {
-  const raw = isRaw(pageVisibility(entry)) ? pageRawUrl(entry) : undefined;
+  const raw = isRaw(pageVisibility(entry)) ? pageSourceUrl(entry) : undefined;
 
   return [
     `Title: ${pageTitle(entry)}`,

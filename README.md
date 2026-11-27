@@ -62,7 +62,8 @@ bun run check:astro   # astro check（.astro を含む検査）
   "site": {
     "url": "https://example.com",
     "name": "my-docs",
-    "description": "My documentation."
+    "description": "My documentation.",
+    "languages": ["ja", "en"]
   },
   "content": {
     "sources": [
@@ -76,6 +77,9 @@ bun run check:astro   # astro check（.astro を含む検査）
     ],
     "duplicates": {
       "mode": "prefer-markdown"
+    },
+    "conflicts": {
+      "mode": "skip"
     }
   },
   "build": {
@@ -86,11 +90,14 @@ bun run check:astro   # astro check（.astro を含む検査）
 
 ### `site`
 
-| フィールド    | 説明       |
-| ------------- | ---------- |
-| `url`         | 絶対 URL   |
-| `name`        | サイト名   |
-| `description` | サイト説明 |
+| フィールド    | 説明                                                 |
+| ------------- | ---------------------------------------------------- |
+| `url`         | 絶対 URL                                             |
+| `name`        | サイト名                                             |
+| `description` | サイト説明                                           |
+| `author`      | JSON-LD / Atom の作者名。省略時は `name`             |
+| `languages`   | 使う言語。先頭が既定言語（省略時は `["ja"]`）        |
+| `security`    | `/.well-known/security.txt` の中身（`contact` など） |
 
 ### `content.sources`
 
@@ -114,6 +121,17 @@ bun run check:astro   # astro check（.astro を含む検査）
 | `prefer-cosense`  | Cosense 側を優先  |
 
 本文と frontmatter が完全に同じ重複は黙って 1 つにまとめる。内容が違う重複を捨てたときは、どちらを採用したかをビルドログに出す。source 名は内部 id の接頭辞になるので、別 source の同名ファイル（`docs/foo.md` と `notes/foo.csn`）はそのまま共存できる。
+
+### `content.conflicts`
+
+システムが使っている URL とページの URL が衝突したときの扱い。
+
+| `mode`         | 動作                             |
+| -------------- | -------------------------------- |
+| `error`        | ビルドを止める                   |
+| `skip`（既定） | そのページを出力せず、警告を出す |
+
+衝突の種類は 1 箇所（`src/lib/conflicts.ts`）で扱う。システムのパスは `src/pages` と `public/` の走査から作るので、ルートを足しても予約リストを手で更新しなくてよい。
 
 除外設定はコンテンツ側に置く。`dir/.contentignore` を gitignore と同じ書式で書ける。リポジトリ側には特定のコンテンツ用 ignore を置かない。
 
@@ -151,18 +169,34 @@ WWW_CONFIG=/path/to/content/site.config.json bun run build
 
 サイト URL や出力先もコンテンツ側の `site.config.json` に書く。出力は `build.outDir`（既定 `dist/`）に静的ファイルとして出る。デプロイはコンテンツ側の責務。
 
+日付はコンテンツ repo の git 履歴から取るので、checkout は `fetch-depth: 0` にする。浅い clone だと「全ページ同じ日付」になる。
+
 ## URL と frontmatter
 
 - `foo.mdx` → `/foo/`
-- `foo.en.mdx` → `/en/foo/`
+- `foo.<lang>.mdx` → `/<lang>/foo/`（例: `foo.en.mdx` → `/en/foo/`）
 - `dir/foo.mdx` も `/foo/`（ディレクトリは URL に含めない）
 - frontmatter の `title` が最優先。無ければ Cosense の 1 行目、Markdown の最初の h1、ファイル名の順
 - `summary` で一覧・OGP・llms の要約を指定。無ければ本文から約 140 字
+- `date` / `updated` で日付を明示上書き。無ければ git の author date（初コミット / 最終コミット）を使う
 - `thumbnail`（`/images/...` か `https://...`）で一覧カードの画像を指定。無ければ本文の最初のリモート画像
 - `section` で一覧・llms のセクション名を上書き。無ければ source 内の先頭ディレクトリ、直下なら `pages`
 - `visibility` で build / index / noindex / graph / links / feed / llms / raw を制御する
 
 `visibility` の既定値と `build: false` の扱いは [src/lib/visibility.ts](src/lib/visibility.ts) を参照。
+
+## 配信
+
+- `/sitemap.xml`: `index` と `noindex` を見て絞り込む。日付が取れれば `lastmod` を出す
+- `/feed.xml`（RSS 2.0）、`/atom.xml`（Atom 1.0）、`/feed.json`（JSON Feed 1.1）
+  - 全言語を 1 本にまとめる。最大 50 件。日付が取れないページは載せない
+  - 言語が混在するときはフィード単位の言語を省略し、Atom は entry ごとに `xml:lang` を出す
+  - head に `<link rel="alternate">` を出す
+- `/.well-known/security.txt`: RFC 9116。`site.security` が無くてもサイト URL を Contact として出す
+- `/<slug>/index.<ext>`（英語は `/en/...`）: 生データ。`raw: true` のページだけ。`/raw/<slug>.<ext>` は同じ内容の別名
+- `/robots.txt`、`/llms.txt`、`/llms-full.txt`、`/link-previews.json`
+
+ページには Schema.org の JSON-LD（`WebSite` / `Person` / `Article` / `WebPage`）を出す。日付は git 由来のみで、無ければ `datePublished` / `dateModified` を省略する。
 
 ## Design
 

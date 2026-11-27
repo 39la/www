@@ -1,10 +1,9 @@
-import { readFile } from "node:fs/promises";
 import type { APIRoute, GetStaticPaths } from "astro";
-import { getRawPages, pageExtension, pageLanguage, type PageEntry } from "../../lib/pages";
-import { pageRawName, pageUrl } from "../../lib/site";
+import { getRawPages, type PageEntry } from "../../lib/pages";
+import { rawResponse } from "../../lib/output/raw";
+import { pageRawName } from "../../lib/site";
 
 export const getStaticPaths = (async () => {
-  // raw: true のページだけを生成する。
   const pages = await getRawPages();
 
   return pages.map((entry) => ({
@@ -13,18 +12,5 @@ export const getStaticPaths = (async () => {
   }));
 }) satisfies GetStaticPaths;
 
-export const GET: APIRoute<{ entry: PageEntry }> = async ({ props }) => {
-  const { entry } = props;
-  const extension = pageExtension(entry);
-  const contentType =
-    extension === "csn" ? "text/plain; charset=utf-8" : "text/markdown; charset=utf-8";
-  const body = entry.filePath ? await readFile(entry.filePath, "utf8") : (entry.body ?? "");
-
-  return new Response(body, {
-    headers: {
-      "Content-Type": contentType,
-      "Content-Language": pageLanguage(entry),
-      Link: `<${pageUrl(entry)}>; rel="canonical"`,
-    },
-  });
-};
+/** `/raw/<slug>.<ext>`。`/<slug>/index.<ext>` と同じ内容のフラットな別名。 */
+export const GET: APIRoute<{ entry: PageEntry }> = ({ props }) => rawResponse(props.entry);

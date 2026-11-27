@@ -2,9 +2,10 @@
 import Layout from "./Layout.astro";
 import LinkRelations from "../components/LinkRelations.astro";
 import TableOfContents from "../components/TableOfContents.astro";
-import { languageLabel } from "../lib/language";
+import { DEFAULT_LANGUAGE, languageLabel } from "../lib/language";
 import { getRelatedLinks } from "../lib/links/graph";
 import {
+    pageDates,
     pageFormat,
     pageLanguage,
     pagePath,
@@ -15,7 +16,7 @@ import {
     pageVisibility,
     type PageEntry,
 } from "../lib/pages";
-import { pageOgPath, pageRawPath, SITE_NAME } from "../lib/site";
+import { pageOgPath, pageSourcePath, SITE_NAME } from "../lib/site";
 import { getAlternateEntries, getTranslationSet } from "../lib/translations";
 
 interface Props {
@@ -55,13 +56,14 @@ const alternates =
         : [];
 const ogImage = pageOgPath(entry);
 const ogImageAlt = `${SITE_NAME} — ${title}`;
-const rawHref = visibility.raw ? pageRawPath(entry) : undefined;
+const rawHref = visibility.raw ? pageSourcePath(entry) : undefined;
 const rawType = visibility.raw
     ? format === "cosense"
         ? "text/plain"
         : "text/markdown"
     : undefined;
 const related = await getRelatedLinks(entry);
+const dates = await pageDates(entry);
 const tocHeadings = headings.filter(
     (heading) =>
         (heading.depth === 2 || heading.depth === 3) &&
@@ -86,13 +88,15 @@ const hasToc = tocHeadings.length > 0;
     alternates={alternates}
     rawHref={rawHref}
     rawType={rawType}
+    dates={dates}
+    section={source || undefined}
 >
     <main class="page-main" id="main" data-toc={hasToc ? "true" : undefined}>
         <div>
             {otherTranslations.length > 0 && (
-                <nav aria-label={language === "ja" ? "言語" : "Language"}>
+                <nav aria-label={language === DEFAULT_LANGUAGE ? "言語" : "Language"}>
                     <span>
-                        {language === "ja"
+                        {language === DEFAULT_LANGUAGE
                             ? "この記事には英語版があります。"
                             : "This article is also available in Japanese."}
                     </span>
@@ -120,7 +124,7 @@ const hasToc = tocHeadings.length > 0;
         </div>
         <TableOfContents
             headings={tocHeadings}
-            label={language === "ja" ? "目次" : "Contents"}
+            label={language === DEFAULT_LANGUAGE ? "目次" : "Contents"}
         />
     </main>
 </Layout>

@@ -1,55 +1,53 @@
-export const DEFAULT_LANGUAGE = "ja";
+import { defaultLanguage, languages } from "./config";
+import {
+  languageDisplayName,
+  languagePathPrefix,
+  openGraphLocale,
+  splitLanguageSuffix,
+  typographyScript,
+} from "./language-tag";
 
-export const SUPPORTED_LANGUAGES = ["ja", "en"] as const;
-export type Language = (typeof SUPPORTED_LANGUAGES)[number];
+/**
+ * 接尾辞のないファイルの言語。`site.languages` の先頭。
+ * 接尾辞として扱うのは `site.languages` に並べた言語だけ。
+ */
+export const DEFAULT_LANGUAGE = defaultLanguage;
 
-const NON_DEFAULT_LANGUAGES = new Set<Language>(
-  SUPPORTED_LANGUAGES.filter((language) => language !== DEFAULT_LANGUAGE),
-);
+/** 言語タグ（BCP 47）。既定言語以外は `foo.en.md` のように接尾辞で表す。 */
+export type Language = string;
 
-/** ファイルIDの末尾が対応言語なら、その言語として扱う。 */
-export function languageFromId(id: string): Language {
+/** ファイル ID を「言語サフィックスを除いた名前」と「言語」に分ける。 */
+export function parsePageId(id: string): { name: string; language: Language } {
   const base = id.split("/").at(-1) ?? id;
-  const dot = base.lastIndexOf(".");
-
-  if (dot > 0) {
-    const suffix = base.slice(dot + 1) as Language;
-    if (NON_DEFAULT_LANGUAGES.has(suffix)) return suffix;
-  }
-
-  return DEFAULT_LANGUAGE;
+  return splitLanguageSuffix(base, languages);
 }
 
-/** 言語サフィックスを除いたベースslug。 */
+/** 言語サフィックスを除いた名前。 */
 export function baseSlugFromId(id: string): string {
-  const base = id.split("/").at(-1) ?? id;
-  const language = languageFromId(id);
-
-  if (language === DEFAULT_LANGUAGE) return base;
-  return base.slice(0, -(language.length + 1));
+  return parsePageId(id).name;
 }
 
-/** URLの言語プレフィックス。jaは空。 */
+/** ファイル ID の言語。接尾辞が実在する言語タグのときだけ採用する。 */
+export function languageFromId(id: string): Language {
+  return parsePageId(id).language;
+}
+
+/** URL の言語プレフィックス。既定言語は空。 */
 export function languagePrefix(language: Language): string {
-  return language === DEFAULT_LANGUAGE ? "" : `/${language}`;
+  return languagePathPrefix(language, DEFAULT_LANGUAGE);
 }
 
-const LANGUAGE_LABELS: Record<Language, string> = {
-  ja: "日本語",
-  en: "English",
-};
-
-const LANGUAGE_LOCALES: Record<Language, string> = {
-  ja: "ja_JP",
-  en: "en_US",
-};
-
-/** 言語切り替えリンクの表示名。 */
+/** 言語切り替えリンクの表示名（既定言語で表記）。 */
 export function languageLabel(language: Language): string {
-  return LANGUAGE_LABELS[language];
+  return languageDisplayName(language, DEFAULT_LANGUAGE);
 }
 
-/** OGPのlocale。 */
+/** OGP の locale。 */
 export function languageLocale(language: Language): string {
-  return LANGUAGE_LOCALES[language];
+  return openGraphLocale(language);
+}
+
+/** 組版の系統。CJK だけ和文寄りの CSS にする。 */
+export function languageScript(language: Language): "cjk" | "latin" {
+  return typographyScript(language);
 }

@@ -9,6 +9,7 @@ import {
   type ContentFormat,
   type ContentSource,
 } from "../config";
+import { recordConflict } from "../conflicts";
 import { describeCosense } from "./cosense";
 import { splitFrontmatter } from "./frontmatter";
 import { createIgnoreRules } from "./ignore";
@@ -121,9 +122,12 @@ export function createContentLoader(format: ContentFormat): Loader {
 
             const alreadySeen = seenFiles.get(filePath);
             if (alreadySeen) {
-              logger.warn(
-                `同じファイルが複数の source から読まれています: ${relativePath} (${alreadySeen} と ${source.name})`,
-              );
+              recordConflict({
+                kind: "shared-file",
+                subject: relativePath,
+                reason: `同じファイルが複数の source から読まれています（${alreadySeen} と ${source.name}）`,
+                hint: "site.config.json の include / ignore を見直してください。",
+              });
               continue;
             }
             seenFiles.set(filePath, source.name);

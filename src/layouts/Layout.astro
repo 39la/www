@@ -27,9 +27,12 @@ import SiteFooter from "../components/SiteFooter.astro";
 import ThemeInit from "../components/ThemeInit.astro";
 import Topbar from "../components/Topbar.astro";
 import { DEFAULT_PALETTE } from "../lib/appearance";
-import { DEFAULT_LANGUAGE, type Language } from "../lib/language";
+import type { PageDates } from "../lib/content/dates";
+import { DEFAULT_LANGUAGE, languageScript, type Language } from "../lib/language";
+import { feedPath } from "../lib/output/feed";
+import { buildJsonLd, serializeJsonLd } from "../lib/output/jsonld";
 import { resolvePageMetadata, type AlternateLink } from "../lib/output/metadata";
-import { SITE_DESCRIPTION, SITE_NAME } from "../lib/site";
+import { absoluteUrl, SITE_DESCRIPTION, SITE_LICENSE, SITE_ME, SITE_NAME } from "../lib/site";
 
 interface Props {
     title?: string;
@@ -47,6 +50,8 @@ interface Props {
     ogImageAlt?: string;
     language?: Language;
     alternates?: AlternateLink[];
+    dates?: PageDates;
+    section?: string;
 }
 
 const {
@@ -65,6 +70,8 @@ const {
     ogImageAlt = `${SITE_NAME} — ${SITE_DESCRIPTION}`,
     language = DEFAULT_LANGUAGE,
     alternates = [],
+    dates,
+    section,
 } = Astro.props;
 
 const metadata = resolvePageMetadata({
@@ -82,11 +89,27 @@ const metadata = resolvePageMetadata({
     rawHref,
     rawType,
 });
+
+// canonical がある通常ページだけ JSON-LD を出す。noindex と 404 では出さない。
+const jsonLd =
+    metadata.canonical && !noindex
+        ? buildJsonLd({
+              title,
+              description,
+              url: metadata.canonical,
+              language,
+              kind: ogType,
+              dates,
+              section,
+              image: metadata.openGraph?.image,
+          })
+        : undefined;
 ---
 
 <!doctype html>
 <html
     lang={language}
+    data-script={languageScript(language)}
     data-site={SITE_NAME}
     data-palette={DEFAULT_PALETTE}
 >
@@ -97,7 +120,30 @@ const metadata = resolvePageMetadata({
         <ThemeInit />
         <PageMeta metadata={metadata} />
         <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+        <link
+            rel="alternate"
+            type="application/rss+xml"
+            title={`${SITE_NAME} RSS`}
+            href={absoluteUrl(feedPath("rss"))}
+        />
+        <link
+            rel="alternate"
+            type="application/atom+xml"
+            title={`${SITE_NAME} Atom`}
+            href={absoluteUrl(feedPath("atom"))}
+        />
+        <link
+            rel="alternate"
+            type="application/feed+json"
+            title={`${SITE_NAME} JSON Feed`}
+            href={absoluteUrl(feedPath("json"))}
+        />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+        {SITE_ME.map((href) => (
+            <link rel="me" href={href} />
+        ))}
+        {SITE_LICENSE && <link rel="license" href={SITE_LICENSE} />}
+        {jsonLd && <script type="application/ld+json" set:html={serializeJsonLd(jsonLd)} />}
     </head>
     <body
         data-page-kind={pageKind}

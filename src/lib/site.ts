@@ -16,6 +16,9 @@ import {
 export const SITE_URL = (import.meta.env.SITE || siteConfig.url).replace(/\/+$/, "");
 export const SITE_NAME = siteConfig.name;
 export const SITE_DESCRIPTION = siteConfig.description;
+export const SITE_AUTHOR = siteConfig.author ?? siteConfig.name;
+export const SITE_ME = siteConfig.me ?? [];
+export const SITE_LICENSE = siteConfig.license;
 export const SITE_HOST = new URL(SITE_URL).host;
 
 export function absoluteUrl(path: string): string {
@@ -38,6 +41,15 @@ export function pageRawPath(entry: PageEntry): string {
 
 export function pageRawUrl(entry: PageEntry): string {
   return absoluteUrl(pageRawPath(entry));
+}
+
+/** `/foo/` の生データは `/foo/index.<ext>` に置く。 */
+export function pageSourcePath(entry: PageEntry): string {
+  return `${pagePath(entry)}index.${pageExtension(entry)}`;
+}
+
+export function pageSourceUrl(entry: PageEntry): string {
+  return absoluteUrl(pageSourcePath(entry));
 }
 
 const OG_THEME_SIGNATURE = JSON.stringify(OG_THEME);

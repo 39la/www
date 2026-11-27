@@ -11,7 +11,10 @@ export async function getStaticPaths() {
 
 	return pages
 		.filter((entry) => pageLanguage(entry) !== DEFAULT_LANGUAGE)
-		.map((entry) => ({ params: { slug: pageSlug(entry) }, props: { entry } }));
+		.map((entry) => ({
+			params: { lang: pageLanguage(entry), slug: pageSlug(entry) },
+			props: { entry },
+		}));
 }
 
 const { entry } = Astro.props;

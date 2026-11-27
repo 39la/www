@@ -1,5 +1,6 @@
+import { reportConflicts } from "./conflicts";
 import { contentVersion } from "./content/version";
-import { DEFAULT_LANGUAGE, type Language } from "./language";
+import type { Language } from "./language";
 import {
   getRoutablePages,
   pageLanguage,
@@ -32,13 +33,6 @@ async function buildTranslationSets(): Promise<Map<string, TranslationSet>> {
   for (const entry of pages) {
     const key = pageSlug(entry);
     const language = pageLanguage(entry);
-
-    if (language === DEFAULT_LANGUAGE && key === "en") {
-      throw new Error(
-        "`en` は言語プレフィックスとして予約されています。日本語ページのslugには使えません。",
-      );
-    }
-
     const set = sets.get(key) ?? { key, entries: {} };
     set.entries[language] = entry;
     sets.set(key, set);
@@ -52,7 +46,17 @@ async function buildTranslationSets(): Promise<Map<string, TranslationSet>> {
     );
 
     if (sources.size > 1) {
-      throw new Error(`翻訳ページのディレクトリが揃っていません: ${set.key}`);
+      reportConflicts(
+        [
+          {
+            kind: "translation-dir",
+            subject: set.key,
+            reason: `翻訳ページのディレクトリが揃っていません: ${set.key}`,
+            hint: "翻訳は同じディレクトリ・同じベースファイル名で置いてください。",
+          },
+        ],
+        () => "error",
+      );
     }
   }
 

@@ -175,9 +175,13 @@ Markdown / MDX の GFM 脚注を使う。HTMLは `mdast-util-to-hast` の標準�
 
 ## 言語
 
-- 既定は `ja`。英語は `foo.en.<ext>` → `/en/foo/`。
-- index は分割しない。`/` に ja/en のカードが混在し、各カードに `data-lang` が付く。
-- `<html lang>` / `body[data-lang]` / `article[data-lang]` を出す。
+- 使う言語は `site.languages` に並べる。先頭が既定言語（接尾辞なしのファイル）。省略時は `["ja"]`。
+- 接尾辞は `foo.<lang>.<ext>` → `/<lang>/foo/`。接尾辞として扱うのは `site.languages` の言語だけ。
+  - `OpenFront.io` や `saqu.la` のようなドメイン名、`roadmap.sh`（`sh` は `sr-Latn` に正規化される）、`p5.js`、`robots.txt` はファイル名の一部として扱う。
+  - `Intl` だけでは「言語のつもり」と「名前の一部」を区別できないので、一覧は明示する。
+- 既定言語の slug が、使っている言語のプレフィックス（`/en/` など）と衝突する場合は `content.conflicts` で扱う。
+- index は分割しない。`/` に全言語のカードが混在し、各カードに `data-lang` が付く。
+- `<html lang>` / `data-script` / `body[data-lang]` / `article[data-lang]` を出す。`data-script` は `cjk` / `latin` で、組版の切り替えに使う。
 - 翻訳があるページは `hreflang` と翻訳通知を出す。
 
 ```html
@@ -471,20 +475,53 @@ visibility:
 - `/llms.txt`: LLM 向けのページ索引。`llms: true` のページだけをセクション別に並べる。
 - `/llms-full.txt`: 全ページの内容を含むテキスト。`llms: true` のページだけ。raw の `body` ベース。
 - `/link-previews.json`: 内部リンクのプレビュー用データ。`path` / `title` / `summary` / `source` / `lang`。
-- `/raw/<slug>.<ext>`: ビルド前の生データ。`raw: true` のページだけ。`.md` / `.mdx` は `text/markdown`、`.csn` は `text/plain`。
+- `/<slug>/index.<ext>`（英語は `/en/<slug>/index.<ext>`）: ビルド前の生データ。`raw: true` のページだけ。`.md` / `.mdx` は `text/markdown`、`.csn` は `text/plain`。
+  - URL と同じディレクトリに置くので、AI などはページから素直に辿れる。
   - 正確なソースを返すため、ファイルから読み直す（frontmatter を含む）。
-  - HTML からは `<link rel="alternate" ...>` で発見できる。
+  - `Content-Language` と `Link: <HTML>; rel="canonical"` を返す。
+  - HTML からは `<link rel="alternate" type="text/markdown">` で発見できる。
+- `/raw/<slug>.<ext>`: 上と同じ内容のフラットな別名（互換用）。英語ページは `foo.en.md` のように言語サフィックスが付く。
 - `noindex` は sitemap から外すが、`llms` / `raw` / `feed` とは独立。`robots.txt` の `Disallow` は使わない（noindex を読めなくなるため）。
 
-## 未実装（date / updated 待ち）
+## 日付
 
-- `<time datetime>`
-- sitemap の `lastmod`
-- RSS / Atom / JSON Feed の出力（`feed` フラグは保存済み）
-- JSON-LD の `datePublished` / `dateModified`
-- Microformats2 の `dt-published` / `dt-updated`
+`pageDates()` が frontmatter の `date` / `updated` を優先し、無ければ git の作者日（初コミット / 最終コミット）を使う。
 
-`date` / `updated` の正本（frontmatter / git commit / ファイル履歴）が未決定のため保留。
+- sitemap の `lastmod`、JSON-LD の `datePublished` / `dateModified`、フィードの日付は実装済み。
+- 日付が取れないページでは、これらを出さない（ビルド時刻で埋めない）。
+- 未実装: `<time datetime>`、Microformats2 の `dt-published` / `dt-updated`。
+
+## link
+
+`<link>` は「ページの別表現」と「サイトのメタ情報」に分けて出す。
+
+- `rel="canonical"`: 正規 URL。canonical があるページだけ。
+- `rel="alternate" hreflang="..."` / `x-default`: 翻訳があるページだけ。
+- `rel="alternate" type="text/markdown" | "text/plain"`: 生データ（`/<slug>/index.<ext>`）。`raw: true` のページだけ。
+- `rel="alternate" type="application/rss+xml"` / `application/atom+xml` / `application/feed+json`: フィード。全ページ。
+- `rel="sitemap"`: `/sitemap.xml`。
+- `rel="icon"`: `/favicon.svg`。
+- `rel="me"`: `site.me`。本人確認用。
+- `rel="license"`: `site.license`。
+
+使っていないもの:
+
+- `rel="author"`: 作者ページの URL が無い。
+- `rel="search"`: OpenSearch 記述子を作っていない（サイト内検索は `?q=` のみ）。
+- `rel="webmention"` / `rel="hub"`: エンドポイントが未実装。
+- `rel="manifest"` / `rel="apple-touch-icon"`: PWA とアイコンは未対応。
+
+## 衝突
+
+URL の取り合いは `src/lib/conflicts.ts` に集約する。検出 → 方針 → 報告の 3 段。
+
+- `duplicate-page`: 同じ URL になるページ。`content.duplicates.mode` で採用を決める。
+- `system-path`: `/robots.txt` や `/404.html` などシステムのファイルと衝突。システムが占有しているパスは `src/pages` と `public/` の走査から作る。
+- `language-prefix`: 既定言語の slug が、使っている言語のプレフィックスと衝突。
+- `translation-dir`: 翻訳ペアのディレクトリが揃っていない。
+- `shared-file`: 同じファイルを複数の source が読んでいる。
+
+`content.conflicts.mode` は `system-path` / `language-prefix` に効く（`error` か `skip`）。警告は同じ衝突につき 1 回だけ出し、`skip` のときはそのページを出力しない。
 
 ## 未実装（その他）
 

@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { z } from "astro/zod";
+import { canonicalLanguageTag } from "./language-tag";
 
 /**
  * `site.config.json` を読み、サイト本体に渡す値を組み立てる。
@@ -41,13 +42,66 @@ const contentSourceSchema = z
 
 export type ContentSource = z.infer<typeof contentSourceSchema>;
 
+const securitySchema = z
+  .object({
+    /** RFC 9116 の `Contact`。`mailto:` か `https:` の URI。省略時はサイト URL。 */
+    contact: z.array(z.string().trim().min(1)).optional(),
+    /** `Expires`。省略時はビルドから 1 年後。 */
+    expires: z.string().trim().min(1).optional(),
+    /** 脆弱性の扱いを書いたページ。 */
+    policy: z.string().trim().min(1).optional(),
+    /** 対応できる言語。 */
+    preferredLanguages: z.array(z.string().trim().min(1)).optional(),
+    /** 正規の security.txt の場所（別ドメインに置く場合）。 */
+    canonical: z.string().trim().min(1).optional(),
+  })
+  .strict();
+
 const siteSettingsSchema = z
   .object({
     url: z.string().refine(isHttpUrl, "http(s) の URL を指定してください"),
     name: z.string().trim().min(1, "name は必須です"),
     description: z.string().default(""),
+    /**
+     * 使う言語の一覧。先頭が既定言語（接尾辞なしのファイル）。
+     * 接尾辞として使えるのはここに並べた言語だけ。省略時は `["ja"]`。
+     */
+    languages: z.array(z.string().trim().min(1)).min(1).optional(),
+    /** JSON-LD の author。省略時は name。 */
+    author: z.string().trim().min(1).optional(),
+    /** `rel="me"` に出す本人確認用の URL。 */
+    me: z.array(z.string().refine(isHttpUrl, "http(s) の URL を指定してください")).optional(),
+    /** `rel="license"` に出すライセンスの URL。 */
+    license: z.string().refine(isHttpUrl, "http(s) の URL を指定してください").optional(),
+    /** `/.well-known/security.txt` の中身。 */
+    security: securitySchema.optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    const seen = new Set<string>();
+
+    (value.languages ?? ["ja"]).forEach((tag, index) => {
+      const canonical = canonicalLanguageTag(tag);
+
+      if (!canonical) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["languages", index],
+          message: `言語タグとして読めません: ${tag}`,
+        });
+        return;
+      }
+
+      if (seen.has(canonical)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["languages", index],
+          message: `言語が重複しています: ${tag}`,
+        });
+      }
+      seen.add(canonical);
+    });
+  });
 
 export type SiteSettings = z.infer<typeof siteSettingsSchema>;
 
@@ -68,10 +122,25 @@ const duplicatePolicySchema = z
 
 export type DuplicatePolicy = z.infer<typeof duplicatePolicySchema>;
 
+const conflictPolicySchema = z
+  .object({
+    /**
+     * ページの URL がシステムのパス（`/robots.txt` など）や言語の
+     * プレフィックスと衝突したときの扱い。
+     * - `error`: ビルドを止める
+     * - `skip`: そのページを出力せず警告する（既定）
+     */
+    mode: z.enum(["error", "skip"]).default("skip"),
+  })
+  .strict();
+
+export type ConflictPolicy = z.infer<typeof conflictPolicySchema>;
+
 const contentSchema = z
   .object({
     sources: z.array(contentSourceSchema).min(1, "sources は1件以上必要です"),
     duplicates: duplicatePolicySchema.default({ mode: "error" }),
+    conflicts: conflictPolicySchema.default({ mode: "skip" }),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -115,10 +184,23 @@ const loaded = loadConfig();
 
 export const site: SiteSettings = loaded.data.site;
 
-export const content: { sources: ContentSource[]; duplicates: DuplicatePolicy } = {
+export const content: {
+  sources: ContentSource[];
+  duplicates: DuplicatePolicy;
+  conflicts: ConflictPolicy;
+} = {
   sources: normalizeSources(loaded.data.content.sources, loaded.dir),
   duplicates: loaded.data.content.duplicates,
+  conflicts: loaded.data.content.conflicts,
 };
+
+/** 使う言語。先頭が既定言語。 */
+export const languages = (loaded.data.site.languages ?? ["ja"]).map((tag) =>
+  canonicalLanguageTag(tag)!,
+);
+
+/** 接尾辞のないファイルの言語。 */
+export const defaultLanguage = languages[0]!;
 
 /** 設定されている source が使う形式の一覧。 */
 export function contentFormats(): ContentFormat[] {

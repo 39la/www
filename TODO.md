@@ -6,7 +6,7 @@
     - [x] llm対応→ビルド前content（.md, .mdx, .csn）を見れるエンドポイント
   - favicon
   - /.well-known/
-    - [ ] security.txt
+    - [x] security.txt
     - [ ] resourcesync
     - [ ] api-catalog
   - SNS / Embed / 埋め込み
@@ -16,9 +16,9 @@
     - [ ] oEmbed
     - [x] ページごとのOGP画像（Takumi + Noto Sans JP）
       - 全ページ分をビルド時生成（1206枚 / 約21MB / ビルド +20s程度）
-    - Twitter / Discord は OGP / Twitter Card を利用
+      - Twitter / Discord は OGP / Twitter Card を利用
   - markdownのfrontmatter
-    - [ ] date / updated（blocked: 正本未決定）
+    - [x] date / updated（既定は git の author date。frontmatter で上書き可）
   - HTMLレイヤー
     - [x] セマンティックHTML
     - [x] HTML契約（HTML.md）
@@ -28,17 +28,23 @@
   - HTTPレイヤー
     - [ ] Content Negotiation
   - セマンティックWeb
-    - [ ] Schema.org
-    - [ ] JSON-LD
+    - [x] Schema.org
+    - [x] JSON-LD
+      - `WebSite` / `Person` / `Article` / `WebPage` を 1 つの `@graph` で出す
+      - 日付は git から（無ければ出さない）
     - [ ] Microformats2
   - フィード
-    - [ ] RSS
+    - [x] RSS
       - [ ] XMLのスタイリングデータもつけちゃってもいいかもね
-    - [ ] Atom
-    - [ ] JSON Feed
-    - blocked: date / updated の正本が決まるまで保留
+    - [x] Atom
+    - [x] JSON Feed
+    - `feed.xml` / `atom.xml` / `feed.json`。言語では分けない。最大 50 件
+    - 言語混在時はフィード単位の言語を省略し、Atom は entry ごとに `xml:lang`
+    - 日付が取れないページは載せない（Atom の `updated` が必須のため）
+    - `<link rel="alternate">` を head に出す
   - [ ] ActivityPub
   - [ ] ActivityStreams
+  - [ ] link要素の活用
 
 - 配信の最適化
   - 配信アセットのサイズ最適化
@@ -57,21 +63,25 @@
   - 動画←どしよか
   - 音声←どしよか
 
-- `*.en.*` 対応
-  - 方針: `ja` がデフォルト（サフィックスなし）、`en` のみ追加。`foo.en.<ext>` → `/en/foo/`
-  - 翻訳は同じディレクトリ・同じベースファイル名。英語タイトルは変えてよい
-  - `.en` は予約サフィックス。`p5.js.csn` などを言語と誤認しない
+- 多言語対応
+  - 方針: `ja` がデフォルト（サフィックスなし）。他言語は `foo.<lang>.<ext>` → `/<lang>/foo/`
+  - 翻訳は同じディレクトリ・同じベースファイル名。タイトルは変えてよい
+  - 使う言語は `site.languages` に明示する（先頭が既定言語）。接尾辞として使えるのはそこに並べた言語だけ
+  - `OpenFront.io` / `saqu.la` / `roadmap.sh` / `p5.js` / `robots.txt` は言語と誤認しない
+    - `Intl` だけでは TLD や `sh → sr-Latn` の正規化で誤認するため、一覧は設定で持つ
+  - 言語の一覧は持たない。表示名・OGP locale・組版の系統は `Intl` から出す
   - index は分けない。`/` に ja/en を混在させる
     - まずは1ファイル=1カード。翻訳ペアの重複が気になったら1カードにまとめる
   - 自動リダイレクトはしない。ページ上部に翻訳リンクを出す
   - [x] 言語判定 / slug / URL（MDXはfilePath基準）
-  - [x] `/en/[...slug]` ルート
+  - [x] `/[lang]/[...slug]` ルート（`en/` の特別扱いをやめた）
   - [x] 翻訳ペア検証（同一slug、同一言語重複、source不一致）
   - [x] 翻訳通知
   - [x] `<html lang>` / `hreflang` / OGP locale
   - [x] Cosenseリンクの en→ja フォールバック
   - [x] raw / llms / sitemap / OGP画像の言語対応
   - [x] index検索を両言語対応
+  - [x] 衝突の共通化（`src/lib/conflicts.ts`。システムパスは `src/pages` と `public/` から自動検出）
   - [x] 一時的なja/enペアで検証済み
   - [ ] 英語UI（保留: 検索、ナビ、404など）
 
@@ -116,8 +126,11 @@
       - Obsidianライクな
     - [ ] MDXのJSX `<a>` / 生HTMLアンカー
     - 外部リンク・projectリンク・翻訳リンク・indexはリンクグラフに含めない
-  - プレビュー
+  - [ ] プレビュー
     - Wikipediaイメージ
+    - 一応できた　見た目の微調整
+    - 画像サムネイルも加える
+      - [ ] メタデータに色とか画像とかを入れる
   - サムネイル
   - パンくず
   - リダイレクト・エイリアス・曖昧さ回避・別名
@@ -135,7 +148,7 @@
   - [ ] バナー（意匠俺が作らないと
     - [ ] 誰かのバナーをつける
   - [ ] WebFinger
-  - [ ] Schema.org
+  - [x] Schema.org（JSON-LD として実装）
 
 - Activitypub
   - つぶやき的な機能もつけるか
@@ -149,6 +162,7 @@
     - レコードとページの関連付け機能
     - ページ自体にDBそのもの、またはDBのビューを埋め込む
       - またはビルド過程での利用
+    - またはページの集合をDBに見せる
     - DB候補
       - YouTube
       - Spotify
@@ -177,7 +191,7 @@
   - ツリーUI　いいね
 
 - AI向け情報
-  - 元`.md`, `.mdx`, `.csn`の公開
+  - [x] 元`.md`, `.mdx`, `.csn`の公開（`/<slug>/index.<ext>`。`/raw/` は別名）
   - `llms.txt`
     - `llms-full.txt`
   - `robots.txt`
@@ -265,9 +279,6 @@
       - ジェネラティブやp5.js, その他コード実験も同じページ粒度として扱いたい
   - `.csn` / `.sb`
 
-- HTML設計
-  - セマンティクスを重視
-
 - CSS・スタイリングについて
   - 俺が他のところに持ち出せるように、結構単位分けちゃいたいんだよな
   - セマンティックなCSSを重視
@@ -314,14 +325,18 @@
     - Qiita
     - Github
 
-## Blocked
+## 決定済み
 
-- [ ] date / updated
-  - 正本の候補: frontmatter / git commit / ファイル履歴
-  - 未決定のため、sitemap の lastmod、JSON-LD の datePublished / dateModified、Microformats2 の dt-published / dt-updated、RSS / Atom / JSON Feed は保留
-  - 決定後にやること:
-    - [ ] page frontmatter の date / updated
-    - [ ] Cosense の日付推定（ファイル名が `YYYY-MM-DD` のもの）
-    - [ ] sitemap の lastmod
-    - [ ] JSON-LD / Microformats2 の日付
-    - [ ] RSS / Atom / JSON Feed
+- date / updated
+  - 正本は git の author date。`date` = 初コミット、`updated` = 最終コミット（リネームは追跡する）
+  - frontmatter の `date` / `updated` は明示上書きだけ。手書きは必須にしない
+  - git 管理下にない source では日付なし（lastmod を出さない。ビルド時刻で埋めない）
+  - 走査はリポジトリごとに `git log` 1 回。プロセス内でキャッシュする
+  - [x] 履歴の一括走査（`src/lib/content/dates.ts`）
+  - [x] sitemap の lastmod
+  - [x] page frontmatter の date / updated（上書き用）
+  - [x] JSON-LD の日付
+  - [ ] Microformats2 の日付
+  - [x] RSS / Atom / JSON Feed
+  - [ ] Cosense の日付（ファイル名 `YYYY-MM-DD` か API の `created` / `updated` か決める）
+  - [ ] コンテンツ repo の CI に `fetch-depth: 0` を入れる（浅い clone だと日付が揃う）
