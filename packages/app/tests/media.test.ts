@@ -1,0 +1,124 @@
+import { describe, expect, test } from "bun:test";
+import { rewriteHtmlImages } from "../src/lib/media/html";
+import { detectImageType } from "../src/lib/media/type";
+import { isPublicImageUrl, remoteImageUrl } from "../src/lib/media/url";
+
+const PNG_MAGIC = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+describe("remoteImageUrl", () => {
+  test("http(s) だけをリモート画像として扱う", () => {
+    expect(remoteImageUrl("https://example.com/a.png")?.host).toBe("example.com");
+    expect(remoteImageUrl("http://example.com/a.png")?.protocol).toBe("http:");
+    expect(remoteImageUrl("//example.com/a.png")?.protocol).toBe("https:");
+  });
+
+  test("ローカルパス・data・blob は対象外", () => {
+    expect(remoteImageUrl("/images/a.png")).toBeUndefined();
+    expect(remoteImageUrl("images/a.png")).toBeUndefined();
+    expect(remoteImageUrl("data:image/png;base64,AAAA")).toBeUndefined();
+    expect(remoteImageUrl("blob:https://example.com/a")).toBeUndefined();
+  });
+});
+
+describe("isPublicImageUrl", () => {
+  test("公開ホストは許可する", () => {
+    expect(isPublicImageUrl(new URL("https://example.com/a.png"))).toBe(true);
+    expect(isPublicImageUrl(new URL("http://203.0.113.10/a.png"))).toBe(false);
+    expect(isPublicImageUrl(new URL("https://8.8.8.8/a.png"))).toBe(true);
+  });
+
+  test("ローカルネットワークとメタデータサービスは拒否する", () => {
+    for (const host of [
+      "localhost",
+      "metadata",
+      "127.0.0.1",
+      "10.0.0.1",
+      "172.16.0.1",
+      "192.168.0.1",
+      "169.254.169.254",
+      "0.0.0.0",
+      "[::1]",
+      "[fd00::1]",
+      "[fe80::1]",
+    ]) {
+      expect(isPublicImageUrl(new URL(`http://${host}/a.png`))).toBe(false);
+    }
+  });
+
+  test("80/443 以外のポートは拒否する", () => {
+    expect(isPublicImageUrl(new URL("https://example.com:8443/a.png"))).toBe(false);
+    expect(isPublicImageUrl(new URL("https://example.com:443/a.png"))).toBe(true);
+  });
+});
+
+describe("detectImageType", () => {
+  test("先頭バイトを Content-Type より優先する", () => {
+    expect(detectImageType(PNG_MAGIC, "application/octet-stream")).toEqual({
+      mime: "image/png",
+      extension: "png",
+    });
+  });
+
+  test("Content-Type しか無い場合も既知の画像なら受ける", () => {
+    expect(detectImageType(new Uint8Array(), "image/jpeg")).toEqual({
+      mime: "image/jpeg",
+      extension: "jpg",
+    });
+  });
+
+  test("SVG はテキストから判定する", () => {
+    const svg = new TextEncoder().encode(
+      '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"/>',
+    );
+
+    expect(detectImageType(svg, "text/plain")).toEqual({
+      mime: "image/svg+xml",
+      extension: "svg",
+    });
+  });
+
+  test("画像でないものは受けない", () => {
+    expect(detectImageType(new TextEncoder().encode("<html></html>"), "text/html")).toBeUndefined();
+  });
+});
+
+describe("rewriteHtmlImages", () => {
+  const resolve = async (src: string): Promise<string | null> => {
+    if (src === "https://blocked.example/a.png?x=1&y=2") return "/media/aaaa.png";
+    if (src === "https://blocked.example/dead.png") return null;
+    return src;
+  };
+
+  test("ブロックされた画像だけを置き換え、取得できない画像は消す", async () => {
+    const html = [
+      '<p><img src="https://blocked.example/a.png?x=1&amp;y=2" alt=""></p>',
+      '<p><img src="https://safe.example/b.png" alt=""></p>',
+      '<p><img src="https://blocked.example/dead.png" alt=""></p>',
+    ].join("");
+
+    const result = await rewriteHtmlImages(html, resolve);
+
+    expect(result.html).toContain('<img src="/media/aaaa.png" alt="">');
+    expect(result.html).toContain('<img src="https://safe.example/b.png" alt="">');
+    expect(result.html).not.toContain("dead.png");
+    expect([...result.used]).toEqual(["/media/aaaa.png"]);
+  });
+
+  test("script の中の文字列は画像として扱わない", async () => {
+    const html =
+      "<script>const template = '<img src=\"https://blocked.example/a.png?x=1&amp;y=2\">';</script>";
+
+    const result = await rewriteHtmlImages(html, resolve);
+
+    expect(result.html).toBe(html);
+    expect(result.used.size).toBe(0);
+  });
+
+  test("シングルクォートの src も置き換える", async () => {
+    const html = "<img src='https://blocked.example/a.png?x=1&amp;y=2'>";
+
+    const result = await rewriteHtmlImages(html, resolve);
+
+    expect(result.html).toBe('<img src="/media/aaaa.png">');
+  });
+});

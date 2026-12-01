@@ -1,0 +1,8 @@
+node_modules
+**/dist
+**/.astro
+**/.cache
+.tmp
+packages/app/site.config.json
+content
+packages/app/src/styles/fonts.generated.css

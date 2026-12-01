@@ -1,0 +1,114 @@
+/**
+ * リンクの共通判定。Markdown と Cosense の両方がここだけを見る。
+ *
+ * 「外部リンクを新しいタブで開く」「noopener noreferrer を付ける」といった
+ * サイト全体のポリシーはこのファイルに集約する。Cosense レンダラや
+ * Markdown の hast プラグインが個別に rel を組み立てない。
+ */
+
+/** 外部リンクの開き方。サイト全体で変えるならここだけ。 */
+export const EXTERNAL_TARGET = "_blank";
+
+/** 外部リンクに付ける rel。`noreferrer` は referrer を送らない意味も持つ。 */
+export const EXTERNAL_REL = "noopener noreferrer";
+
+/** URL の同一性・OGP 取得から落とす追跡用クエリ。 */
+const TRACKING_PARAMETERS = new Set([
+  "fbclid",
+  "gclid",
+  "dclid",
+  "gbraid",
+  "wbraid",
+  "msclkid",
+  "igshid",
+  "si",
+  "spm",
+  "yclid",
+  "_ga",
+]);
+
+export interface LinkAttributeOptions {
+  /** 外部リンクの target。`false` なら target を付けない。 */
+  externalTarget?: string | false;
+}
+
+/** `href` をサイト URL 基準で解決する。http(s) 以外とページ内アンカーは null。 */
+export function parseWebUrl(href: string, siteUrl: string): URL | null {
+  const value = href.trim();
+  if (!value || value.startsWith("#") || value.startsWith("?")) return null;
+
+  try {
+    const url = new URL(value, siteUrl);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+export function isSameOrigin(url: URL, siteUrl: string): boolean {
+  try {
+    return url.origin === new URL(siteUrl).origin;
+  } catch {
+    return false;
+  }
+}
+
+/** サイト外への http(s) リンクか。 */
+export function isExternalUrl(href: string, siteUrl: string): boolean {
+  const url = parseWebUrl(href, siteUrl);
+  return url !== null && !isSameOrigin(url, siteUrl);
+}
+
+/**
+ * 外部リンクに付ける属性。内部リンク、mailto などには何も返さない。
+ *
+ * Markdown の hast プラグインと Cosense レンダラの両方がこの関数を使う。
+ */
+export function linkAttributes(
+  href: string,
+  siteUrl: string,
+  options: LinkAttributeOptions = {},
+): Record<string, string> {
+  if (!isExternalUrl(href, siteUrl)) return {};
+
+  const attributes: Record<string, string> = {};
+  const target = options.externalTarget ?? EXTERNAL_TARGET;
+  if (target !== false) attributes.target = target;
+  attributes.rel = EXTERNAL_REL;
+  return attributes;
+}
+
+/** 追跡クエリとフラグメントを落とした URL。取得と同一性判定に使う。 */
+export function normalizeUrl(input: URL): URL {
+  const url = new URL(input.href);
+  url.hash = "";
+
+  for (const key of new Set(url.searchParams.keys())) {
+    if (TRACKING_PARAMETERS.has(key.toLowerCase()) || key.toLowerCase().startsWith("utm_")) {
+      url.searchParams.delete(key);
+    }
+  }
+
+  url.searchParams.sort();
+  return url;
+}
+
+/** `href` を解決して正規化した URL。http(s) 以外は null。 */
+export function normalizedUrlOf(href: string, siteUrl: string): URL | null {
+  const url = parseWebUrl(href, siteUrl);
+  return url ? normalizeUrl(url) : null;
+}
+
+/** 同じ URL とみなせるか。末尾スラッシュ・既定ポート・エンコードの差を吸収する。 */
+export function sameUrl(left: string, right: string): boolean {
+  return comparableUrl(left) === comparableUrl(right);
+}
+
+function comparableUrl(value: string): string {
+  try {
+    return new URL(value).href.replace(/\/+$/, "");
+  } catch {
+    return value.trim().replace(/\/+$/, "");
+  }
+}

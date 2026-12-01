@@ -1,0 +1,81 @@
+{
+  "site": {
+    "url": "https://example.com",
+    "name": "my-docs",
+    "description": "My documentation.",
+    "author": "Your Name",
+    "me": ["https://github.com/example"],
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "security": {
+      "contact": ["mailto:security@example.com"],
+      "policy": "https://example.com/security/",
+      "preferredLanguages": ["ja"]
+    },
+    "twitter": {
+      "site": "@your_handle",
+      "creator": "@your_handle"
+    }
+  },
+  "content": {
+    "cosenseProject": "your-cosense-project",
+    "sources": [
+      {
+        "name": "docs",
+        "dir": "/path/to/docs",
+        "include": ["**/*.{md,mdx,csn,ln}"],
+        "formats": ["markdown", "cosense", "link"],
+        "ignoreFiles": [".contentignore"]
+      }
+    ],
+    "duplicates": {
+      "mode": "prefer-markdown"
+    },
+    "conflicts": {
+      "mode": "skip"
+    },
+    "visibility": {
+      "presets": {
+        "unlisted": {
+          "build": true,
+          "index": false,
+          "noindex": true
+        },
+        "private": {
+          "build": false
+        }
+      },
+      "rules": [
+        {
+          "source": "docs",
+          "dir": "drafts",
+          "preset": "private",
+          "locked": true
+        },
+        {
+          "source": "docs",
+          "match": "drafts/public-*.md",
+          "preset": "unlisted"
+        }
+      ],
+      "markers": {
+        "private": {
+          "render": false
+        },
+        "offrecord": {
+          "render": false
+        }
+      }
+    }
+  },
+  "client": {
+    "enabled": true,
+    "linkPreview": true,
+    "tocScrollSpy": true,
+    "embedResize": true,
+    "pageList": true,
+    "imageFallback": true
+  },
+  "build": {
+    "outDir": "dist"
+  }
+}

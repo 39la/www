@@ -1,0 +1,12 @@
+---
+import SearchForm from "./SearchForm.astro";
+import { SITE_NAME } from "../lib/site";
+import { getClient } from "../lib/site/config";
+
+const client = getClient();
+---
+
+<header>
+  <a href="/">{SITE_NAME}</a>
+  {client.enabled && client.pageList && <SearchForm />}
+</header>

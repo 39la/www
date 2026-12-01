@@ -1,0 +1,15 @@
+/* リンクページ（.ln）。見出しと移動先の 1 行だけ。 */
+@layer components {
+  main.link-page {
+    display: grid;
+    flex: 1;
+    align-content: center;
+    gap: var(--space-3);
+    padding-block: var(--space-4);
+
+    > p > a {
+      display: inline-flex;
+      gap: 0.35em;
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "name": "@saqula/satteri-dialects",
+  "version": "0.1.0",
+  "description": "Sätteri Markdown plugins for dialect syntax: GitHub alerts, Zenn/Qiita containers, and callouts.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aluqas/www.git",
+    "directory": "packages/satteri-dialects"
+  },
+  "files": [
+    "src",
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "typecheck": "vp check --no-fmt --no-lint",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@osdlc/markdown-link": "^0.11.1"
+  },
+  "devDependencies": {
+    "@types/mdast": "^4.0.4",
+    "satteri": "^0.11.6"
+  },
+  "peerDependencies": {
+    "satteri": "^0.11.6"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  }
+}

@@ -1,0 +1,57 @@
+import { describe, expect, test } from "bun:test";
+import { buildJsonLd } from "../src/lib/output/jsonld";
+
+const url = "https://saqu.la/test/";
+
+function graph(value: Record<string, unknown>): Record<string, unknown>[] {
+  return value["@graph"] as Record<string, unknown>[];
+}
+
+describe("buildJsonLd", () => {
+  test("Article の mainEntityOfPage が graph 内の WebPage を指す", () => {
+    const nodes = graph(
+      buildJsonLd({
+        title: "テスト",
+        description: "説明",
+        url,
+        kind: "article",
+        dates: { created: "2026-01-01T00:00:00.000Z", updated: "2026-01-02T00:00:00.000Z" },
+        section: "Scraps",
+      }),
+    );
+
+    const webPage = nodes.find((node) => node["@type"] === "WebPage");
+    const article = nodes.find((node) => node["@type"] === "Article");
+
+    expect(webPage?.["@id"]).toBe(url);
+    expect(webPage?.datePublished).toBe("2026-01-01T00:00:00.000Z");
+    expect(article?.mainEntityOfPage).toEqual({ "@type": "WebPage", "@id": url });
+    expect(article?.articleSection).toBe("Scraps");
+  });
+
+  test("WebSite に言語、記事に日付が入る", () => {
+    const nodes = graph(
+      buildJsonLd({
+        title: "テスト",
+        description: "説明",
+        url,
+        kind: "article",
+        dates: { created: "2026-01-01T00:00:00.000Z" },
+      }),
+    );
+
+    expect(nodes.find((node) => node["@type"] === "WebSite")?.inLanguage).toBe("ja");
+    expect(nodes.find((node) => node["@type"] === "Article")?.datePublished).toBe(
+      "2026-01-01T00:00:00.000Z",
+    );
+  });
+
+  test("website は WebPage を 1 つだけ出す", () => {
+    const nodes = graph(
+      buildJsonLd({ title: "トップ", description: "説明", url, kind: "website" }),
+    );
+
+    expect(nodes.filter((node) => node["@type"] === "WebPage")).toHaveLength(1);
+    expect(nodes.some((node) => node["@type"] === "Article")).toBe(false);
+  });
+});

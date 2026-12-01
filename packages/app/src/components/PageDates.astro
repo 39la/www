@@ -1,0 +1,50 @@
+---
+import type { PageDates } from "../lib/content/dates";
+
+interface Props {
+  dates: PageDates;
+}
+
+const { dates } = Astro.props;
+
+const dateFormat = new Intl.DateTimeFormat("ja-JP", {
+  timeZone: "Asia/Tokyo",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+const day = (value?: string): string | undefined => {
+  if (!value) return undefined;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? undefined : dateFormat.format(date).replaceAll("/", ".");
+};
+
+const created = day(dates.created);
+const updated = day(dates.updated);
+---
+
+{(created || updated) && (
+  <dl class="page-dates">
+    {created && (
+      <div>
+        <dt>作成</dt>
+        <dd>
+          <time datetime={dates.created} title={dates.created}>
+            {created}
+          </time>
+        </dd>
+      </div>
+    )}
+    {updated && (
+      <div class="page-dates-updated">
+        <dt>更新</dt>
+        <dd>
+          <time datetime={dates.updated} title={dates.updated}>
+            {updated}
+          </time>
+        </dd>
+      </div>
+    )}
+  </dl>
+)}

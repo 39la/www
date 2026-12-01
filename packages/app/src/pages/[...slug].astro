@@ -1,0 +1,22 @@
+---
+import LinkView from "../components/LinkView.astro";
+import PageView from "../components/PageView.astro";
+import { getRoutablePages, isLinkPage, pageInfo, type PageEntry } from "../lib/content/pages";
+
+interface Props {
+  entry: PageEntry;
+}
+
+export async function getStaticPaths() {
+  const pages = await getRoutablePages();
+
+  return pages.map((entry) => ({ params: { slug: pageInfo(entry).routeSlug }, props: { entry } }));
+}
+
+const { entry } = Astro.props;
+const link = isLinkPage(entry) ? entry : undefined;
+const content = isLinkPage(entry) ? undefined : entry;
+---
+
+{link && <LinkView entry={link} />}
+{content && <PageView entry={content} />}

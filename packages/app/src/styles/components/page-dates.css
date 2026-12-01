@@ -1,0 +1,36 @@
+/* ページの作成日・更新日。目次の直上に置く。 */
+@layer components {
+  .page-dates {
+    display: grid;
+    gap: 0.15rem;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-feature-settings:
+      "palt" off,
+      "kern" off;
+    font-optical-sizing: auto;
+    font-size: var(--font-size-xs);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.6;
+
+    div {
+      display: flex;
+      gap: 0.6em;
+    }
+
+    dt {
+      flex: none;
+      width: 2.5em;
+      color: var(--muted);
+    }
+
+    dd {
+      margin: 0;
+      color: var(--ink);
+    }
+  }
+
+  .page-dates-updated dd {
+    color: var(--muted);
+  }
+}

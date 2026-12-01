@@ -1,0 +1,35 @@
+@view-transition {
+  navigation: auto;
+}
+
+body > header {
+  view-transition-name: topbar;
+}
+
+main {
+  view-transition-name: content;
+}
+
+::view-transition-group(*) {
+  animation: none;
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+::view-transition-old(content) {
+  animation: 180ms ease both fade-out;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+::view-transition-new(content) {
+  animation: 220ms ease both fade-in;
+}

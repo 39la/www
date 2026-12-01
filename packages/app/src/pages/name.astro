@@ -1,0 +1,14 @@
+---
+import PageIndex from "../components/PageIndex.astro";
+import { getListedPages, sortPagesByTitle } from "../lib/content/pages";
+import { indexDescriptor } from "../lib/site/page-descriptor";
+
+const pages = sortPagesByTitle(await getListedPages());
+const descriptor = indexDescriptor({
+  path: "/name/",
+  title: "名前順",
+  description: "ページを名前順に並べた一覧。",
+});
+---
+
+<PageIndex descriptor={descriptor} pages={pages} order="name" />

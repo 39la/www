@@ -1,0 +1,90 @@
+/* ページシェル。幅は frame.css が持ち、中は flex / grid で配る。 */
+@layer components {
+  body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  body > header {
+    --z-sticky: var(--z-topbar);
+
+    width: 100%;
+    margin-inline: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding-block: 0.75rem;
+    background: var(--primary);
+    color: var(--on-primary);
+    line-height: 1.6;
+
+    @media (max-width: 44rem) {
+      position: static;
+      align-items: flex-start;
+    }
+  }
+
+  .index,
+  .page-main {
+    flex: 1;
+    padding-block: var(--space-4);
+  }
+
+  .page-main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+
+    & > article {
+      width: 100%;
+      max-width: var(--measure);
+    }
+
+    /* 狭い画面では目次を本文より先に置く。 */
+    & > .page-side {
+      order: -1;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      min-width: 0;
+    }
+
+    &:has(> .page-side) {
+      @media (min-width: 64rem) {
+        display: grid;
+        grid-template-columns: minmax(0, var(--measure)) 1fr var(--toc-width);
+        grid-template-areas:
+          "article . toc"
+          "relations . toc";
+        align-content: start;
+        align-items: start;
+
+        /* 関連ページが無いときに、空の行とその分の gap を残さない。 */
+        &:not(:has(> aside)) {
+          grid-template-areas: "article . toc";
+        }
+
+        & > article {
+          grid-area: article;
+          min-width: 0;
+        }
+
+        & > aside {
+          grid-area: relations;
+          min-width: 0;
+        }
+
+        & > .page-side {
+          grid-area: toc;
+          position: sticky;
+          inset-block-start: var(--toc-sticky-top);
+          max-height: calc(100dvh - var(--toc-sticky-top) - var(--space-4));
+          overflow-y: auto;
+        }
+      }
+    }
+  }
+}

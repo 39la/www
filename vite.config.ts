@@ -1,13 +1,15 @@
 import { defineConfig } from "vite-plus";
 
 const ignorePatterns = [
-  "dist/**",
+  "**/dist/**",
   "node_modules/**",
-  ".astro/**",
+  "**/.astro/**",
   ".tmp/**",
   ".saqula/**",
-  "public/**",
+  "packages/app/public/**",
+  "packages/app/src/styles/fonts.generated.css",
   "content/**",
+  "packages/app/site.config.json",
   "site.config.json",
 ];
 
@@ -26,7 +28,7 @@ export default defineConfig({
     ignorePatterns,
     options: {
       typeAware: true,
-      typeCheck: true,
+      typeCheck: false,
     },
   },
 });

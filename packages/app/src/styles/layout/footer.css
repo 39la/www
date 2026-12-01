@@ -1,0 +1,64 @@
+/* フッター。左 2 列にリンク、右 2 列をまたいで著作表示を置く。リンクは等幅。 */
+@layer components {
+  body > footer {
+    width: 100%;
+    margin-top: auto;
+    padding-block: var(--space-4);
+    background: var(--surface);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-xs);
+    line-height: 1.6;
+  }
+
+  .footer-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-3) var(--space-4);
+    align-items: start;
+
+    nav ul {
+      display: grid;
+      gap: 0.1rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+
+      &:hover {
+        color: var(--ink);
+        text-decoration: underline;
+        text-underline-offset: 0.15em;
+      }
+    }
+
+    /* 外部リンクは別タブで開くので矢印を添える。読み上げには含めない。 */
+    nav[aria-label="外部リンク"] a::after {
+      content: "↗" / "";
+      margin-inline-start: 0.35em;
+      font-family: var(--font-sans);
+    }
+
+    .copyright {
+      display: grid;
+      grid-column: 3 / -1;
+      align-self: center;
+      place-items: center;
+      margin: 0;
+      text-align: center;
+    }
+
+    @media (max-width: 44rem) {
+      grid-template-columns: 1fr 1fr;
+
+      .copyright {
+        grid-column: 1 / -1;
+        margin-block-start: var(--space-4);
+      }
+    }
+  }
+}

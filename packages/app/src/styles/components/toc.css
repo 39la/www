@@ -1,0 +1,95 @@
+/* 目次。サイドバーと狭幅の popover で同じ nav.toc を使う。 */
+
+@layer components {
+  nav.toc {
+    color: var(--muted);
+
+    ol {
+      display: grid;
+      gap: 0.2em;
+      list-style: none;
+    }
+
+    li.depth-3 {
+      padding-inline-start: 0.9em;
+      font-size: var(--font-size-label);
+    }
+
+    a {
+      display: block;
+      padding-block: 0.14em;
+      color: inherit;
+
+      &:hover,
+      &[aria-current="location"] {
+        color: var(--ink);
+      }
+
+      &:hover {
+        background: var(--primary);
+        color: var(--on-primary);
+      }
+
+      &[aria-current="location"] {
+        font-weight: var(--font-weight-semibold);
+      }
+    }
+
+    > h2 {
+      --label-spacing: 0.14em;
+      margin-block-end: var(--space-2);
+    }
+  }
+
+  /* 狭い画面では目次をボタン + popover にする。 */
+  .toc-toggle {
+    display: none;
+    width: fit-content;
+    padding: 0.15rem 0.5rem;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-xs);
+    cursor: pointer;
+    anchor-name: --toc-toggle;
+
+    &:hover {
+      color: var(--ink);
+    }
+  }
+
+  .toc-popover {
+    position: fixed;
+    position-anchor: --toc-toggle;
+    inset: auto;
+    top: anchor(bottom);
+    left: anchor(left);
+    width: min(22rem, calc(100vw - 2rem));
+    max-height: min(70dvh, 32rem);
+    margin: 0;
+    margin-block-start: var(--space-2);
+    padding: var(--space-3);
+    overflow-y: auto;
+    border: 1px solid var(--primary);
+    background: var(--base);
+    color: var(--ink);
+    position-try-fallbacks: flip-block, flip-inline;
+  }
+
+  @media (max-width: 64rem) {
+    .toc-toggle {
+      display: inline-flex;
+    }
+
+    .page-side > nav.toc {
+      display: none;
+    }
+  }
+
+  @media print {
+    .toc-toggle {
+      display: none;
+    }
+  }
+}

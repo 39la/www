@@ -1,5 +1,22 @@
 {
-  "extends": "astro/tsconfigs/strict",
-  "include": [".astro/types.d.ts", "**/*"],
-  "exclude": ["dist"]
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": ["bun"]
+  },
+  "include": [
+    "packages/app/.astro/types.d.ts",
+    "packages/app/src/**/*",
+    "packages/app/tests/**/*",
+    "packages/astro-*/src/**/*",
+    "packages/astro-*/tests/**/*",
+    "packages/satteri-*/src/**/*",
+    "packages/satteri-*/tests/**/*"
+  ],
+  "exclude": ["**/dist", "docs"]
 }

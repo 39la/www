@@ -1,8 +1,15 @@
 # build output
+packages/app/public/fonts/*
+packages/app/public/font-lab/
+!packages/app/public/fonts/OFL.txt
+!packages/app/public/fonts/OFL-MPLUS1.txt
+packages/app/src/styles/fonts.generated.css
+packages/*/dist/
 dist/
 .tmp/
 .astro/
 .cache/
+node-compile-cache/
 
 # dependencies
 node_modules/

@@ -1,0 +1,89 @@
+---
+import { render } from "astro:content";
+import PageLayout from "../layouts/PageLayout.astro";
+import { collectCosenseUrlBlocks, renderCosense, type LinkResolution } from "@saqula/astro-cosense";
+import {
+  getPageIndex,
+  getRelatedLinks,
+  linkAttributes,
+  prefetchCardMetadata,
+  prefetchEmbeds,
+  renderUrlBlockSync,
+} from "../lib/links";
+import {
+  getPages,
+  isCosensePage,
+  pageDates,
+  pageInfo,
+  type ContentPageEntry,
+} from "../lib/content/pages";
+import { articleDescriptor } from "../lib/site/page-descriptor";
+import { SITE_URL } from "../lib/site";
+import { getCosenseProject } from "../lib/site/config";
+
+interface Props {
+  entry: ContentPageEntry;
+}
+
+const { entry } = Astro.props;
+
+let cosenseHtml: string | undefined;
+let Content: Awaited<ReturnType<typeof render>>["Content"] | undefined;
+let headings: Awaited<ReturnType<typeof render>>["headings"] = [];
+
+if (isCosensePage(entry)) {
+  const pages = await getPages();
+  const index = getPageIndex(pages);
+  const body = pageInfo(entry).visibleBody;
+
+  // Cosense は同期レンダリングなので、oEmbed と OGP を先にまとめて取得しておく。
+  const urls = collectCosenseUrlBlocks(body).flat();
+  await prefetchEmbeds(urls, SITE_URL);
+  await prefetchCardMetadata(urls, SITE_URL);
+
+  const rendered = renderCosense(body, {
+    project: getCosenseProject(),
+    resolveLink: (title): LinkResolution | undefined => {
+      const target = index.find(title);
+      if (!target) return undefined;
+
+      const visibility = pageInfo(target).visibility;
+      if (visibility.links === "text") {
+        return { mode: "text" };
+      }
+      if (visibility.links === "resolve") {
+        return { mode: "link", href: pageInfo(target).path };
+      }
+
+      return undefined;
+    },
+    warn: import.meta.env.DEV ? (message) => console.warn(message) : undefined,
+    linkAttributes: (href) => linkAttributes(href, SITE_URL),
+    renderUrlBlock: (urls) => renderUrlBlockSync(urls, SITE_URL),
+  });
+
+  cosenseHtml = rendered.html;
+  headings = rendered.headings;
+} else {
+  const rendered = await render(entry);
+  Content = rendered.Content;
+  headings = rendered.headings;
+}
+
+const descriptor = await articleDescriptor(entry);
+const related = await getRelatedLinks(entry);
+const dates = await pageDates(entry);
+const { title, titleFromBody } = pageInfo(entry);
+---
+
+<PageLayout
+  descriptor={descriptor}
+  related={related}
+  headings={headings}
+  title={title}
+  titleFromBody={titleFromBody}
+  dates={dates}
+>
+  {cosenseHtml && <Fragment set:html={cosenseHtml} />}
+  {Content && <Content />}
+</PageLayout>

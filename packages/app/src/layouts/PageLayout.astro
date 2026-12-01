@@ -1,0 +1,52 @@
+---
+import Layout from "./Layout.astro";
+import LinkRelations from "../components/LinkRelations.astro";
+import PageDates from "../components/PageDates.astro";
+import TableOfContents from "../components/TableOfContents.astro";
+import type { RelatedLinks } from "../lib/links";
+import type { PageDates as PageDatesInfo } from "../lib/content/dates";
+import type { PageDescriptor } from "../lib/site/page-descriptor";
+
+interface Props {
+  descriptor: PageDescriptor;
+  related: RelatedLinks;
+  headings: { depth: number; slug: string; text: string }[];
+  /** ページタイトル。本文が見出しを持たないときだけ、ここで h1 を出す。 */
+  title: string;
+  titleFromBody: boolean;
+  dates: PageDatesInfo;
+}
+
+const { descriptor, related, headings, title, titleFromBody, dates } = Astro.props;
+const hasDates = Boolean(dates.created || dates.updated);
+const tocHeadings = headings.filter(
+  (heading) => (heading.depth === 2 || heading.depth === 3) && heading.slug !== "footnote-label",
+);
+---
+
+<Layout descriptor={descriptor}>
+  <main class="page-main" id="main">
+    <article>
+      {/* 本文が h1 を描くなら二重にしない。無いページだけここでタイトルを出す。 */}
+      {!titleFromBody && <h1>{title}</h1>}
+      <slot />
+    </article>
+    <LinkRelations related={related} />
+    {(hasDates || tocHeadings.length > 0) && (
+      <div class="page-side">
+        <PageDates dates={dates} />
+        {tocHeadings.length > 0 && (
+          <>
+            <button class="toc-toggle" type="button" popovertarget="toc-popover">
+              目次
+            </button>
+            <div id="toc-popover" popover class="toc-popover">
+              <TableOfContents headings={tocHeadings} label="目次" labelId="toc-popover-title" />
+            </div>
+          </>
+        )}
+        <TableOfContents headings={tocHeadings} label="目次" />
+      </div>
+    )}
+  </main>
+</Layout>

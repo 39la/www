@@ -1,0 +1,56 @@
+---
+import type { RelatedLinks } from "../lib/links";
+import PageCard from "./PageCard.astro";
+import { pageInfo } from "../lib/content/pages";
+
+interface Props {
+  related: RelatedLinks;
+}
+
+const { related } = Astro.props;
+
+const sections = [
+  {
+    key: "outgoing",
+    title: "このページからのリンク",
+    entries: related.outgoing,
+    hub: undefined,
+  },
+  {
+    key: "incoming",
+    title: "このページへのリンク",
+    entries: related.incoming,
+    hub: undefined,
+  },
+  ...related.twoHop.map((group, index) => ({
+    key: `two-hop-${index}`,
+    title: pageInfo(group.hub).title,
+    entries: group.entries,
+    hub: group.hub,
+  })),
+].filter((section) => section.entries.length > 0);
+---
+
+{sections.length > 0 && (
+  <aside aria-label="関連ページ">
+    {sections.map((section) => (
+      <section class={`relation-${section.key}`} aria-labelledby={`link-relations-${section.key}`}>
+        <ul class="card-grid">
+          <li class={section.hub ? "box" : undefined}>
+            <h3 id={`link-relations-${section.key}`} class="label">
+              {section.hub ? (
+                <a href={pageInfo(section.hub).path}>{section.title}</a>
+              ) : (
+                section.title
+              )}
+              <span class="label">{section.entries.length}</span>
+            </h3>
+          </li>
+          {section.entries.map((entry) => (
+            <PageCard page={entry} />
+          ))}
+        </ul>
+      </section>
+    ))}
+  </aside>
+)}

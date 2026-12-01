@@ -1,0 +1,14 @@
+---
+import PageIndex from "../components/PageIndex.astro";
+import { getListedPages, sortPagesByCreated } from "../lib/content/pages";
+import { indexDescriptor } from "../lib/site/page-descriptor";
+
+const pages = await sortPagesByCreated(await getListedPages());
+const descriptor = indexDescriptor({
+  path: "/created/",
+  title: "作成順",
+  description: "ページを作った順（古い順）に並べた一覧。",
+});
+---
+
+<PageIndex descriptor={descriptor} pages={pages} order="created" />

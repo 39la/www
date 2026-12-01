@@ -1,0 +1,26 @@
+@layer reset, base, patterns, palette, components, override;
+/* tokens, utilitiesは廃止しました */
+
+@import url("./reset.css") layer(reset);
+@import url("./fonts.generated.css") layer(base);
+@import url("./base.css") layer(base);
+@import url("./patterns.css") layer(patterns);
+@import url("./transitions.css") layer(components);
+@import url("./palette/index.css") layer(palette);
+
+@import "./components/links.css";
+
+@import "./layout/frame.css";
+@import "./layout/shell.css";
+@import "./layout/topbar.css";
+@import "./layout/footer.css";
+@import "./components/cards.css";
+@import "./components/page-dates.css";
+@import "./components/toc.css";
+@import "./components/relations.css";
+@import "./components/code.css";
+@import "./components/footnote.css";
+@import "./components/cosense.css";
+@import "./components/dialects.css";
+@import "./components/link-preview.css";
+@import "./page/link.css";

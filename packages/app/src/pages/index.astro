@@ -1,0 +1,9 @@
+---
+import PageIndex from "../components/PageIndex.astro";
+import { getListedPages, sortPagesByUpdated } from "../lib/content/pages";
+import { indexDescriptor } from "../lib/site/page-descriptor";
+
+const pages = await sortPagesByUpdated(await getListedPages());
+---
+
+<PageIndex descriptor={indexDescriptor()} pages={pages} order="updated" />

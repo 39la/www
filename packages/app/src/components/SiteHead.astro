@@ -1,0 +1,42 @@
+---
+import PageMeta from "./PageMeta.astro";
+import { feedPath } from "../lib/output/feed";
+import { serializeJsonLd } from "../lib/output/jsonld";
+import { absoluteUrl, SITE_LICENSE, SITE_ME, SITE_NAME } from "../lib/site";
+import type { PageMetadata } from "../lib/site";
+
+interface Props {
+  metadata: PageMetadata;
+  jsonLd?: Record<string, unknown>;
+}
+
+const { metadata, jsonLd } = Astro.props;
+---
+
+<PageMeta metadata={metadata} />
+<link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+<link
+  rel="alternate"
+  type="application/rss+xml"
+  title={`${SITE_NAME} RSS`}
+  href={absoluteUrl(feedPath("rss"))}
+/>
+<link
+  rel="alternate"
+  type="application/atom+xml"
+  title={`${SITE_NAME} Atom`}
+  href={absoluteUrl(feedPath("atom"))}
+/>
+<link
+  rel="alternate"
+  type="application/feed+json"
+  title={`${SITE_NAME} JSON Feed`}
+  href={absoluteUrl(feedPath("json"))}
+/>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" sizes="any" />
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+{SITE_ME.map((href) => (
+  <link rel="me" href={href} />
+))}
+{SITE_LICENSE && <link rel="license" href={SITE_LICENSE} />}
+{jsonLd && <script type="application/ld+json" set:html={serializeJsonLd(jsonLd)} />}
