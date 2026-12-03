@@ -5,8 +5,8 @@ import { detectImageType } from "../packages/app/src/lib/media/type";
 
 const contentDir = path.join(process.cwd(), "content");
 const mediaDir = path.join(contentDir, "_media");
-const backupRoot = path.join(contentDir, ".media-backup");
-const skipDirs = new Set(["scripts", "_media", ".media-backup", "node_modules", ".git"]);
+const backupRoot = path.join(process.cwd(), ".cache", "localize-image-backup");
+const skipDirs = new Set(["scripts", "_media", "node_modules", ".git"]);
 
 async function collectFiles(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true });
