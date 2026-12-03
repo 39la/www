@@ -1,10 +1,7 @@
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { readFileSync, statSync, type Stats } from "node:fs";
 import path from "node:path";
+import { MAX_MEDIA_BYTES, storeMediaBytes } from "./cache";
 import { detectImageType } from "./type";
-
-const ROOT = path.join(process.cwd(), ".cache", "media");
-const MAX_BYTES = 25 * 1024 * 1024;
 
 interface CacheEntry {
   mtimeMs: number;
@@ -29,27 +26,15 @@ export function ingestLocalImage(filePath: string): string | null {
     return cached.pathname;
   }
 
-  if (!stat.isFile() || stat.size === 0 || stat.size > MAX_BYTES) {
-    cache.set(absolute, { mtimeMs: stat.mtimeMs, size: stat.size, pathname: null });
-    return null;
-  }
+  const pathname = storeImage(absolute, stat);
+  cache.set(absolute, { mtimeMs: stat.mtimeMs, size: stat.size, pathname });
+  return pathname;
+}
+
+function storeImage(absolute: string, stat: Stats): string | null {
+  if (!stat.isFile() || stat.size === 0 || stat.size > MAX_MEDIA_BYTES) return null;
 
   const bytes = readFileSync(absolute);
   const type = detectImageType(bytes, null);
-  if (!type) {
-    cache.set(absolute, { mtimeMs: stat.mtimeMs, size: stat.size, pathname: null });
-    return null;
-  }
-
-  const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 24);
-  const pathname = `/media/${hash}.${type.extension}`;
-  const target = path.join(ROOT, `${hash}.${type.extension}`);
-
-  if (!existsSync(target)) {
-    mkdirSync(ROOT, { recursive: true });
-    writeFileSync(target, bytes);
-  }
-
-  cache.set(absolute, { mtimeMs: stat.mtimeMs, size: stat.size, pathname });
-  return pathname;
+  return type ? storeMediaBytes(bytes, type) : null;
 }

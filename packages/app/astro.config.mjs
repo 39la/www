@@ -16,9 +16,7 @@ import { staticJsxAnchorsPlugin } from "./src/lib/links/mdx-anchors.ts";
 import { createCatalogResolver } from "./src/lib/content/catalog-manifest.ts";
 import { ensureFilesystemCatalog } from "./src/lib/content/catalog-files.ts";
 import { isTypedRef } from "./src/lib/content/catalog.ts";
-import { createAttachmentIndex } from "./src/lib/links/attachments.ts";
-import { resolveContentImage } from "./src/lib/links/local-images.ts";
-import { ingestLocalImage } from "./src/lib/media/local.ts";
+import { createContentImageIndex } from "./src/lib/links/images.ts";
 import { softBreakMdastPlugin } from "./src/lib/markdown/softbreak.ts";
 import { codeBlockA11yPlugin } from "./src/lib/markdown/code-blocks.ts";
 
@@ -28,7 +26,7 @@ const projectRoot = fileURLToPath(new URL(".", import.meta.url));
 // 索引を config 側で作り直さないので、可視性も重複も描画と同じ規則になる。
 await ensureFilesystemCatalog();
 const catalog = createCatalogResolver();
-const attachments = createAttachmentIndex();
+const images = createContentImageIndex();
 
 // dev では非表示区間を「削除」ではなく「属性付きで残す」。切り替え UI が
 // CSS で出し分けるため。ビルドでは必ず削除する。
@@ -83,12 +81,9 @@ export default defineConfig({
           wikiLinks: {
             resolve(target, context) {
               const attachment = context.isEmbed
-                ? attachments.resolve(target, context.fileURL)
+                ? images.resolveAttachment(target, context.fileURL)
                 : undefined;
-              if (attachment) {
-                const href = ingestLocalImage(attachment);
-                return href ? { href, kind: "attachment" } : undefined;
-              }
+              if (attachment) return { href: attachment, kind: "attachment" };
 
               if (isTypedRef(target)) return undefined;
               const resolution = catalog.resolve(target, "wiki");
@@ -99,7 +94,7 @@ export default defineConfig({
           },
           localImages: {
             resolve(url, fileURL) {
-              return resolveContentImage(url, fileURL);
+              return images.resolveLocal(url, fileURL);
             },
           },
         }),

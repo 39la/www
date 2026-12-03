@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { writeFileAtomic } from "../cache";
 import { matchEmbed, resolveEmbedAsync, type EmbedInfo } from "./embed";
 import { fetchCardMetadata, type ParsedMetadata } from "./ogp";
 import { fallbackTitle, isSameOrigin, normalizedUrlOf } from "./url";
@@ -201,14 +202,10 @@ function isLinkContent(value: unknown): value is LinkContent {
 }
 
 async function writeCache(key: string, content: LinkContent): Promise<void> {
-  const file = cacheFile(key);
-  const temporary = `${file}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
   const record: CacheRecord = { version: CACHE_VERSION, key, content, fetchedAt: Date.now() };
 
   try {
-    await mkdir(CACHE_ROOT, { recursive: true });
-    await writeFile(temporary, JSON.stringify(record), "utf8");
-    await rename(temporary, file);
+    await writeFileAtomic(cacheFile(key), JSON.stringify(record));
   } catch {
     // キャッシュに書けなくてもビルドは続ける。
   }

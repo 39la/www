@@ -9,10 +9,11 @@
  * `public/_headers` と dev の endpoint で `cross-origin` にしている。
  */
 
-import { createHash } from "node:crypto";
-import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { writeFileAtomic } from "../cache";
 import { fetchUrl } from "../links/network";
+import { MAX_MEDIA_BYTES as MAX_BYTES, MEDIA_ROOT as ROOT, storeMediaBytes } from "./cache";
 import { detectImageType, typeFromExtension } from "./type";
 import { isPublicImageUrl } from "./url";
 
@@ -39,9 +40,7 @@ export interface MediaFile {
   mime: string;
 }
 
-const ROOT = path.join(process.cwd(), ".cache", "media");
 const INDEX_PATH = path.join(ROOT, "index.json");
-const MAX_BYTES = 25 * 1024 * 1024;
 const SOURCE_TTL = 7 * 24 * 60 * 60 * 1000;
 const FETCH_TIMEOUT = 20_000;
 const MISS_TTL = 10 * 60 * 1000;
@@ -99,17 +98,7 @@ async function ensureMediaNow(src: string): Promise<string | null> {
     return cached?.path ?? null;
   }
 
-  const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 24);
-  const localPath = `/media/${hash}.${type.extension}`;
-  const filePath = mediaFilePath(localPath);
-
-  if (!(await exists(filePath))) {
-    await mkdir(ROOT, { recursive: true });
-    const temporary = `${filePath}.tmp`;
-    await writeFile(temporary, bytes);
-    await rename(temporary, filePath);
-  }
-
+  const localPath = storeMediaBytes(bytes, type);
   const now = Date.now();
   index.files[localPath] = {
     src,
@@ -235,10 +224,7 @@ function queueSave(): void {
 
 async function writeIndex(index: IndexData): Promise<void> {
   try {
-    await mkdir(ROOT, { recursive: true });
-    const temporary = `${INDEX_PATH}.tmp`;
-    await writeFile(temporary, `${JSON.stringify(index, null, 2)}\n`);
-    await rename(temporary, INDEX_PATH);
+    await writeFileAtomic(INDEX_PATH, `${JSON.stringify(index, null, 2)}\n`);
   } catch {
     // インデックスは最適化でしかない。無ければ画像を取り直す。
   }
