@@ -2,8 +2,9 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import subsetFont, { type SubsetFontOptions } from "subset-font";
+import type { SubsetFontOptions } from "subset-font";
 import { glob } from "tinyglobby";
+import { fontFaceRule, subsetWoff2, writeWoff2 } from "./lib/font-face";
 import { listContentFiles } from "../src/lib/content/files";
 import { getSite } from "../src/lib/site/config";
 
@@ -431,16 +432,11 @@ async function generateFamily(plan: FamilyPlan, groups: Group[]): Promise<Face[]
     const buffer = Buffer.from(await readFile(await ensureSource(source.file, source.url)));
 
     for (const group of groups) {
-      const options = {
-        targetFormat: "woff2",
-        ...(source.axes ? { variationAxes: source.axes } : {}),
-      } satisfies SubsetFontOptions;
-      const subset = Buffer.from(
-        await subsetFont(buffer, String.fromCodePoint(...group.codepoints), options),
-      );
+      const options: SubsetFontOptions = source.axes ? { variationAxes: source.axes } : {};
+      const subset = await subsetWoff2(buffer, String.fromCodePoint(...group.codepoints), options);
       const file = `${plan.slug}-${source.label}-${group.name}.${sha256(subset).slice(0, 8)}.woff2`;
 
-      await writeFile(path.join(publicDir, file), subset);
+      await writeWoff2(publicDir, file, subset);
       faces.push({ group, file, weight: source.weight });
     }
   }
@@ -451,16 +447,12 @@ async function generateFamily(plan: FamilyPlan, groups: Group[]): Promise<Face[]
 function renderCss(outputs: { plan: FamilyPlan; faces: Face[] }[]): string {
   const rules = outputs.flatMap(({ plan, faces }) =>
     faces.map((face) =>
-      [
-        "@font-face {",
-        `  font-family: "${plan.family}";`,
-        "  font-style: normal;",
-        `  font-weight: ${face.weight};`,
-        "  font-display: swap;",
-        `  src: url("/fonts/${face.file}") format("woff2");`,
-        `  unicode-range: ${toUnicodeRange(face.group.codepoints)};`,
-        "}",
-      ].join("\n"),
+      fontFaceRule(
+        plan.family,
+        face.weight,
+        `/fonts/${face.file}`,
+        toUnicodeRange(face.group.codepoints),
+      ),
     ),
   );
 

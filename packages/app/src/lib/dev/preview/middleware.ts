@@ -1,4 +1,4 @@
-import type { MiddlewareHandler } from "astro";
+import { htmlResponse } from "../../html-response";
 import { injectPreviewMode, removeHiddenTocEntries, stripHiddenFragments } from "./html";
 import { previewMode } from "./state";
 
@@ -12,27 +12,11 @@ import { previewMode } from "./state";
  *
  * 本番ビルドではこの middleware 自体を積まない。
  */
-export const onRequest: MiddlewareHandler = async (_context, next) => {
-  const response = await next();
-  const contentType = response.headers.get("content-type") ?? "";
-
-  if (!contentType.includes("text/html") || !response.body) return response;
-
+export const onRequest = htmlResponse((html) => {
   const mode = previewMode();
-  let html = await response.text();
 
-  if (mode === "visibility") {
-    const stripped = stripHiddenFragments(html);
-    html = removeHiddenTocEntries(stripped.html, stripped.hiddenHeadingIds);
-  }
+  if (mode !== "visibility") return injectPreviewMode(html, mode);
 
-  const headers = new Headers(response.headers);
-  // 本文を差し替えるので、元の Content-Length は使えない。
-  headers.delete("content-length");
-
-  return new Response(injectPreviewMode(html, mode), {
-    status: response.status,
-    statusText: response.statusText,
-    headers,
-  });
-};
+  const stripped = stripHiddenFragments(html);
+  return injectPreviewMode(removeHiddenTocEntries(stripped.html, stripped.hiddenHeadingIds), mode);
+});

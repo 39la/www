@@ -21,7 +21,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import subsetFont from "subset-font";
+import { fontFaceRule, subsetWoff2, writeWoff2 } from "./lib/font-face";
 
 const packageDir = fileURLToPath(new URL("..", import.meta.url));
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
@@ -244,25 +244,14 @@ async function main(): Promise<void> {
       }
 
       const source = await readFile(file);
-      const subset = await subsetFont(source, text, {
-        targetFormat: "woff2",
+      const subset = await subsetWoff2(source, text, {
         preserveNameIds: [0, 1, 2, 3, 4, 5, 6],
       });
       const name = `${font.slug}-${weight}.woff2`;
-      await writeFile(path.join(outDir, name), subset);
+      await writeWoff2(outDir, name, subset);
       total += subset.length;
 
-      faces.push(
-        [
-          "@font-face {",
-          `  font-family: "${font.family}";`,
-          "  font-style: normal;",
-          `  font-weight: ${weight};`,
-          "  font-display: swap;",
-          `  src: url("/font-lab/${name}") format("woff2");`,
-          "}",
-        ].join("\n"),
-      );
+      faces.push(fontFaceRule(font.family, String(weight), `/font-lab/${name}`));
 
       console.log(`[font-lab] ${name}: ${(subset.length / 1024).toFixed(1)}KB`);
     }

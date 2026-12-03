@@ -1,7 +1,7 @@
+import { insertAttributes, removeAttribute } from "../../html-attribute";
 import { PREVIEW_ATTRIBUTE, type PreviewMode } from "./contract";
 
 const HTML_TAG = /<html\b([^>]*)>/i;
-const MODE_ATTRIBUTE = new RegExp(`\\s${PREVIEW_ATTRIBUTE}=(?:"[^"]*"|'[^']*')`, "i");
 
 const HIDDEN_OPEN = "<x-visibility-hidden";
 const HIDDEN_CLOSE = "</x-visibility-hidden>";
@@ -19,8 +19,8 @@ export function injectPreviewMode(html: string, mode: PreviewMode): string {
   if (!HTML_TAG.test(html)) return html;
 
   return html.replace(HTML_TAG, (_match, attributes: string) => {
-    const cleaned = attributes.replace(MODE_ATTRIBUTE, "").replace(/\s+$/, "");
-    return `<html${cleaned} ${PREVIEW_ATTRIBUTE}="${mode}">`;
+    const tag = removeAttribute(`<html${attributes}>`, PREVIEW_ATTRIBUTE);
+    return insertAttributes(tag, [`${PREVIEW_ATTRIBUTE}="${mode}"`]);
   });
 }
 

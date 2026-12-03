@@ -3,14 +3,13 @@ import {
   isPreviewMode,
   PREVIEW_ATTRIBUTE,
   PREVIEW_ENDPOINT,
+  PREVIEW_ICON,
   type PreviewMode,
 } from "./contract";
 
 interface ToolbarEventTarget extends EventTarget {
   toggleNotification(options: { state: boolean; level?: "info" | "warning" | "error" }): void;
 }
-
-const ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 5c-5.5 0-9.6 4.5-10.9 6.4a1 1 0 0 0 0 1.2C2.4 14.5 6.5 19 12 19s9.6-4.5 10.9-6.4a1 1 0 0 0 0-1.2C21.6 9.5 17.5 5 12 5Zm0 12c-4 0-7.3-3.1-8.7-5 1.4-1.9 4.7-5 8.7-5s7.3 3.1 8.7 5c-1.4 1.9-4.7 5-8.7 5Zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm0 4a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/></svg>`;
 
 const LABELS: Record<PreviewMode, { title: string; description: string }> = {
   all: {
@@ -27,7 +26,7 @@ const LABELS: Record<PreviewMode, { title: string; description: string }> = {
 export default {
   id: "www:preview",
   name: "Preview",
-  icon: ICON,
+  icon: PREVIEW_ICON,
 
   init(canvas: ShadowRoot, eventTarget: ToolbarEventTarget): void {
     const current = currentMode();

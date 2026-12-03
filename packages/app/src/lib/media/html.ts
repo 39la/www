@@ -14,6 +14,7 @@
 
 import { stat } from "node:fs/promises";
 import path from "node:path";
+import { attributeValue, hasAttribute, insertAttributes, setAttribute } from "../html-attribute";
 import { hostBlocksImages } from "./policy";
 import { ensureMedia } from "./store";
 import { mapLimit } from "./limit";
@@ -318,37 +319,6 @@ function insideLink(html: string, index: number): boolean {
   }
 
   return depth > 0;
-}
-
-/** 既にある属性は触らず、閉じタグの直前に足す。 */
-function insertAttributes(tag: string, attributes: string[]): string {
-  if (attributes.length === 0) return tag;
-
-  const closing = tag.endsWith("/>") ? "/>" : ">";
-  const body = tag.slice(0, tag.length - closing.length).trimEnd();
-  const missing = attributes.filter((attribute) => {
-    const name = attribute.slice(0, attribute.indexOf("="));
-    return !new RegExp(`\\s${name}=`, "i").test(body);
-  });
-
-  return missing.length === 0 ? tag : `${body} ${missing.join(" ")}${closing}`;
-}
-
-function hasAttribute(tag: string, name: string): boolean {
-  return new RegExp(`\\s${name}(?=[\\s=>/])`, "i").test(tag);
-}
-
-function setAttribute(tag: string, name: string, value: string): string {
-  const pattern = new RegExp(`\\s${name}\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s>]+)`, "i");
-
-  if (pattern.test(tag)) return tag.replace(pattern, ` ${name}="${value}"`);
-
-  return insertAttributes(tag, [`${name}="${value}"`]);
-}
-
-function attributeValue(tag: string, name: string): string | undefined {
-  const match = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i").exec(tag);
-  return match?.[1] ?? match?.[2];
 }
 
 function numericAttribute(tag: string, name: string): number | undefined {
