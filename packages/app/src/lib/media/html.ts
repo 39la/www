@@ -204,8 +204,6 @@ function pictureMarkup(
   const sizes = sizesForTag(tag);
   let next = tag.replace(SRC_ATTRIBUTE, `src="${escapeAttribute(image.src)}"`);
 
-  const viewable = !linked && Boolean(attributeValue(tag, "alt")?.trim());
-
   const attributes = dimensionAttributes(tag, image);
   if (remoteSrc(image.src) && (!image.width || !image.height)) {
     attributes.push("data-ratio-unknown");
@@ -213,10 +211,10 @@ function pictureMarkup(
   if (image.srcset) {
     attributes.push(`srcset="${escapeAttribute(image.srcset)}"`, `sizes="${sizes}"`);
   }
-  if (viewable && image.original) {
+  if (image.original) {
     attributes.push(`data-original="${escapeAttribute(image.original)}"`);
   }
-  if (viewable && image.source && image.source !== image.original) {
+  if (image.source && image.source !== image.original) {
     attributes.push(`data-source="${escapeAttribute(image.source)}"`);
   }
   next = applyLoading(insertAttributes(next, attributes), isFirst);
@@ -233,9 +231,11 @@ function pictureMarkup(
     markup = `<picture>${sources}${next}</picture>`;
   }
 
-  if (!viewable || !image.original) return markup;
+  if (linked || !image.original) return markup;
 
-  return `<a data-viewer href="${escapeAttribute(image.original)}">${markup}</a>`;
+  const label = attributeValue(tag, "alt")?.trim() ? "" : ' aria-label="画像を拡大"';
+
+  return `<a data-viewer href="${escapeAttribute(image.original)}"${label}>${markup}</a>`;
 }
 
 function remoteSrc(src: string): boolean {

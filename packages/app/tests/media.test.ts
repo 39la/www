@@ -186,14 +186,15 @@ describe("rewriteHtmlImages", () => {
     );
   });
 
-  test("alt が空の装飾画像は包まない", async () => {
+  test("alt が空の画像は名前を付けて包む", async () => {
     const withOriginal = async (src: string) =>
       src === "/media/abc.png" ? { src: "/media/abc.png", original: "/media/abc.png" } : { src };
 
     const result = await rewriteHtmlImages('<img src="/media/abc.png" alt="">', withOriginal);
 
-    expect(result.html).not.toContain("data-viewer");
-    expect(result.html).not.toContain("data-original");
+    expect(result.html).toBe(
+      '<a data-viewer href="/media/abc.png" aria-label="画像を拡大"><img src="/media/abc.png" alt="" data-original="/media/abc.png" loading="lazy" decoding="async"></a>',
+    );
   });
 
   test("リンクの中の画像は包まない", async () => {
