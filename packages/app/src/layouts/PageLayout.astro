@@ -34,18 +34,17 @@ const tocHeadings = headings.filter(
     <LinkRelations related={related} />
     {(hasDates || tocHeadings.length > 0) && (
       <div class="page-side">
-        <PageDates dates={dates} />
-        {tocHeadings.length > 0 && (
-          <>
-            <button class="toc-toggle" type="button" popovertarget="toc-popover">
-              目次
-            </button>
-            <div id="toc-popover" popover class="toc-popover">
-              <TableOfContents headings={tocHeadings} label="目次" labelId="toc-popover-title" />
-            </div>
-          </>
-        )}
-        <TableOfContents headings={tocHeadings} label="目次" />
+        <button
+          type="button"
+          popovertarget="side-popover"
+          aria-label={tocHeadings.length > 0 ? "目次" : "ページ情報"}
+        >
+          <span aria-hidden="true">🔖</span>
+        </button>
+        <div id="side-popover" popover>
+          <PageDates dates={dates} />
+          {tocHeadings.length > 0 && <TableOfContents headings={tocHeadings} />}
+        </div>
       </div>
     )}
   </main>

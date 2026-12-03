@@ -50,10 +50,16 @@ if (navs.length > 0) {
   }
 }
 
-const popover = document.getElementById("toc-popover");
+const popover = document.getElementById("side-popover");
 
-popover?.addEventListener("click", (event) => {
-  if (event.target instanceof Element && event.target.closest('a[href^="#"]')) {
-    popover.hidePopover();
-  }
-});
+if (popover) {
+  popover.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest('a[href^="#"]')) {
+      popover.hidePopover();
+    }
+  });
+
+  matchMedia("(min-width: 64rem)").addEventListener("change", (event) => {
+    if (event.matches) popover.hidePopover();
+  });
+}

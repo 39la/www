@@ -1,5 +1,3 @@
-/* 目次。サイドバーと狭幅の popover で同じ nav.toc を使う。 */
-
 @layer components {
   nav.toc {
     color: var(--muted);
@@ -34,61 +32,114 @@
         font-weight: var(--font-weight-semibold);
       }
     }
-
-    > h2 {
-      --label-spacing: 0.14em;
-      margin-block-end: var(--space-2);
-    }
   }
 
-  /* 狭い画面では目次をボタン + popover にする。 */
-  .toc-toggle {
-    display: none;
-    width: fit-content;
-    padding: 0.15rem 0.5rem;
-    border: 0;
-    background: none;
-    color: var(--muted);
-    font-family: var(--font-mono);
-    font-size: var(--font-size-xs);
-    cursor: pointer;
-    anchor-name: --toc-toggle;
+  .page-side {
+    @media (width < 64rem) {
+      --side-tab-top: 38dvh;
 
-    &:hover {
-      color: var(--ink);
-    }
-  }
-
-  .toc-popover {
-    position: fixed;
-    position-anchor: --toc-toggle;
-    inset: auto;
-    top: anchor(bottom);
-    left: anchor(left);
-    width: min(22rem, calc(100vw - 2rem));
-    max-height: min(70dvh, 32rem);
-    margin: 0;
-    margin-block-start: var(--space-2);
-    padding: var(--space-3);
-    overflow-y: auto;
-    border: 1px solid var(--primary);
-    background: var(--base);
-    color: var(--ink);
-    position-try-fallbacks: flip-block, flip-inline;
-  }
-
-  @media (max-width: 64rem) {
-    .toc-toggle {
-      display: inline-flex;
+      position: fixed;
+      inset-block-start: var(--side-tab-top);
+      inset-inline-end: 0;
+      z-index: var(--z-topbar);
     }
 
-    .page-side > nav.toc {
+    > [popovertarget] {
+      --box-bg: var(--base);
+
       display: none;
+      width: 2.5rem;
+      height: 3.5rem;
+      place-items: center;
+      padding: 0;
+      border: 1px solid var(--box-border-color);
+      border-inline-end: 0;
+      background: var(--box-bg);
+      color: var(--ink);
+      font-size: 125%;
+      line-height: 1;
+      cursor: pointer;
+      anchor-name: --side-toggle;
+
+      &:hover,
+      &:focus-visible {
+        background: var(--box-hover-bg);
+        color: var(--box-hover-fg);
+      }
+
+      @media (width < 64rem) {
+        display: grid;
+      }
+    }
+
+    > [popover] {
+      position: fixed;
+      position-anchor: --side-toggle;
+      inset: auto;
+      inset-block-start: anchor(bottom);
+      inset-inline-end: anchor(right);
+      margin: var(--space-2) var(--page-gutter) 0 0;
+      width: min(20rem, calc(100vw - 2 * var(--page-gutter)));
+      max-height: calc(100dvh - var(--side-tab-top) - 3.5rem - var(--space-2) - var(--page-gutter));
+      padding: var(--space-3);
+      overflow-y: auto;
+      border: 1px solid var(--primary);
+      background: var(--base);
+      color: var(--ink);
+
+      &:popover-open {
+        display: grid;
+        gap: var(--space-3);
+      }
+
+      @media (width >= 64rem) {
+        display: grid;
+        gap: var(--space-3);
+        position: static;
+        inset: auto;
+        width: auto;
+        height: auto;
+        max-height: none;
+        margin: 0;
+        padding: 0;
+        overflow: visible;
+        border: 0;
+        background: none;
+        color: inherit;
+      }
     }
   }
 
   @media print {
-    .toc-toggle {
+    .page-main:has(> .page-side) > .page-side {
+      display: block;
+      position: static;
+      max-height: none;
+      overflow: visible;
+      margin-block: 0;
+    }
+
+    .page-side > [popovertarget] {
+      display: none;
+    }
+
+    .page-side > [popover] {
+      display: grid;
+      gap: var(--space-3);
+      position: static;
+      inset: auto;
+      width: auto;
+      height: auto;
+      max-height: none;
+      margin: 0;
+      padding: 0;
+      overflow: visible;
+      border: 0;
+      background: none;
+      color: inherit;
+    }
+
+    nav.toc {
       display: none;
     }
   }

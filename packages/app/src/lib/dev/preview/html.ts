@@ -6,7 +6,7 @@ const MODE_ATTRIBUTE = new RegExp(`\\s${PREVIEW_ATTRIBUTE}=(?:"[^"]*"|'[^']*')`,
 const HIDDEN_OPEN = "<x-visibility-hidden";
 const HIDDEN_CLOSE = "</x-visibility-hidden>";
 const HEADING_ID = /<h[1-6]\b[^>]*\bid="([^"]*)"/gi;
-const TOC_START = '<nav aria-labelledby="toc-title"';
+const TOC_START = '<nav class="toc"';
 
 export interface StrippedHtml {
   html: string;

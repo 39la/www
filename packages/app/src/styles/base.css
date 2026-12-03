@@ -479,7 +479,6 @@ article {
   body > header,
   body > footer,
   body > a[href="#main"],
-  nav[aria-labelledby],
   aside {
     display: none !important;
   }

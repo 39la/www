@@ -61,16 +61,16 @@ describe("stripHiddenFragments", () => {
 describe("removeHiddenTocEntries", () => {
   test("非表示見出しの目次リンクだけを削除する", () => {
     const html = [
-      '<nav aria-labelledby="toc-title"><h2 id="toc-title">目次</h2><ol>',
-      '<li data-depth="2"><a href="#visible">Visible</a></li>',
-      '<li data-depth="2"><a href="#hidden">Hidden</a></li>',
+      '<nav class="toc" aria-label="目次"><ol>',
+      '<li class="depth-2"><a href="#visible">Visible</a></li>',
+      '<li class="depth-2"><a href="#hidden">Hidden</a></li>',
       "</ol></nav>",
       '<p><a href="#hidden">本文中のリンク</a></p>',
     ].join("");
 
     const result = removeHiddenTocEntries(html, ["hidden"]);
 
-    expect(result).not.toContain('<li data-depth="2"><a href="#hidden">Hidden</a></li>');
+    expect(result).not.toContain('<li class="depth-2"><a href="#hidden">Hidden</a></li>');
     expect(result).toContain('<a href="#visible">Visible</a>');
     expect(result).toContain('<a href="#hidden">本文中のリンク</a>');
   });
