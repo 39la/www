@@ -22,7 +22,7 @@ export function llmsHeader(): string {
 export function llmsEntry(entry: PageEntry): string {
   const view = pageViewModel(entry);
   const title = escapeMarkdownText(view.title);
-  const summary = plainText(view.summary);
+  const summary = (view.summary ?? "").replace(/\r?\n/g, " ").trim();
   const suffix = summary ? `: ${summary}` : "";
 
   return `- [${title}](<${view.url}>)${suffix}`;
@@ -50,10 +50,6 @@ export function llmsFullHeader(): string {
     `Sitemap: ${SITE_URL}/sitemap.xml`,
     "",
   ].join("\n");
-}
-
-function plainText(value: string | undefined): string {
-  return (value ?? "").replace(/\r?\n/g, " ").trim();
 }
 
 function escapeMarkdownText(value: string): string {

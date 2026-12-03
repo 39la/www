@@ -305,7 +305,7 @@ const twitch: EmbedDefinition = {
 
     if (segments[0] === "videos" && segments[1]) {
       return {
-        src: twitchPlayerUrl("video", segments[1], context),
+        src: `https://player.twitch.tv/?${twitchQuery("video", segments[1], context)}`,
         title: "Twitch の動画",
       };
     }
@@ -321,10 +321,6 @@ function twitchClip(clip: string, context: EmbedContext): EmbedTarget {
     src: `https://clips.twitch.tv/embed?${twitchQuery("clip", clip, context)}`,
     title: "Twitch のクリップ",
   };
-}
-
-function twitchPlayerUrl(kind: "video", id: string, context: EmbedContext): string {
-  return `https://player.twitch.tv/?${twitchQuery(kind, id, context)}`;
 }
 
 function twitchQuery(kind: string, id: string, context: EmbedContext): string {
@@ -484,7 +480,7 @@ function findProviders(href: string, siteUrl: string): ProviderCandidates | null
 
   return {
     url,
-    context: embedContext(siteUrl),
+    context: { host: resolveWebUrl(siteUrl, "http://localhost")?.hostname ?? "" },
     providers: EMBED_PROVIDERS.filter((provider) => matchesHost(host, provider)),
   };
 }
@@ -492,10 +488,6 @@ function findProviders(href: string, siteUrl: string): ProviderCandidates | null
 function matchesHost(host: string, provider: EmbedDefinition): boolean {
   if (provider.hostSuffix) return host.endsWith(provider.hostSuffix);
   return provider.hosts?.includes(host) ?? false;
-}
-
-function embedContext(siteUrl: string): EmbedContext {
-  return { host: resolveWebUrl(siteUrl, "http://localhost")?.hostname ?? "" };
 }
 
 function providerInfo(provider: EmbedDefinition, target: EmbedTarget): EmbedInfo {
