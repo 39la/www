@@ -2,14 +2,19 @@ import { toPlainText } from "@cosense-toolbox/parser/compile";
 import { collect } from "@cosense-toolbox/parser/utils";
 import { getCosensePage } from "./page";
 
+const MEDIA_PATH = /\/media\/[a-f0-9]{24}(?:-[0-9]+q[0-9]+)?\.[a-z0-9]+/g;
+
 /** 要約に使う本文テキスト。タイトル行は除く。 */
 export function cosensePlainText(source: string): string {
   return toPlainText(getCosensePage(source))
+    .replace(MEDIA_PATH, " ")
     .split(/\r?\n/)
     .slice(1)
     .map((line) => line.trim())
     .filter(Boolean)
-    .join(" ");
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /** 本文中の画像 URL。出現順。 */
