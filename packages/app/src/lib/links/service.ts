@@ -2,34 +2,15 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { matchEmbed, resolveEmbedAsync, type EmbedInfo } from "./embed";
-import { fetchCardMetadata } from "./ogp";
+import { fetchCardMetadata, type ParsedMetadata } from "./ogp";
 import { fallbackTitle, isSameOrigin, normalizedUrlOf } from "./url";
 
-export interface EmbedContent {
-  type: "embed";
-  provider: string;
-  src: string;
-  title: string;
-  ratio?: string;
-  height?: string;
-  allow?: string;
-  allowFullscreen?: boolean;
-}
-
-export interface CardContent {
-  type: "card";
-  title: string;
-  description: string;
-  image: string | null;
-  site: string;
-}
-
+export type EmbedContent = EmbedInfo & { type: "embed" };
+export type CardContent = ParsedMetadata & { type: "card" };
 export type LinkContent = EmbedContent | CardContent;
 
 export interface LinkResolution {
-  /** 元の URL。カード/埋め込みの遷移先に使う。 */
   href: string;
-  /** 正規化済み URL。キャッシュの同一性だけに使う。 */
   key: string;
   content: LinkContent;
 }
@@ -39,6 +20,12 @@ interface CacheRecord {
   key: string;
   content: LinkContent;
   fetchedAt: number;
+}
+
+interface FastPath {
+  href: string;
+  key: string;
+  content?: LinkContent;
 }
 
 const CACHE_VERSION = 3;
@@ -55,18 +42,13 @@ const pending = new Map<string, Promise<LinkResolution>>();
 let active = 0;
 const queue: (() => void)[] = [];
 
-/** URL ブロックを1つ解決する。取得できなければ URL から作ったカード。 */
 export async function resolveLink(href: string, siteUrl: string): Promise<LinkResolution> {
-  const key = cacheKey(href, siteUrl);
-  if (!key) return fallbackResolution(href, href);
+  const fast = fastPath(href, siteUrl, false);
+  if (fast.content) return asResolution(fast);
 
-  const cached = memory.get(key);
-  if (cached) return { href, key, content: cached };
-
+  const { key } = fast;
   const missedAt = misses.get(key);
-  if (missedAt && Date.now() - missedAt < MISS_TTL) {
-    return fallbackResolution(href, key);
-  }
+  if (missedAt && Date.now() - missedAt < MISS_TTL) return fallbackResolution(href, key);
 
   const running = pending.get(key);
   if (running) {
@@ -81,25 +63,11 @@ export async function resolveLink(href: string, siteUrl: string): Promise<LinkRe
   return task;
 }
 
-/** 同期版。Cosense は prefetchLinks の後にここを読む。 */
 export function resolveLinkSync(href: string, siteUrl: string): LinkResolution {
-  const key = cacheKey(href, siteUrl);
-  if (!key) return fallbackResolution(href, href);
-
-  const cached = memory.get(key);
-  if (cached) return { href, key, content: cached };
-
-  const direct = matchEmbed(href, siteUrl);
-  if (direct) {
-    const content = embedContent(direct);
-    memory.set(key, content);
-    return { href, key, content };
-  }
-
-  return fallbackResolution(href, key);
+  const fast = fastPath(href, siteUrl, true);
+  return fast.content ? asResolution(fast) : fallbackResolution(href, fast.key);
 }
 
-/** ページ内の URL をまとめて取得する。 */
 export async function prefetchLinks(hrefs: readonly string[], siteUrl: string): Promise<void> {
   const targets = new Map<string, string>();
   for (const href of hrefs) {
@@ -110,11 +78,35 @@ export async function prefetchLinks(hrefs: readonly string[], siteUrl: string): 
   await Promise.all([...targets.values()].map((href) => resolveLink(href, siteUrl)));
 }
 
-/** テスト用。ビルド中に呼ばない。 */
 export function clearLinkCache(): void {
   memory.clear();
   misses.clear();
   pending.clear();
+}
+
+function fastPath(href: string, siteUrl: string, resolveDirect: boolean): FastPath {
+  const key = cacheKey(href, siteUrl);
+  if (!key) return { href, key: href };
+
+  const cached = memory.get(key);
+  if (cached) return { href, key, content: cached };
+  if (!resolveDirect) return { href, key };
+
+  const content = directEmbed(href, siteUrl, key);
+  return content ? { href, key, content } : { href, key };
+}
+
+function directEmbed(href: string, siteUrl: string, key: string): EmbedContent | undefined {
+  const info = matchEmbed(href, siteUrl);
+  if (!info) return undefined;
+
+  const content: EmbedContent = { type: "embed", ...info };
+  memory.set(key, content);
+  return content;
+}
+
+function asResolution(fast: FastPath): LinkResolution {
+  return { href: fast.href, key: fast.key, content: fast.content! };
 }
 
 async function load(href: string, key: string, siteUrl: string): Promise<LinkResolution> {
@@ -128,30 +120,20 @@ async function load(href: string, key: string, siteUrl: string): Promise<LinkRes
   if (!DISABLED) {
     const embed = await withLimit(() => resolveEmbedAsync(href, siteUrl));
     if (embed) {
-      const content = embedContent(embed);
+      const content: EmbedContent = { type: "embed", ...embed };
       memory.set(key, content);
       await writeCache(key, content);
       return { href, key, content };
     }
   }
 
-  const direct = matchEmbed(href, siteUrl);
-  if (direct) {
-    const content = embedContent(direct);
-    memory.set(key, content);
-    return { href, key, content };
-  }
+  const direct = directEmbed(href, siteUrl, key);
+  if (direct) return { href, key, content: direct };
 
   if (!DISABLED) {
     const card = await withLimit(() => fetchCardMetadata(key));
     if (card) {
-      const content: CardContent = {
-        type: "card",
-        title: card.title,
-        description: card.description,
-        image: card.image,
-        site: card.site,
-      };
+      const content: CardContent = { type: "card", ...card };
       memory.set(key, content);
       await writeCache(key, content);
       return { href, key, content };
@@ -173,27 +155,8 @@ function cacheKey(href: string, siteUrl: string): string | undefined {
   return url.href;
 }
 
-function embedContent(info: EmbedInfo): EmbedContent {
-  return {
-    type: "embed",
-    provider: info.provider,
-    src: info.src,
-    title: info.title,
-    ...(info.ratio ? { ratio: info.ratio } : {}),
-    ...(info.height ? { height: info.height } : {}),
-    ...(info.allow ? { allow: info.allow } : {}),
-    ...(info.allowFullscreen ? { allowFullscreen: true } : {}),
-  };
-}
-
 function fallbackResolution(href: string, key: string): LinkResolution {
-  let url: URL | undefined;
-  try {
-    url = new URL(key);
-  } catch {
-    url = undefined;
-  }
-
+  const url = normalizedUrlOf(key, key);
   return {
     href,
     key,
@@ -213,12 +176,6 @@ function cacheFile(key: string): string {
 }
 
 async function readCache(
-  key: string,
-): Promise<{ content: LinkContent; fetchedAt: number } | undefined> {
-  return readCurrentCache(key);
-}
-
-async function readCurrentCache(
   key: string,
 ): Promise<{ content: LinkContent; fetchedAt: number } | undefined> {
   try {
@@ -243,14 +200,10 @@ function isLinkContent(value: unknown): value is LinkContent {
   return false;
 }
 
-async function writeCache(
-  key: string,
-  content: LinkContent,
-  fetchedAt = Date.now(),
-): Promise<void> {
+async function writeCache(key: string, content: LinkContent): Promise<void> {
   const file = cacheFile(key);
   const temporary = `${file}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
-  const record: CacheRecord = { version: CACHE_VERSION, key, content, fetchedAt };
+  const record: CacheRecord = { version: CACHE_VERSION, key, content, fetchedAt: Date.now() };
 
   try {
     await mkdir(CACHE_ROOT, { recursive: true });

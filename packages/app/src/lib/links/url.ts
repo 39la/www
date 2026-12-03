@@ -27,23 +27,21 @@ const TRACKING_PARAMETERS = new Set([
   "_ga",
 ]);
 
-export interface LinkAttributeOptions {
-  /** 外部リンクの target。`false` なら target を付けない。 */
-  externalTarget?: string | false;
+/** `value` を `base` 基準で解決する。http(s) 以外と解析できない値は null。 */
+export function resolveWebUrl(value: string, base: string | URL): URL | null {
+  try {
+    const url = new URL(value, base);
+    return url.protocol === "http:" || url.protocol === "https:" ? url : null;
+  } catch {
+    return null;
+  }
 }
 
 /** `href` をサイト URL 基準で解決する。http(s) 以外とページ内アンカーは null。 */
 export function parseWebUrl(href: string, siteUrl: string): URL | null {
   const value = href.trim();
   if (!value || value.startsWith("#") || value.startsWith("?")) return null;
-
-  try {
-    const url = new URL(value, siteUrl);
-    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-    return url;
-  } catch {
-    return null;
-  }
+  return resolveWebUrl(value, siteUrl);
 }
 
 export function isSameOrigin(url: URL, siteUrl: string): boolean {
@@ -65,18 +63,9 @@ export function isExternalUrl(href: string, siteUrl: string): boolean {
  *
  * Markdown の hast プラグインと Cosense レンダラの両方がこの関数を使う。
  */
-export function linkAttributes(
-  href: string,
-  siteUrl: string,
-  options: LinkAttributeOptions = {},
-): Record<string, string> {
+export function linkAttributes(href: string, siteUrl: string): Record<string, string> {
   if (!isExternalUrl(href, siteUrl)) return {};
-
-  const attributes: Record<string, string> = {};
-  const target = options.externalTarget ?? EXTERNAL_TARGET;
-  if (target !== false) attributes.target = target;
-  attributes.rel = EXTERNAL_REL;
-  return attributes;
+  return { target: EXTERNAL_TARGET, rel: EXTERNAL_REL };
 }
 
 /** 追跡クエリとフラグメントを落とした URL。取得と同一性判定に使う。 */

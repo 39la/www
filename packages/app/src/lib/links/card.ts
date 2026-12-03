@@ -1,10 +1,3 @@
-/**
- * URL だけの段落・行を、リンクカードか埋め込みに変える。
- *
- * Markdown（hast）と Cosense（行）の両方がこのモジュールを通る。
- * 非同期版は OGP を取りに行き、同期版は PageView が先に取得したキャッシュを読む。
- */
-
 import { safeHref, safeSrc } from "@cosense-toolbox/parser/html";
 import { embedMarkup } from "./embed";
 import { resolveLink, resolveLinkSync, type LinkResolution } from "./service";
@@ -15,7 +8,7 @@ import {
   type HastNode,
   type MarkupElement,
 } from "./markup";
-import { EXTERNAL_REL, EXTERNAL_TARGET, fallbackTitle, isExternalUrl } from "./url";
+import { EXTERNAL_REL, EXTERNAL_TARGET, fallbackTitle, isExternalUrl, resolveWebUrl } from "./url";
 
 export interface CardView {
   href: string;
@@ -25,53 +18,33 @@ export interface CardView {
   site?: string;
 }
 
-/** 同期版。PageView が `prefetchLinks` で先に取得している前提。 */
 export function renderUrlBlockSync(hrefs: readonly string[], siteUrl: string): string | undefined {
-  const markup = urlBlockMarkupSync(hrefs, siteUrl);
+  if (!allExternal(hrefs, siteUrl)) return undefined;
+  const markup = urlBlockMarkup(hrefs.map((href) => resolveLinkSync(href, siteUrl)));
   return markup ? renderMarkupHtml(markup) : undefined;
 }
 
-/** Markdown / MDX 用。生 HTML ではなく hast を返す。 */
 export async function urlBlockHast(
   hrefs: readonly string[],
   siteUrl: string,
 ): Promise<HastNode[] | undefined> {
-  const markup = await urlBlockMarkup(hrefs, siteUrl);
+  if (!allExternal(hrefs, siteUrl)) return undefined;
+  const resolved = await Promise.all(hrefs.map((href) => resolveLink(href, siteUrl)));
+  const markup = urlBlockMarkup(resolved);
   return markup ? renderMarkupHast(markup) : undefined;
 }
 
-async function urlBlockMarkup(
-  hrefs: readonly string[],
-  siteUrl: string,
-): Promise<MarkupElement | undefined> {
-  if (!allExternal(hrefs, siteUrl)) return undefined;
-
-  const parts: MarkupElement[] = [];
-  for (const href of hrefs) {
-    const resolved = await resolveLink(href, siteUrl);
-    const markup = renderResolution(resolved);
-    if (markup) parts.push(markup);
-  }
-
-  return wrap(parts);
-}
-
-function urlBlockMarkupSync(hrefs: readonly string[], siteUrl: string): MarkupElement | undefined {
-  if (!allExternal(hrefs, siteUrl)) return undefined;
-
-  const parts: MarkupElement[] = [];
-  for (const href of hrefs) {
-    const markup = renderResolution(resolveLinkSync(href, siteUrl));
-    if (markup) parts.push(markup);
-  }
-
+function urlBlockMarkup(resolved: readonly LinkResolution[]): MarkupElement | undefined {
+  const parts = resolved
+    .map(renderResolution)
+    .filter((part): part is MarkupElement => part !== null);
   return wrap(parts);
 }
 
 function renderResolution(resolved: LinkResolution): MarkupElement | null {
   const content = resolved.content;
   if (content.type === "embed") {
-    return embedMarkup({ ...content, href: resolved.key });
+    return embedMarkup(content);
   }
 
   return cardMarkup({
@@ -83,19 +56,13 @@ function renderResolution(resolved: LinkResolution): MarkupElement | null {
   });
 }
 
-/** 1 枚のリンクカード。OGP が無くても URL から読める形にする。 */
 export function cardMarkup(card: CardView): MarkupElement | null {
   const href = safeHref(card.href);
   if (!href) return null;
 
-  let url: URL;
-  try {
-    url = new URL(href);
-  } catch {
-    return null;
-  }
+  const url = resolveWebUrl(href, href);
+  if (!url) return null;
 
-  const target = href;
   const site = clean(card.site) || url.host;
   const title = clean(card.title) || fallbackTitle(url);
   const description = clean(card.description);
@@ -129,7 +96,7 @@ export function cardMarkup(card: CardView): MarkupElement | null {
     "a",
     {
       class: "link-card box",
-      href: target,
+      href,
       target: EXTERNAL_TARGET,
       rel: EXTERNAL_REL,
     },

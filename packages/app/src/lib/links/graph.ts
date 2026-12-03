@@ -1,5 +1,5 @@
 import { collectLinks } from "@cosense-toolbox/parser/utils";
-import { buildPageGraph, type PageGraph, type PageGraphNode } from "@saqula/astro-pagegraph";
+import { buildPageGraph, type PageGraph } from "@saqula/astro-pagegraph";
 import {
   createPageCatalog,
   getPages,
@@ -11,13 +11,10 @@ import {
 import { getCosensePage } from "@saqula/astro-cosense";
 import { extractMarkdownLinks } from "./extract";
 import { isGraph } from "../site/visibility";
-import type { PreviewMode } from "../dev/preview/contract";
-import { previewMode } from "../dev/preview/state";
 
 const titleCollator = new Intl.Collator("ja");
 
-export type LinkGraphNode = PageGraphNode<PageEntry>;
-export type LinkGraph = PageGraph<PageEntry>;
+type LinkGraph = PageGraph<PageEntry>;
 
 export interface TwoHopGroup {
   /** 2 hop の入口になったページ。ラベルになる。 */
@@ -45,9 +42,7 @@ const EMPTY_RELATIONS: RelatedLinks = {
  * キーにすれば足りる。コードを変えたときはモジュールごと作り直されるため、
  * グラフの版を手で持つ必要はない。
  */
-let linkGraphCache:
-  | { pages: PageEntry[]; mode: PreviewMode; promise: Promise<LinkGraph> }
-  | undefined;
+let linkGraphCache: { pages: PageEntry[]; promise: Promise<LinkGraph> } | undefined;
 
 /**
  * 現在のcontentスナップショットに対するリンクグラフ。
@@ -55,17 +50,10 @@ let linkGraphCache:
  */
 export async function getLinkGraph(): Promise<LinkGraph> {
   const pages = await getPages();
-  const mode = previewMode();
-  if (linkGraphCache?.pages === pages && linkGraphCache.mode === mode) {
-    return linkGraphCache.promise;
-  }
+  if (linkGraphCache?.pages === pages) return linkGraphCache.promise;
 
   const promise = Promise.resolve(buildLinkGraph(pages));
-  promise.catch(() => {
-    if (linkGraphCache?.promise === promise) linkGraphCache = undefined;
-  });
-
-  linkGraphCache = { pages, mode, promise };
+  linkGraphCache = { pages, promise };
   return promise;
 }
 

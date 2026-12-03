@@ -140,7 +140,6 @@ describe("embedMarkup", () => {
     const html = renderMarkupHtml(
       embedMarkup({
         provider: "youtube",
-        href: "https://www.youtube.com/watch?v=abc",
         src: "https://www.youtube-nocookie.com/embed/abc",
         title: "YouTube の動画",
         ratio: "16 / 9",
