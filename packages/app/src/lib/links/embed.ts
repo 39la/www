@@ -41,31 +41,23 @@ const youtube: EmbedDefinition = {
     const host = hostOf(url);
     const segments = pathSegments(url);
 
-    if (host === "youtu.be") {
-      const id = segments[0];
-      return id ? youtubeVideo(id, url) : null;
-    }
-
+    if (host === "youtu.be") return segments[0] ? youtubeVideo(segments[0], url) : null;
     if (segments[0] === "watch") {
       const id = url.searchParams.get("v");
       return id ? youtubeVideo(id, url) : null;
     }
-
     if (segments[0] === "shorts" || segments[0] === "live" || segments[0] === "embed") {
       return segments[1] ? youtubeVideo(segments[1], url) : null;
     }
+    if (segments[0] !== "playlist") return null;
 
-    if (segments[0] === "playlist") {
-      const list = url.searchParams.get("list");
-      if (!list) return null;
-
-      return {
-        src: `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(list)}`,
-        title: "YouTube の再生リスト",
-      };
-    }
-
-    return null;
+    const list = url.searchParams.get("list");
+    return list
+      ? {
+          src: `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(list)}`,
+          title: "YouTube の再生リスト",
+        }
+      : null;
   },
 };
 
@@ -98,22 +90,13 @@ function secondsOf(value: string | null): number | null {
   return seconds > 0 ? seconds : null;
 }
 
-const SPOTIFY_KINDS = new Map([
-  ["track", "トラック"],
-  ["album", "アルバム"],
-  ["artist", "アーティスト"],
-  ["playlist", "プレイリスト"],
-  ["episode", "エピソード"],
-  ["show", "番組"],
-]);
-
-const SPOTIFY_HEIGHTS: Record<string, string> = {
-  track: "152",
-  episode: "232",
-  album: "380",
-  artist: "380",
-  playlist: "380",
-  show: "380",
+const SPOTIFY_KINDS: Record<string, { label: string; height: string }> = {
+  track: { label: "トラック", height: "152" },
+  episode: { label: "エピソード", height: "232" },
+  album: { label: "アルバム", height: "380" },
+  artist: { label: "アーティスト", height: "380" },
+  playlist: { label: "プレイリスト", height: "380" },
+  show: { label: "番組", height: "380" },
 };
 
 const spotify: EmbedDefinition = {
@@ -126,36 +109,22 @@ const spotify: EmbedDefinition = {
     if (segments[0] === "embed") segments = segments.slice(1);
 
     const [kind, id] = segments;
-    if (!kind || !id) return null;
-
-    const label = SPOTIFY_KINDS.get(kind);
-    if (!label) return null;
+    const detail = kind ? SPOTIFY_KINDS[kind] : undefined;
+    if (!kind || !id || !detail) return null;
 
     return {
       src: `https://open.spotify.com/embed/${kind}/${encodeURIComponent(id)}`,
-      title: `Spotify の${label}`,
-      height: SPOTIFY_HEIGHTS[kind] ?? "380",
+      title: `Spotify の${detail.label}`,
+      height: detail.height,
     };
   },
 };
 
-const SOUNDCLOUD_RESERVED = new Set([
-  "you",
-  "discover",
-  "stream",
-  "search",
-  "tags",
-  "charts",
-  "upload",
-  "settings",
-  "notifications",
-  "messages",
-  "people",
-  "pages",
-  "jobs",
-  "terms-of-use",
-  "privacy",
-]);
+const SOUNDCLOUD_RESERVED = new Set(
+  "you discover stream search tags charts upload settings notifications messages people pages jobs terms-of-use privacy".split(
+    " ",
+  ),
+);
 
 const soundcloud: EmbedDefinition = {
   name: "soundcloud",
@@ -164,15 +133,11 @@ const soundcloud: EmbedDefinition = {
   allowFullscreen: false,
   resolve(url) {
     const segments = pathSegments(url);
-    if (segments.length < 2) return null;
-    if (SOUNDCLOUD_RESERVED.has(segments[0] ?? "")) return null;
-
-    const isSet = segments[1] === "sets";
-    const src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(url.href)}&color=%23000000&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&visual=false`;
+    if (segments.length < 2 || SOUNDCLOUD_RESERVED.has(segments[0] ?? "")) return null;
 
     return {
-      src,
-      title: isSet ? "SoundCloud のセット" : "SoundCloud のトラック",
+      src: `https://w.soundcloud.com/player/?url=${encodeURIComponent(url.href)}&color=%23000000&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&visual=false`,
+      title: segments[1] === "sets" ? "SoundCloud のセット" : "SoundCloud のトラック",
       height: "166",
     };
   },
@@ -184,12 +149,7 @@ const vimeo: EmbedDefinition = {
   allow: "autoplay; fullscreen; picture-in-picture",
   resolve(url) {
     const id = pathSegments(url).find((segment) => /^\d+$/.test(segment));
-    if (!id) return null;
-
-    return {
-      src: `https://player.vimeo.com/video/${id}`,
-      title: "Vimeo の動画",
-    };
+    return id ? { src: `https://player.vimeo.com/video/${id}`, title: "Vimeo の動画" } : null;
   },
 };
 
@@ -203,10 +163,7 @@ const nicovideo: EmbedDefinition = {
     const id = host === "nico.ms" ? segments[0] : segments[0] === "watch" ? segments[1] : undefined;
     if (!id || !/^[a-z]{2}\d+$/.test(id)) return null;
 
-    return {
-      src: `https://embed.nicovideo.jp/watch/${id}`,
-      title: "niconico の動画",
-    };
+    return { src: `https://embed.nicovideo.jp/watch/${id}`, title: "niconico の動画" };
   },
 };
 
@@ -242,13 +199,10 @@ const internetArchive: EmbedDefinition = {
     );
     if (metadata?.metadata?.mediatype !== "movies") return null;
 
-    const query = new URLSearchParams();
     const start = url.searchParams.get("start");
-    if (start) query.set("start", start);
-    const suffix = query.toString();
-
+    const suffix = start ? `?${new URLSearchParams({ start })}` : "";
     return {
-      src: `https://archive.org/embed/${encodeURIComponent(id)}${suffix ? `?${suffix}` : ""}`,
+      src: `https://archive.org/embed/${encodeURIComponent(id)}${suffix}`,
       title: "Internet Archive の映像",
       height: "480",
     };
@@ -284,8 +238,7 @@ const instagram: EmbedDefinition = {
 
 function instagramSrc(url: URL): string | null {
   const [kind, code] = pathSegments(url);
-  if (!kind || !code) return null;
-  if (kind !== "p" && kind !== "reel" && kind !== "tv") return null;
+  if (!kind || !code || (kind !== "p" && kind !== "reel" && kind !== "tv")) return null;
 
   return `https://www.instagram.com/${kind}/${encodeURIComponent(code)}/embed/captioned/`;
 }
@@ -302,7 +255,6 @@ const twitch: EmbedDefinition = {
       const clip = segments[0];
       return clip ? twitchClip(clip, context) : null;
     }
-
     if (segments[0] === "videos" && segments[1]) {
       return {
         src: `https://player.twitch.tv/?${twitchQuery("video", segments[1], context)}`,
@@ -369,12 +321,13 @@ const speakerDeck: EmbedDefinition = {
 
     const width = Number(tagAttribute(iframe, "width"));
     const height = Number(tagAttribute(iframe, "height"));
-    const ratio =
-      Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0
-        ? `${width} / ${height}`
-        : "4 / 3";
+    const sized = Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0;
 
-    return { src: source, title: data?.title?.trim() || "Speaker Deck のスライド", ratio };
+    return {
+      src: source,
+      title: data?.title?.trim() || "Speaker Deck のスライド",
+      ratio: sized ? `${width} / ${height}` : "4 / 3",
+    };
   },
 };
 
@@ -426,10 +379,8 @@ const EMBED_PROVIDERS: readonly EmbedDefinition[] = [
 
 export function matchEmbed(href: string, siteUrl: string): EmbedInfo | null {
   const found = findProviders(href, siteUrl);
-  if (!found) return null;
-
-  for (const provider of found.providers) {
-    const target = provider.resolve?.(found.url, found.context);
+  for (const provider of found?.providers ?? []) {
+    const target = provider.resolve?.(found!.url, found!.context);
     if (target) return providerInfo(provider, target);
   }
 
@@ -438,11 +389,8 @@ export function matchEmbed(href: string, siteUrl: string): EmbedInfo | null {
 
 export async function resolveEmbedAsync(href: string, siteUrl: string): Promise<EmbedInfo | null> {
   const found = findProviders(href, siteUrl);
-  if (!found) return null;
-
-  for (const provider of found.providers) {
-    if (!provider.resolveAsync) continue;
-    const target = await provider.resolveAsync(found.url, found.context);
+  for (const provider of found?.providers ?? []) {
+    const target = await provider.resolveAsync?.(found!.url, found!.context);
     if (target) return providerInfo(provider, target);
   }
 
@@ -477,17 +425,17 @@ function findProviders(href: string, siteUrl: string): ProviderCandidates | null
 
   const url = normalizeUrl(parsed);
   const host = hostOf(url);
+  const providers = EMBED_PROVIDERS.filter((provider) =>
+    provider.hostSuffix
+      ? host.endsWith(provider.hostSuffix)
+      : (provider.hosts?.includes(host) ?? false),
+  );
 
   return {
     url,
     context: { host: resolveWebUrl(siteUrl, "http://localhost")?.hostname ?? "" },
-    providers: EMBED_PROVIDERS.filter((provider) => matchesHost(host, provider)),
+    providers,
   };
-}
-
-function matchesHost(host: string, provider: EmbedDefinition): boolean {
-  if (provider.hostSuffix) return host.endsWith(provider.hostSuffix);
-  return provider.hosts?.includes(host) ?? false;
 }
 
 function providerInfo(provider: EmbedDefinition, target: EmbedTarget): EmbedInfo {
@@ -504,16 +452,15 @@ function hostOf(url: URL): string {
 }
 
 function pathSegments(url: URL): string[] {
-  return url.pathname
-    .split("/")
-    .filter(Boolean)
-    .map((segment) => {
-      try {
-        return decodeURIComponent(segment);
-      } catch {
-        return segment;
-      }
-    });
+  return url.pathname.split("/").filter(Boolean).map(decodeSegment);
+}
+
+function decodeSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
 }
 
 function trustedEmbedSrc(
