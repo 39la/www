@@ -33,11 +33,14 @@ const tocHeadings = headings.filter(
   (heading) => (heading.depth === 2 || heading.depth === 3) && heading.slug !== "footnote-label",
 );
 const hasDates = Boolean(dates?.created || dates?.updated);
-const hasSide = hasDates || sources.length > 0 || tocHeadings.length > 0;
+const hasToc = tocHeadings.length > 0;
+const hasPageInfo = hasDates || sources.length > 0;
+const hasSide = hasToc || hasPageInfo;
+const sideLabel = hasToc ? (hasPageInfo ? "目次とページ情報" : "目次") : "ページ情報";
 ---
 
 <Layout descriptor={descriptor}>
-  <main class="content">
+  <main class="content" id="main">
     <article>
       {!titleFromBody && <h1>{title}</h1>}
       <slot />
@@ -45,17 +48,13 @@ const hasSide = hasDates || sources.length > 0 || tocHeadings.length > 0;
     {related && <LinkRelations related={related} />}
     {hasSide && (
       <div class="page-side">
-        <button
-          type="button"
-          popovertarget="side-popover"
-          aria-label={tocHeadings.length > 0 ? "目次" : "ページ情報"}
-        >
+        <button type="button" popovertarget="side-popover" aria-label={sideLabel}>
           <span aria-hidden="true">🔖</span>
         </button>
         <div id="side-popover" popover>
+          {hasToc && <TableOfContents headings={tocHeadings} />}
           {dates && <PageDates dates={dates} />}
           <PageSources sources={sources} />
-          {tocHeadings.length > 0 && <TableOfContents headings={tocHeadings} />}
         </div>
       </div>
     )}

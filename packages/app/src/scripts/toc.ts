@@ -1,14 +1,14 @@
+const decodeHash = (hash: string) => {
+  try {
+    return decodeURIComponent(hash.slice(1));
+  } catch {
+    return hash.slice(1);
+  }
+};
+
 const navs = Array.from(document.querySelectorAll<HTMLElement>("nav.toc"));
 
 if (navs.length > 0) {
-  const decodeHash = (hash: string) => {
-    try {
-      return decodeURIComponent(hash.slice(1));
-    } catch {
-      return hash.slice(1);
-    }
-  };
-
   const links = new Map<string, HTMLAnchorElement[]>();
   for (const nav of navs) {
     for (const link of nav.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')) {
@@ -54,9 +54,16 @@ const popover = document.getElementById("side-popover");
 
 if (popover) {
   popover.addEventListener("click", (event) => {
-    if (event.target instanceof Element && event.target.closest('a[href^="#"]')) {
-      popover.hidePopover();
-    }
+    if (!(event.target instanceof Element)) return;
+    const link = event.target.closest<HTMLAnchorElement>('a[href^="#"]');
+    if (!link) return;
+
+    popover.hidePopover();
+
+    const target = document.getElementById(decodeHash(link.hash));
+    if (!target) return;
+    target.setAttribute("tabindex", "-1");
+    target.focus();
   });
 
   matchMedia("(min-width: 64rem)").addEventListener("change", (event) => {
