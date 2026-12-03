@@ -29,14 +29,13 @@
   --font-serif:
     "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP",
     serif;
-  /* 見出し・UI 用のゴシック。表示面の字だけをサブセット配信する（scripts/fonts.ts）。 */
   --font-sans:
     "M PLUS 1", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP",
     "Helvetica Neue", Arial, sans-serif;
   --font-mono:
     "SFMono-Regular", "Cascadia Mono", Consolas, "Liberation Mono", Menlo, ui-monospace, monospace;
 
-  --font-size-body: clamp(1rem, 0.97rem + 0.1vw, 1.0625rem);
+  --font-size-body: clamp(0.9rem, 0.97rem + 0.1vw, 1.0625rem);
   --font-size-xs: 0.8rem;
   --font-size-label: 0.7rem;
   --font-size-title: 1rem;
@@ -56,10 +55,8 @@
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
 
-  /* 本文は 44em（CJK で約44字）。 */
   --measure: 44em;
 
-  /* ブロック間・段落間・見出し上下・hr をすべて同じ余白にする。saqula = 39。 */
   --flow-gap: 39px;
   --list-indent: 1.5rem;
 
@@ -70,7 +67,6 @@
 
   --rule: 1px solid var(--line);
 
-  /* sticky なトップバーを避ける、アンカーの着地点。 */
   --anchor-offset: 5.5rem;
 
   --link-color: var(--link);
@@ -91,6 +87,24 @@
 
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --duration: 0.2s;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* トップは一覧の走査が主役なので、Webフォントを参照しない OS の書体で組む。
+   family 名をスタックから外すことで、@font-face のダウンロードも走らせない。 */
+html:has(main.index) {
+  --font-serif:
+    "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
+  --font-sans:
+    "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", "Helvetica Neue",
+    Arial, sans-serif;
 }
 
 /* ============================================================
@@ -407,15 +421,20 @@ article {
     }
   }
 
+  /* RFCっぽくて楽しい */
   ul > li::before {
-    content: "*";
+    content: "o";
   }
 
   ul ul > li::before {
-    content: "+";
+    content: "*";
   }
 
   ul ul ul > li::before {
+    content: "+";
+  }
+
+  ul ul ul ul > li::before {
     content: "-";
   }
 

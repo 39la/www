@@ -2,7 +2,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { ensureOgImage, pruneOgCache } from "./cache";
 import { pageOgName } from "./index";
-import { type PageEntry } from "../content/pages";
+import { OG_IMAGE } from "./image";
+import { isLinkPage, pageInfo, type PageEntry } from "../content/pages";
 
 /** 書き込みも含めたワーカー数。renderOgImage 側の同時実行上限と揃える。 */
 const BATCH_CONCURRENCY = 8;
@@ -10,38 +11,41 @@ const BATCH_CONCURRENCY = 8;
 /**
  * OG画像をまとめて出力する。
  *
+ * 出力先はページと同じディレクトリの `og.<ext>`。`/og/<hash>` ではなく
+ * `/<page>/og.webp` に置くので、ページを消せば画像も一緒に消える。
+ *
  * 1ページ1ルートで生成すると、画像生成そのものより
  * Astro の静的ルート生成オーバーヘッドの方が大きくなるため、
  * ビルド時はここで一括生成する。
  */
 export async function writeOgImages(entries: readonly PageEntry[], outDir: string): Promise<void> {
-  if (entries.length === 0) return;
+  // リンクページは OG を持たない（canonical も出さない）。
+  const targets = entries.filter((entry) => !isLinkPage(entry));
+  if (targets.length === 0) return;
 
-  // 見た目が同じページは同じ名前になる。同じファイルを二重に書かないよう畳む。
-  const images = new Map<string, PageEntry>();
-  for (const entry of entries) {
-    const name = `${pageOgName(entry)}.png`;
-    if (!images.has(name)) images.set(name, entry);
-  }
+  const cacheNames = new Set<string>();
+  const jobs = targets.map((entry) => {
+    const name = `${pageOgName(entry)}.${OG_IMAGE.extension}`;
+    cacheNames.add(name);
 
-  const dir = path.join(outDir, "og");
-  await mkdir(dir, { recursive: true });
+    return {
+      entry,
+      name,
+      file: path.join(outDir, pageInfo(entry).path.replace(/^\/+/, ""), `og.${OG_IMAGE.extension}`),
+    };
+  });
 
-  const jobs = [...images];
-  let cursor = 0;
   const workers = Array.from({ length: Math.min(BATCH_CONCURRENCY, jobs.length) }, async () => {
     while (true) {
-      const index = cursor;
-      cursor += 1;
-      const job = jobs[index];
+      const job = jobs.shift();
       if (!job) return;
 
-      const [name, entry] = job;
       try {
-        const { png } = await ensureOgImage(entry);
-        await writeFile(path.join(dir, name), png);
+        const { bytes } = await ensureOgImage(job.entry);
+        await mkdir(path.dirname(job.file), { recursive: true });
+        await writeFile(job.file, bytes);
       } catch (error) {
-        throw new Error(`OG画像を生成できません: ${entry.filePath ?? entry.id}`, {
+        throw new Error(`OG画像を生成できません: ${job.entry.filePath ?? job.entry.id}`, {
           cause: error,
         });
       }
@@ -50,6 +54,6 @@ export async function writeOgImages(entries: readonly PageEntry[], outDir: strin
 
   await Promise.all(workers);
 
-  // ページから消えた・URLが変わった画像をキャッシュに残さない。
-  await pruneOgCache(new Set(images.keys()));
+  // ページから消えた・内容が変わった画像をキャッシュに残さない。
+  await pruneOgCache(cacheNames);
 }

@@ -156,6 +156,10 @@ export function createContentLoader(format: ContentFormat): Loader {
       }
 
       const sourceDefaults = new Map(sources.map((source) => [source.name, source.visibility]));
+      const visibilityFingerprint = JSON.stringify({
+        visibility: getContent().visibility,
+        sources: sources.map((source) => [source.name, source.visibility]),
+      });
 
       async function sync(): Promise<void> {
         const files = await collect();
@@ -171,7 +175,7 @@ export function createContentLoader(format: ContentFormat): Loader {
             throw new Error(`コンテンツを読めません: ${file.sitePath}`, { cause: error });
           }
 
-          const digest = context.generateDigest(contents);
+          const digest = context.generateDigest(`${visibilityFingerprint}\n${contents}`);
           const existing = store.get(file.id);
 
           if (

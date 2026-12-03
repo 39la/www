@@ -13,6 +13,9 @@ interface Props {
 
 const { descriptor } = Astro.props;
 const client = getClient();
+
+// Discord は最後の theme-color をアクセントに使うので、cobalt の primary 1色に固定。
+const THEME_COLOR = "#1463E4";
 ---
 
 <!doctype html>
@@ -20,11 +23,16 @@ const client = getClient();
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <!-- cobalt の --co-paper（oklch(92% 0 0) / oklch(28% 0 0)）の sRGB 近似。 -->
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#e4e4e4" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#292929" />
-    <meta name="generator" content={Astro.generator} />
+    <meta name="theme-color" content={THEME_COLOR} />
     <SiteHead metadata={descriptor.metadata} jsonLd={descriptor.jsonLd} />
+    {descriptor.discordEmbed && (
+      <script
+        id="discord:component-embed"
+        type="application/json"
+        is:inline
+        set:html={JSON.stringify(descriptor.discordEmbed).replace(/</g, "\\u003c")}
+      />
+    )}
     {client.enabled && client.imageFallback && <script is:inline>
       // 取得できなかった画像は場所ごと消す。サムネイルの有無は CSS の :has が見る。
       // ビルド時にローカル化できなかった画像の、最後の受け皿。

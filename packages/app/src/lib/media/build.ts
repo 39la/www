@@ -6,7 +6,8 @@ import { copyMediaTo, flushMediaIndex } from "./store";
 
 export interface BuildMediaResult {
   pages: number;
-  images: number;
+  /** 参照された `/media/...`（元画像と変種）。 */
+  files: number;
   copied: number;
 }
 
@@ -31,7 +32,7 @@ export async function localizeBuiltHtml(root: string): Promise<BuildMediaResult>
   const copied = await copyMediaTo(root, used);
   await flushMediaIndex();
 
-  return { pages: files.length, images: used.size, copied };
+  return { pages: files.length, files: used.size, copied };
 }
 
 async function htmlFiles(root: string): Promise<string[]> {

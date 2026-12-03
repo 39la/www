@@ -6,4 +6,8 @@ import { indexDescriptor } from "../lib/site/page-descriptor";
 const pages = await sortPagesByUpdated(await getListedPages());
 ---
 
-<PageIndex descriptor={indexDescriptor()} pages={pages} order="updated" />
+<PageIndex
+  descriptor={indexDescriptor({ oembed: true, discordEmbed: true })}
+  pages={pages}
+  order="updated"
+/>

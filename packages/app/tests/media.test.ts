@@ -114,6 +114,33 @@ describe("rewriteHtmlImages", () => {
     expect(result.used.size).toBe(0);
   });
 
+  test("変種がある画像は picture に包み、寸法と srcset を足す", async () => {
+    const withVariants = async (src: string) =>
+      src === "/media/abc.png"
+        ? {
+            src: "/media/abc-800q82.webp",
+            width: 800,
+            height: 600,
+            srcset: "/media/abc-400q82.webp 400w, /media/abc-800q82.webp 800w",
+            sources: [
+              { type: "image/jxl", srcset: "/media/abc-800q70.jxl 800w" },
+              { type: "image/webp", srcset: "/media/abc-800q82.webp 800w" },
+            ],
+          }
+        : { src };
+
+    const result = await rewriteHtmlImages('<img src="/media/abc.png" alt="">', withVariants);
+
+    expect(result.html).toContain('<picture><source type="image/jxl"');
+    expect(result.html).toContain('width="800" height="600"');
+    expect(result.html).toContain('src="/media/abc-800q82.webp"');
+    expect([...result.used].sort()).toEqual([
+      "/media/abc-400q82.webp",
+      "/media/abc-800q70.jxl",
+      "/media/abc-800q82.webp",
+    ]);
+  });
+
   test("シングルクォートの src も置き換える", async () => {
     const html = "<img src='https://blocked.example/a.png?x=1&amp;y=2'>";
 

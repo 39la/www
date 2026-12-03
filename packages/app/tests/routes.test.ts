@@ -17,9 +17,10 @@ test("src/pages と public の静的ルートを拾う", () => {
     "/llms.txt",
     "/llms-full.txt",
     "/link-previews.json",
+    "/oembed.json",
     "/favicon.svg",
     "/apple-touch-icon.png",
-    "/og.png",
+    "/og.webp",
     "/.well-known/security.txt",
   ]) {
     expect(paths.has(urlPath)).toBe(true);

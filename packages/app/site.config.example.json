@@ -14,7 +14,8 @@
     "twitter": {
       "site": "@your_handle",
       "creator": "@your_handle"
-    }
+    },
+    "productionBranch": "main"
   },
   "content": {
     "cosenseProject": "your-cosense-project",

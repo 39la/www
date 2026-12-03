@@ -1,4 +1,5 @@
 import { getSite } from "./config";
+import { OG_FALLBACK_PATH } from "../og/image";
 
 /** astro.config.mjs の site と揃える。 */
 const siteConfig = getSite();
@@ -52,6 +53,8 @@ export interface PageMetadata {
   openGraph?: OpenGraph;
   /** 生データを出すページだけ。 */
   raw?: { href: string; type: string };
+  /** Discord などの oEmbed discovery 用 URL。 */
+  oembed?: string;
 }
 
 interface MetadataInput {
@@ -67,6 +70,8 @@ interface MetadataInput {
   rawType?: string;
   publishedTime?: string;
   modifiedTime?: string;
+  /** oEmbed discovery を出す場合のエンドポイント URL。 */
+  oembed?: string;
 }
 
 /** Layout の props から head に出すメタデータを組み立てる。 */
@@ -74,7 +79,7 @@ export function resolvePageMetadata(input: MetadataInput): PageMetadata {
   const absolute = (path: string) => new URL(path, SITE_URL).href;
 
   const canonical = input.canonicalPath ? absolute(input.canonicalPath) : undefined;
-  const image = absolute(input.ogImage ?? "/og.png");
+  const image = absolute(input.ogImage ?? OG_FALLBACK_PATH);
 
   return {
     title: input.title === SITE_NAME ? input.title : `${input.title} | ${SITE_NAME}`,
@@ -96,5 +101,6 @@ export function resolvePageMetadata(input: MetadataInput): PageMetadata {
         }
       : undefined,
     raw: input.rawHref && input.rawType ? { href: input.rawHref, type: input.rawType } : undefined,
+    oembed: canonical ? input.oembed : undefined,
   };
 }

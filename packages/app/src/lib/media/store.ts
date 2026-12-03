@@ -180,7 +180,8 @@ function mediaFilePath(pathname: string): string {
 }
 
 function fileNameOf(pathname: string): string | null {
-  const match = /^\/media\/([a-f0-9]{24})\.(png|jpg|gif|webp|avif|svg|bmp|ico)$/.exec(pathname);
+  const match =
+    /^\/media\/([a-f0-9]{24}(?:-\d+q\d+)?)\.(png|jpg|gif|webp|avif|jxl|svg|bmp|ico)$/.exec(pathname);
   return match ? `${match[1]}.${match[2]}` : null;
 }
 

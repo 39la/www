@@ -10,6 +10,7 @@ dist/
 .astro/
 .cache/
 node-compile-cache/
+.cloudflare/
 
 # dependencies
 node_modules/

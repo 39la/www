@@ -26,9 +26,22 @@ const wikiTargets = createWikiTargetIndex();
 // NODE_ENV は Astro CLI が設定するが、外部で固定されていても dev を優先する。
 const dev = process.env.NODE_ENV === "development" || process.argv.includes("dev");
 
+const site = getSite();
+const previewUrl =
+  process.env.CF_PAGES_BRANCH &&
+  process.env.CF_PAGES_BRANCH !== site.productionBranch &&
+  process.env.CF_PAGES_URL
+    ? process.env.CF_PAGES_URL
+    : undefined;
+const siteUrl = (
+  process.env.SITE_URL ??
+  previewUrl ??
+  (process.argv.includes("dev") ? "http://localhost:4321" : site.url)
+).replace(/\/+$/, "");
+
 // https://astro.build/config
 export default defineConfig({
-  site: getSite().url,
+  site: siteUrl,
   outDir: getOutDir(),
 
   // URL は `/foo/` 形式で揃える。
@@ -66,12 +79,16 @@ export default defineConfig({
         }),
         softBreakMdastPlugin(),
       ],
-      hastPlugins: linkHandlingPlugins(getSite().url),
+      hastPlugins: linkHandlingPlugins(siteUrl),
     }),
     shikiConfig: { theme: "css-variables" },
   },
 
   vite: {
+    build: {
+      // 既定でも lightningcss になるが、Vite の分岐に依存せず明示する。
+      cssMinify: "lightningcss",
+    },
     server: {
       fs: {
         allow: [searchForWorkspaceRoot(projectRoot), ...contentSourceDirs()],

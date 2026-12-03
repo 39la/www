@@ -32,7 +32,7 @@ export function media(): AstroIntegration {
       "astro:build:done": async ({ dir, logger }) => {
         const result = await localizeBuiltHtml(fileURLToPath(dir));
         logger.info(
-          `media: ${result.pages} HTML / ${result.images} 枚をローカル化（${result.copied} ファイル）`,
+          `media: ${result.pages} HTML / ${result.copied} ファイル（参照 ${result.files}）`,
         );
       },
     },

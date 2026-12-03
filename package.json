@@ -11,6 +11,7 @@
     "build": "vp run -F @saqula/app build",
     "fonts:lab": "vp run -F @saqula/app fonts:lab",
     "preview": "vp run -F @saqula/app preview",
+    "deploy:private": "bun run build && cf workers versions create ./packages/app/dist --preview-alias staging",
     "check": "bunx vp check && bunx tsrs --noEmit --fast",
     "check:astro": "vp run -F @saqula/app check:astro",
     "typecheck": "vp run -F @saqula/app sync && vp check --no-fmt --no-lint",
@@ -22,6 +23,7 @@
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
+    "cf": "^1.0.0-rc.7",
     "prettier": "^3.10.1",
     "prettier-plugin-astro": "^1.1.2",
     "tsrs": "7.1.0-beta.tsrs4",

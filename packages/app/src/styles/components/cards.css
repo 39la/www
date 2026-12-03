@@ -13,7 +13,7 @@
 
     /* 並び順の切り替え。 */
     & > nav {
-      margin-block-end: var(--space-3);
+      margin-block: var(--space-3);
       font-family: var(--font-sans);
       font-size: var(--font-size-xs);
 

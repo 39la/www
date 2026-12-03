@@ -36,8 +36,10 @@ const SLUG = "shippori-mincho-b1";
 
 /** この数以上のページに出る漢字は common に置く。common は毎ページ落ちてくる。 */
 const COMMON_MIN_PAGES = 20;
-/** 残りを何枚に分けるか。小さいほど 1 ファイルは軽いが、リクエストと CSS が増える。 */
+/** 本文の明朝を何枚に分けるか。小さいほど 1 ファイルは軽いが、リクエストと CSS が増える。 */
 const BUCKETS = 32;
+/** ゴシックは見出しの字が中心なので、明朝より粗く分けてリクエストを抑える。 */
+const DISPLAY_BUCKETS = 8;
 
 /** 見出し・UI 用のゴシック。表示面に出る字だけを 1 ファイルに切る。 */
 const DISPLAY = {
@@ -76,6 +78,8 @@ interface Page {
   /** ページを分けるための相対パス。 */
   id: string;
   chars: Set<number>;
+  /** 見出し・タイトル・ラベルなど、ゴシックで描く字。 */
+  display: Set<number>;
 }
 
 function sha256(value: string | Uint8Array): string {
@@ -156,12 +160,10 @@ function collectDisplayText(text: string, file: string, display: Set<number>): v
 async function collect(): Promise<{
   pages: Page[];
   uiChars: Set<number>;
-  displayChars: Set<number>;
   files: number;
 }> {
   const pages: Page[] = [];
   const uiChars = new Set<number>();
-  const displayChars = new Set<number>();
 
   for (const source of getContent().sources) {
     const root = resolveContentPath(source.dir);
@@ -195,17 +197,23 @@ async function collect(): Promise<{
         const cp = ch.codePointAt(0);
         if (cp !== undefined) chars.add(cp);
       }
-      collectDisplayText(text, file, displayChars);
-      pages.push({ id: `${source.name}/${relative}`, chars });
+      const display = new Set<number>();
+      collectDisplayText(text, file, display);
+      pages.push({ id: `${source.name}/${relative}`, chars, display });
     }
   }
 
   // UI の文言は毎ページ出るので、コンテンツに無くても common に入れる。
+  // コメントまで拾うと使わない漢字で common が膨らむので、先に落とす。
   for (const file of await glob("src/**/*.{astro,ts,tsx,js,mdx}", {
     cwd: packageDir,
     absolute: true,
   })) {
-    for (const ch of await readFile(file, "utf8")) {
+    const source = (await readFile(file, "utf8"))
+      .replace(/\/\*[\s\S]*?\*\//g, " ")
+      .replace(/<!--[\s\S]*?-->/g, " ")
+      .replace(/\/\/[^\n]*/g, " ");
+    for (const ch of source) {
       const cp = ch.codePointAt(0);
       if (cp !== undefined && cp > 0x7f) uiChars.add(cp);
     }
@@ -217,29 +225,57 @@ async function collect(): Promise<{
     if (cp !== undefined) uiChars.add(cp);
   }
 
-  // ラベル・検索 UI・件数は UI 文字から。かなが動的に出ても困らないよう、
-  // 表示用フォントにも欧文・かな・約物は全部入れておく。
-  for (const cp of uiChars) displayChars.add(cp);
-  for (let cp = 0x20; cp <= 0x7e; cp++) displayChars.add(cp);
-  for (let cp = 0x3041; cp <= 0x3096; cp++) displayChars.add(cp);
-  for (let cp = 0x30a1; cp <= 0x30fa; cp++) displayChars.add(cp);
-  for (let cp = 0x30fb; cp <= 0x30ff; cp++) displayChars.add(cp);
-  for (let cp = 0x3000; cp <= 0x303f; cp++) displayChars.add(cp);
-  // フッターの著作表示と外部リンクの矢印。
-  displayChars.add(0x00a9);
-  displayChars.add(0x2197);
-
-  return { pages, uiChars, displayChars, files: pages.length };
+  return { pages, uiChars, files: pages.length };
 }
 
 /** ページを均等な枚数に割る。同じページの字は同じ bucket に集まる。 */
-function pageBucket(id: string): number {
+function pageBucket(id: string, count: number): number {
   let hash = 0;
   for (const ch of id) hash = (Math.imul(hash, 31) + ch.codePointAt(0)!) >>> 0;
-  return hash % BUCKETS;
+  return hash % count;
 }
 
-/** common（毎ページ）と、ページ単位の buckets に分ける。 */
+/** 残りの字を、ページのまとまり（bucket）へ割り当てる。 */
+function bucketize(
+  pages: Page[],
+  rest: Set<number>,
+  df: Map<number, number>,
+  charsOf: (page: Page) => Set<number>,
+  prefix: string,
+  count: number,
+): Group[] {
+  const buckets: Set<number>[] = Array.from({ length: count }, () => new Set());
+  const byDf = [...rest].sort((a, b) => (df.get(b) ?? 0) - (df.get(a) ?? 0));
+  const bucketOf = new Map(pages.map((page) => [page.id, pageBucket(page.id, count)]));
+
+  for (const cp of byDf) {
+    const votes = new Map<number, number>();
+    for (const page of pages) {
+      if (!charsOf(page).has(cp)) continue;
+      const bucket = bucketOf.get(page.id)!;
+      votes.set(bucket, (votes.get(bucket) ?? 0) + 1);
+    }
+
+    let best = 0;
+    let bestVotes = -1;
+    for (const [bucket, count] of votes) {
+      if (count > bestVotes || (count === bestVotes && buckets[bucket].size < buckets[best].size)) {
+        best = bucket;
+        bestVotes = count;
+      }
+    }
+    buckets[best].add(cp);
+  }
+
+  return buckets
+    .map((bucket, index) => ({
+      name: `${prefix}${String(index).padStart(2, "0")}`,
+      codepoints: [...bucket].sort((a, b) => a - b),
+    }))
+    .filter((group) => group.codepoints.length > 0);
+}
+
+/** 本文用の明朝。common（毎ページ）とページ単位の buckets に分ける。 */
 function split(pages: Page[], uiChars: Set<number>): Group[] {
   const df = new Map<number, number>();
   for (const page of pages) for (const cp of page.chars) df.set(cp, (df.get(cp) ?? 0) + 1);
@@ -265,38 +301,46 @@ function split(pages: Page[], uiChars: Set<number>): Group[] {
   }
   for (const cp of uiChars) if (isCjk(cp)) common.add(cp);
 
-  // 字ごとに、その字を使うページが多い bucket へ寄せる（同数なら小さい bucket）。
-  const buckets: Set<number>[] = Array.from({ length: BUCKETS }, () => new Set());
-  const byDf = [...rest].sort((a, b) => (df.get(b) ?? 0) - (df.get(a) ?? 0));
-  const bucketOf = new Map(pages.map((page) => [page.id, pageBucket(page.id)]));
-
-  for (const cp of byDf) {
-    const votes = new Map<number, number>();
-    for (const page of pages) {
-      if (!page.chars.has(cp)) continue;
-      const bucket = bucketOf.get(page.id)!;
-      votes.set(bucket, (votes.get(bucket) ?? 0) + 1);
-    }
-
-    let best = 0;
-    let bestVotes = -1;
-    for (const [bucket, count] of votes) {
-      if (count > bestVotes || (count === bestVotes && buckets[bucket].size < buckets[best].size)) {
-        best = bucket;
-        bestVotes = count;
-      }
-    }
-    buckets[best].add(cp);
-  }
-
   return [
     { name: "common", codepoints: [...common].sort((a, b) => a - b) },
-    ...buckets
-      .map((bucket, index) => ({
-        name: `b${String(index).padStart(2, "0")}`,
-        codepoints: [...bucket].sort((a, b) => a - b),
-      }))
-      .filter((group) => group.codepoints.length > 0),
+    ...bucketize(pages, rest, df, (page) => page.chars, "b", BUCKETS),
+  ];
+}
+
+/** 見出し・UI 用のゴシック。common とページ単位の buckets に分ける。 */
+function splitDisplay(pages: Page[], uiChars: Set<number>): Group[] {
+  const df = new Map<number, number>();
+  for (const page of pages) for (const cp of page.display) df.set(cp, (df.get(cp) ?? 0) + 1);
+
+  const common = new Set<number>();
+  for (let cp = 0x20; cp <= 0x7e; cp++) common.add(cp);
+  for (let cp = 0x3041; cp <= 0x3096; cp++) common.add(cp);
+  for (let cp = 0x30a1; cp <= 0x30fa; cp++) common.add(cp);
+  for (let cp = 0x30fb; cp <= 0x30ff; cp++) common.add(cp);
+  for (let cp = 0x3000; cp <= 0x303f; cp++) common.add(cp);
+  // フッターの著作表示と外部リンクの矢印。
+  common.add(0x00a9);
+  common.add(0x2197);
+
+  // サイト名は全ページのヘッダーに出る。
+  const site = getSite();
+  for (const ch of `${site.name} ${site.description ?? ""}`) {
+    const cp = ch.codePointAt(0);
+    if (cp !== undefined) common.add(cp);
+  }
+
+  for (const cp of df.keys()) {
+    if (isCore(cp)) common.add(cp);
+    else if ((df.get(cp) ?? 0) >= COMMON_MIN_PAGES) common.add(cp);
+  }
+  // UI のラベルはコンテンツの見出しに出てこないことがある（目次・関連ページなど）。
+  for (const cp of uiChars) common.add(cp);
+
+  const rest = new Set([...df.keys()].filter((cp) => !common.has(cp)));
+
+  return [
+    { name: "d-common", codepoints: [...common].sort((a, b) => a - b) },
+    ...bucketize(pages, rest, df, (page) => page.display, "d", DISPLAY_BUCKETS),
   ];
 }
 
@@ -363,10 +407,15 @@ async function isFresh(hash: string): Promise<boolean> {
   return targetsExist(css);
 }
 
+interface DisplayRule {
+  group: Group;
+  file: string;
+}
+
 function renderCss(
   hash: string,
   rules: { weight: number; group: Group; file: string }[],
-  displayFile: string | null,
+  displayRules: DisplayRule[],
 ): string {
   const header = [
     `/* Generated by scripts/fonts.ts. Do not edit. charset:${hash} */`,
@@ -389,20 +438,21 @@ function renderCss(
     ].join("\n"),
   );
 
-  const display = displayFile
-    ? [
-        "@font-face {",
-        `  font-family: "${DISPLAY.family}";`,
-        "  font-style: normal;",
-        "  font-weight: 400 700;",
-        "  font-display: swap;",
-        `  src: url("/fonts/${displayFile}") format("woff2");`,
-        "}",
-        "",
-      ].join("\n")
-    : "";
+  const display = displayRules.map(({ group, file }) =>
+    [
+      "@font-face {",
+      `  font-family: "${DISPLAY.family}";`,
+      "  font-style: normal;",
+      "  font-weight: 400 700;",
+      "  font-display: swap;",
+      `  src: url("/fonts/${file}") format("woff2");`,
+      `  unicode-range: ${toUnicodeRange(group.codepoints)};`,
+      "}",
+      "",
+    ].join("\n"),
+  );
 
-  return [...header, display, ...faces].filter(Boolean).join("\n");
+  return [...header, ...display, ...faces].join("\n");
 }
 
 async function removeStale(keep: Set<string>): Promise<void> {
@@ -414,45 +464,51 @@ async function removeStale(keep: Set<string>): Promise<void> {
   }
 }
 
-/** 見出し・UI 用の M PLUS 1。表示面の字だけを 1 ファイルに切る。 */
-async function generateDisplay(displayChars: Set<number>): Promise<string> {
+/** 見出し・UI 用の M PLUS 1。common とページ単位の buckets を切る。 */
+async function generateDisplay(groups: Group[]): Promise<{ rules: DisplayRule[]; bytes: number }> {
   const buffer = Buffer.from(await readFile(await ensureSource(DISPLAY.file, DISPLAY.url)));
-  const text = String.fromCodePoint(...[...displayChars]);
-  const subset = Buffer.from(
-    await subsetFont(buffer, text, {
-      targetFormat: "woff2",
-      variationAxes: DISPLAY.axes,
-    } as Parameters<typeof subsetFont>[2]),
-  );
+  const rules: DisplayRule[] = [];
+  let bytes = 0;
 
-  const file = `${DISPLAY.slug}.${sha256(subset).slice(0, 8)}.woff2`;
-  await writeFile(path.join(publicDir, file), subset);
-  console.log(
-    `[fonts] ${DISPLAY.family}: ${(subset.length / 1024).toFixed(0)}KB (${displayChars.size} 字)`,
-  );
-  return file;
+  for (const group of groups) {
+    const text = String.fromCodePoint(...group.codepoints);
+    const subset = Buffer.from(
+      await subsetFont(buffer, text, {
+        targetFormat: "woff2",
+        variationAxes: DISPLAY.axes,
+      } as Parameters<typeof subsetFont>[2]),
+    );
+
+    const file = `${DISPLAY.slug}-${group.name}.${sha256(subset).slice(0, 8)}.woff2`;
+    await writeFile(path.join(publicDir, file), subset);
+    rules.push({ group, file });
+    bytes += subset.length;
+  }
+
+  return { rules, bytes };
 }
 
 async function generate(): Promise<void> {
-  const { pages, uiChars, displayChars, files } = await collect();
+  const { pages, uiChars, files } = await collect();
   const groups = split(pages, uiChars);
+  const displayGroups = splitDisplay(pages, uiChars);
   const hash = sha256(
     [
-      "v3",
+      "v4",
       ...groups.map((group) => `${group.name}:${group.codepoints.join(",")}`),
-      `display:${[...displayChars].sort((a, b) => a - b).join(",")}`,
+      ...displayGroups.map((group) => `${group.name}:${group.codepoints.join(",")}`),
     ].join("|"),
   ).slice(0, 16);
 
   if (await isFresh(hash)) {
     console.log(
-      `[fonts] 変更なし（明朝 ${groups[0].codepoints.length} + ${groups.length - 1} 枚 / ゴシック ${displayChars.size} 字）`,
+      `[fonts] 変更なし（明朝 ${groups[0].codepoints.length} + ${groups.length - 1} 枚 / ゴシック ${displayGroups[0].codepoints.length} + ${displayGroups.length - 1} 枚）`,
     );
     return;
   }
 
   console.log(
-    `[fonts] ${files} ページ → 明朝 common ${groups[0].codepoints.length} 字 + ${groups.length - 1} 枚 / ゴシック ${displayChars.size} 字`,
+    `[fonts] ${files} ページ → 明朝 common ${groups[0].codepoints.length} 字 + ${groups.length - 1} 枚 / ゴシック common ${displayGroups[0].codepoints.length} 字 + ${displayGroups.length - 1} 枚`,
   );
 
   await mkdir(publicDir, { recursive: true });
@@ -460,23 +516,16 @@ async function generate(): Promise<void> {
   const rules: { weight: number; group: Group; file: string }[] = [];
   const keep = new Set<string>();
 
-  let displayFile: string | null = null;
+  let displayRules: DisplayRule[] = [];
   try {
-    displayFile = await generateDisplay(displayChars);
-    keep.add(displayFile);
+    const display = await generateDisplay(displayGroups);
+    displayRules = display.rules;
+    for (const rule of displayRules) keep.add(rule.file);
+    console.log(
+      `[fonts] ${DISPLAY.family}: ${(display.bytes / 1024 / 1024).toFixed(2)}MB / ${displayRules.length} 枚`,
+    );
   } catch (error) {
-    console.warn(`[fonts] M PLUS 1 を作れませんでした: ${String(error)}`);
-    // 前回の生成物があれば、見出しのフォントを落とさずに使い回す。
-    if (existsSync(cssPath)) {
-      const css = await readFile(cssPath, "utf8");
-      const previous = css.match(/font-family: "M PLUS 1";[\s\S]*?url\("\/fonts\/([^"]+)"\)/);
-      if (previous && existsSync(path.join(publicDir, previous[1]))) {
-        displayFile = previous[1];
-        keep.add(displayFile);
-      } else {
-        console.warn("[fonts] M PLUS 1 は OS のゴシックで組みます");
-      }
-    }
+    console.warn(`[fonts] M PLUS 1 を作れませんでした。OS のゴシックで組みます: ${String(error)}`);
   }
 
   try {
@@ -515,7 +564,7 @@ async function generate(): Promise<void> {
   }
 
   await removeStale(keep);
-  await writeFile(cssPath, renderCss(hash, rules, displayFile));
+  await writeFile(cssPath, renderCss(hash, rules, displayRules));
   console.log(`[fonts] ${path.relative(packageDir, cssPath)} を更新`);
 }
 

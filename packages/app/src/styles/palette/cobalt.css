@@ -1,6 +1,7 @@
 /* scrapbox.io/saqula/settings-theme-my の #1463E4 / #D6D7DC。青と銀だけ、影なし。 */
 :root {
-  --co-primary: light-dark(oklch(53% 0.2 260), oklch(86% 0.15 0));
+  /* #391add*/
+  --co-primary: light-dark(#391aff, oklch(86% 0.15 0));
   --co-red: light-dark(#b83228, #ff7a7a);
 
   --co-paper: light-dark(oklch(92% 0 0), oklch(28% 0 0));

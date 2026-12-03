@@ -16,6 +16,7 @@ const JPEG: ImageType = { mime: "image/jpeg", extension: "jpg" };
 const GIF: ImageType = { mime: "image/gif", extension: "gif" };
 const WEBP: ImageType = { mime: "image/webp", extension: "webp" };
 const AVIF: ImageType = { mime: "image/avif", extension: "avif" };
+const JXL: ImageType = { mime: "image/jxl", extension: "jxl" };
 const SVG: ImageType = { mime: "image/svg+xml", extension: "svg" };
 const BMP: ImageType = { mime: "image/bmp", extension: "bmp" };
 const ICO: ImageType = { mime: "image/x-icon", extension: "ico" };
@@ -29,6 +30,7 @@ const BY_MIME: Record<string, ImageType> = {
   "image/gif": GIF,
   "image/webp": WEBP,
   "image/avif": AVIF,
+  "image/jxl": JXL,
   "image/svg+xml": SVG,
   "image/bmp": BMP,
   "image/x-ms-bmp": BMP,
@@ -45,6 +47,7 @@ const BY_EXTENSION: Record<string, ImageType> = {
   gif: GIF,
   webp: WEBP,
   avif: AVIF,
+  jxl: JXL,
   svg: SVG,
   bmp: BMP,
   ico: ICO,
@@ -81,6 +84,10 @@ function sniff(bytes: Uint8Array): ImageType | undefined {
     const brand = ascii(bytes, 8, 4);
     if (brand === "avif" || brand === "avis") return AVIF;
   }
+
+  // JPEG XL: コンテナ（12 バイトの署名ボックス）か裸の codestream。
+  if (startsWith(bytes, [0x00, 0x00, 0x00, 0x0c, 0x4a, 0x58, 0x4c, 0x20])) return JXL;
+  if (startsWith(bytes, [0xff, 0x0a])) return JXL;
 
   const text = new TextDecoder().decode(bytes.subarray(0, 1024)).trimStart();
   if (text.startsWith("<svg") || (text.startsWith("<?xml") && text.includes("<svg"))) return SVG;

@@ -1,9 +1,10 @@
-import { createHash } from "node:crypto";
-import type { PageEntry } from "../content/pages";
-import { ogHtml, OG_RENDER_OPTIONS, RENDERER_FINGERPRINT } from "./render";
+import { pageInfo, type PageEntry } from "../content/pages";
+import { OG_IMAGE } from "./image";
+import { ogHtml, ogNameForHtml } from "./render";
 
+export { OG_FALLBACK_PATH, OG_IMAGE } from "./image";
 export { renderOgImage } from "./render";
-export { ensureOgImage, pruneOgCache, type CachedOgImage } from "./cache";
+export { ensureOgImage, ensureSiteOgImage, pruneOgCache, type CachedOgImage } from "./cache";
 export { writeOgImages } from "./batch";
 
 /**
@@ -14,16 +15,14 @@ export { writeOgImages } from "./batch";
  * 手で上げる版は持たない。
  */
 export function pageOgName(entry: PageEntry): string {
-  return createHash("sha1")
-    .update(ogHtml(entry))
-    .update("\n")
-    .update(JSON.stringify(OG_RENDER_OPTIONS))
-    .update("\n")
-    .update(RENDERER_FINGERPRINT)
-    .digest("hex")
-    .slice(0, 16);
+  return ogNameForHtml(ogHtml(entry));
 }
 
+/**
+ * ページの OG 画像の URL。ページと同じ場所に `og.webp` として置く。
+ *
+ * サイト共通の `/og.webp` は canonical を持たないページ（404 など）用。
+ */
 export function pageOgPath(entry: PageEntry): string {
-  return `/og/${pageOgName(entry)}.png`;
+  return `${pageInfo(entry).path}og.${OG_IMAGE.extension}`;
 }

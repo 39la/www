@@ -2,8 +2,10 @@ import type { PageDates } from "../content/dates";
 import { pageDates, pageInfo, type LinkPageEntry, type PageEntry } from "../content/pages";
 import { sectionLabel } from "../content/sections";
 import { buildJsonLd } from "../output/jsonld";
+import { homeDiscordEmbed } from "../output/discord";
+import { oembedPath } from "../output/oembed";
 import { pageOgPath } from "../og";
-import { SITE_DESCRIPTION, SITE_NAME } from "./index";
+import { absoluteUrl, SITE_DESCRIPTION, SITE_NAME } from "./index";
 import { resolvePageMetadata, type PageMetadata } from "./index";
 import { isPublished } from "./visibility";
 
@@ -12,6 +14,8 @@ export interface PageDescriptor {
   kind: "index" | "page" | "404";
   metadata: PageMetadata;
   jsonLd?: Record<string, unknown>;
+  /** Discord の Component Embed。トップだけ。 */
+  discordEmbed?: Record<string, unknown>;
   /** `<body>` に出すページ固有の属性。 */
   page?: {
     slug: string;
@@ -47,6 +51,7 @@ export async function articleDescriptor(entry: PageEntry): Promise<PageDescripto
     rawType: format === "cosense" ? "text/plain" : "text/markdown",
     publishedTime: dates.created,
     modifiedTime: dates.updated,
+    oembed: absoluteUrl(oembedPath(pageInfo(entry).path)),
   });
 
   const jsonLd = buildJsonLdIfIndexable(metadata, {
@@ -102,6 +107,10 @@ interface IndexDescriptorOptions {
   title?: string;
   description?: string;
   noindex?: boolean;
+  /** oEmbed discovery を出すか。トップだけ true。 */
+  oembed?: boolean;
+  /** Discord Component Embed を出すか。トップだけ true。 */
+  discordEmbed?: boolean;
 }
 
 /**
@@ -122,11 +131,13 @@ export function indexDescriptor(options: IndexDescriptorOptions = {}): PageDescr
     noindex: options.noindex ?? false,
     ogType: "website",
     ogImageAlt: `${SITE_NAME} — ${description}`,
+    oembed: options.oembed ? absoluteUrl(oembedPath(path)) : undefined,
   });
 
   return {
     kind: "index",
     metadata,
+    discordEmbed: options.discordEmbed ? homeDiscordEmbed() : undefined,
     jsonLd: buildJsonLdIfIndexable(metadata, {
       title,
       description,

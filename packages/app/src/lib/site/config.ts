@@ -72,6 +72,7 @@ const twitterHandleSchema = z
 const siteSettingsSchema = z
   .object({
     url: z.string().refine(isHttpUrl, "http(s) の URL を指定してください"),
+    productionBranch: z.string().trim().min(1).default("main"),
     name: z.string().trim().min(1, "name は必須です"),
     description: z.string().default(""),
     /** JSON-LD の author。省略時は name。 */

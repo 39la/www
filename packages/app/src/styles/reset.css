@@ -36,6 +36,11 @@ canvas {
   max-width: 100%;
 }
 
+/* picture は箱を作らない。中の img を、直接置いたときと同じに扱う。 */
+picture {
+  display: contents;
+}
+
 button,
 input,
 select,
