@@ -10,8 +10,9 @@
  * ホットリンクしてブラウザに判断させるほうが被害が小さい。
  */
 
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { writeFileAtomic } from "../cache";
 import { fetchUrl } from "../links/network";
 
 const CACHE_PATH = path.join(process.cwd(), ".cache", "media", "hosts.json");
@@ -160,10 +161,7 @@ async function saveCache(): Promise<void> {
   >;
 
   try {
-    await mkdir(path.dirname(CACHE_PATH), { recursive: true });
-    const temporary = `${CACHE_PATH}.tmp`;
-    await writeFile(temporary, `${JSON.stringify(values, null, 2)}\n`);
-    await rename(temporary, CACHE_PATH);
+    await writeFileAtomic(CACHE_PATH, `${JSON.stringify(values, null, 2)}\n`);
   } catch {
     // キャッシュは最適化でしかない。
   }

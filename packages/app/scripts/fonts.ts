@@ -1,10 +1,11 @@
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { SubsetFontOptions } from "subset-font";
 import { glob } from "tinyglobby";
 import { fontFaceRule, subsetWoff2, writeWoff2 } from "./lib/font-face";
+import { writeFileAtomic } from "../src/lib/cache";
 import { listContentFiles } from "../src/lib/content/files";
 import { getSite } from "../src/lib/site/config";
 
@@ -377,10 +378,7 @@ async function ensureSource(file: string, url: string): Promise<string> {
   const buffer = Buffer.from(await response.arrayBuffer());
   if (buffer.length < 1_000_000) throw new Error(`${buffer.length} bytes しかない`);
 
-  await mkdir(path.dirname(cached), { recursive: true });
-  const temporary = `${cached}.tmp`;
-  await writeFile(temporary, buffer);
-  await rename(temporary, cached);
+  await writeFileAtomic(cached, buffer);
   return cached;
 }
 
@@ -412,8 +410,7 @@ async function readManifest(): Promise<Manifest> {
 }
 
 async function writeManifest(manifest: Manifest): Promise<void> {
-  await mkdir(path.dirname(manifestPath), { recursive: true });
-  await writeFile(manifestPath, JSON.stringify(manifest));
+  await writeFileAtomic(manifestPath, JSON.stringify(manifest));
 }
 
 function facesExist(faces: Face[] | undefined): boolean {

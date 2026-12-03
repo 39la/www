@@ -9,9 +9,9 @@
  * `public/_headers` と dev の endpoint で `cross-origin` にしている。
  */
 
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { writeFileAtomic } from "../cache";
+import { fileExists, writeFileAtomic } from "../cache";
 import { fetchUrl } from "../links/network";
 import { MAX_MEDIA_BYTES as MAX_BYTES, MEDIA_ROOT as ROOT, storeMediaBytes } from "./cache";
 import { detectImageType, typeFromExtension } from "./type";
@@ -73,7 +73,7 @@ async function ensureMediaNow(src: string): Promise<string | null> {
   const index = await loadIndex();
   const cached = index.sources[src];
 
-  if (cached && !isStale(cached.at) && (await exists(mediaFilePath(cached.path)))) {
+  if (cached && !isStale(cached.at) && (await fileExists(mediaFilePath(cached.path)))) {
     return cached.path;
   }
 
@@ -87,12 +87,10 @@ async function ensureMediaNow(src: string): Promise<string | null> {
   }
 
   const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.byteLength === 0 || bytes.byteLength > MAX_BYTES) {
-    misses.set(src, Date.now());
-    return cached?.path ?? null;
-  }
-
-  const type = detectImageType(bytes, response.headers.get("content-type"));
+  const type =
+    bytes.byteLength > 0 && bytes.byteLength <= MAX_BYTES
+      ? detectImageType(bytes, response.headers.get("content-type"))
+      : undefined;
   if (!type) {
     misses.set(src, Date.now());
     return cached?.path ?? null;
@@ -227,14 +225,6 @@ async function writeIndex(index: IndexData): Promise<void> {
     await writeFileAtomic(INDEX_PATH, `${JSON.stringify(index, null, 2)}\n`);
   } catch {
     // インデックスは最適化でしかない。無ければ画像を取り直す。
-  }
-}
-
-async function exists(filePath: string): Promise<boolean> {
-  try {
-    return (await stat(filePath)).isFile();
-  } catch {
-    return false;
   }
 }
 

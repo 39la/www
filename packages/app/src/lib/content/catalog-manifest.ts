@@ -1,6 +1,6 @@
-import { mkdir, rename, writeFile } from "node:fs/promises";
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { writeFileAtomic } from "../cache";
 import {
   PageCatalog,
   type CatalogResolution,
@@ -24,16 +24,12 @@ export async function writeCatalogManifest(
   catalog: PageCatalog<unknown>,
   root = process.cwd(),
 ): Promise<void> {
-  const file = catalogManifestPath(root);
-  const temporary = `${file}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
   const manifest: CatalogManifest = {
     version: MANIFEST_VERSION,
     pages: catalog.toJSON(),
   };
 
-  await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(temporary, JSON.stringify(manifest), "utf8");
-  await rename(temporary, file);
+  await writeFileAtomic(catalogManifestPath(root), JSON.stringify(manifest));
 }
 
 /**

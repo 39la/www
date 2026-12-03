@@ -1,5 +1,6 @@
-import { mkdir, readdir, readFile, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { readdir, readFile, rm, stat, unlink } from "node:fs/promises";
 import path from "node:path";
+import { writeFileAtomic } from "../cache";
 import { ogHtml, ogNameForHtml, renderOgMarkup, siteOgHtml } from "./render";
 import { OG_IMAGE } from "./image";
 import { type PageEntry } from "../content/pages";
@@ -45,7 +46,7 @@ async function ensureCached(hash: string, html: string): Promise<CachedOgImage> 
   if (!task) {
     task = (async () => {
       const bytes = await renderOgMarkup(html);
-      await writeCached(file, bytes);
+      await writeFileAtomic(file, bytes);
       return bytes;
     })().finally(() => pending.delete(file));
     pending.set(file, task);
@@ -106,18 +107,4 @@ function isWebp(data: Uint8Array): boolean {
     data[10] === 0x42 &&
     data[11] === 0x50
   );
-}
-
-async function writeCached(file: string, bytes: Uint8Array): Promise<void> {
-  await mkdir(path.dirname(file), { recursive: true });
-
-  const temporary = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
-  await writeFile(temporary, bytes);
-
-  try {
-    await rename(temporary, file);
-  } catch (error) {
-    await unlink(temporary).catch(() => undefined);
-    throw error;
-  }
 }

@@ -11,9 +11,10 @@
  */
 
 import { execFile } from "node:child_process";
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import { fileExists } from "../cache";
 import sharp from "sharp";
 
 type Metadata = Awaited<ReturnType<ReturnType<typeof sharp>["metadata"]>>;
@@ -174,7 +175,7 @@ async function encodeVariant(
   const filePath = path.join(ROOT, fileName);
   const variantPath = `/media/${fileName}`;
 
-  if (await exists(filePath)) return { format, width, path: variantPath };
+  if (await fileExists(filePath)) return { format, width, path: variantPath };
 
   if (format === "jxl") {
     const temporary = path.join(ROOT, `${sha}-${width}q${settings.quality}.tmp.png`);
@@ -217,12 +218,4 @@ async function encodeVariant(
   }
 
   return { format, width, path: variantPath };
-}
-
-async function exists(filePath: string): Promise<boolean> {
-  try {
-    return (await stat(filePath)).isFile();
-  } catch {
-    return false;
-  }
 }
