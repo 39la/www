@@ -15,6 +15,7 @@ const ignorePatterns = [
 
 export default defineConfig({
   fmt: {
+    astro: true,
     ignorePatterns,
   },
   lint: {

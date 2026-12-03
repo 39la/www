@@ -7,7 +7,6 @@
     "dev": "bun scripts/fonts.ts && astro dev",
     "build": "bun scripts/fonts.ts && astro build",
     "preview": "astro preview",
-    "check:astro": "bun scripts/fonts.ts && astro check",
     "test": "bun test",
     "sync": "astro sync",
     "fonts": "bun scripts/fonts.ts",
@@ -33,7 +32,6 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.12",
     "@types/bun": "^1.4.5",
     "sharp": "^0.35.6",
     "subset-font": "^2.9.0",

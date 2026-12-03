@@ -91,9 +91,7 @@ export async function createIgnoreRules(
   for (const entry of entries) {
     if (!entry.fixed) continue;
 
-    const file = path.isAbsolute(entry.value)
-      ? entry.value
-      : path.join(sourceDir, entry.value);
+    const file = path.isAbsolute(entry.value) ? entry.value : path.join(sourceDir, entry.value);
     if (!existsSync(file)) continue;
 
     load(file, "");

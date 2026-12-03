@@ -37,9 +37,10 @@ export function parseLinkTarget(source: string, sitePath: string): string {
 
   if (lines.length > 1) {
     throw new Error(
-      [`.ln は 1 行だけにしてください: ${sitePath}`, `  2 行目以降: ${lines.slice(1).join(" / ")}`].join(
-        "\n",
-      ),
+      [
+        `.ln は 1 行だけにしてください: ${sitePath}`,
+        `  2 行目以降: ${lines.slice(1).join(" / ")}`,
+      ].join("\n"),
     );
   }
 
@@ -56,7 +57,9 @@ export function parseLinkTarget(source: string, sitePath: string): string {
 
   if (slug.includes("/")) {
     throw new Error(
-      [`.ln には slug だけを書きます（ディレクトリは使えません）: ${sitePath}`, `  ${raw}`].join("\n"),
+      [`.ln には slug だけを書きます（ディレクトリは使えません）: ${sitePath}`, `  ${raw}`].join(
+        "\n",
+      ),
     );
   }
 
