@@ -10,7 +10,7 @@ import {
 } from "./markup";
 import { EXTERNAL_REL, EXTERNAL_TARGET, fallbackTitle, isExternalUrl, resolveWebUrl } from "./url";
 
-export interface CardView {
+interface CardView {
   href: string;
   title?: string;
   description?: string;

@@ -3,7 +3,7 @@ import { el, type MarkupElement } from "./markup";
 import { fetchHtml, fetchJson } from "./network";
 import { isSameOrigin, normalizeUrl, parseWebUrl, resolveWebUrl } from "./url";
 
-export interface EmbedTarget {
+interface EmbedTarget {
   src: string;
   title: string;
   ratio?: string;
@@ -12,11 +12,11 @@ export interface EmbedTarget {
   allowFullscreen?: boolean;
 }
 
-export interface EmbedContext {
+interface EmbedContext {
   host: string;
 }
 
-export interface EmbedDefinition {
+interface EmbedDefinition {
   name: string;
   hosts?: readonly string[];
   hostSuffix?: string;
@@ -414,7 +414,7 @@ const bandcamp: EmbedDefinition = {
   },
 };
 
-export const EMBED_PROVIDERS: readonly EmbedDefinition[] = [
+const EMBED_PROVIDERS: readonly EmbedDefinition[] = [
   youtube,
   spotify,
   soundcloud,

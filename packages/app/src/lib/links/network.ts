@@ -15,14 +15,14 @@ const BASE_HEADERS = {
 const HTML_ACCEPT = "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8";
 const JSON_ACCEPT = "application/json,text/html;q=0.9,*/*;q=0.8";
 
-export interface FetchHtmlOptions {
+interface FetchHtmlOptions {
   accept?: string;
   maxBytes?: number;
   retryWhen?: (html: string) => boolean;
   fallbackToCurl?: boolean;
 }
 
-export interface FetchedHtml {
+interface FetchedHtml {
   html: string;
   finalUrl: string;
 }
@@ -35,7 +35,7 @@ export function fetchUrl(input: URL | string, init: RequestInit): Promise<Respon
   return fetch(input, init);
 }
 
-export async function fetchTextWithCurl(
+async function fetchTextWithCurl(
   input: URL | string,
   options: { headers?: Record<string, string>; timeoutMs?: number } = {},
 ): Promise<string | null> {

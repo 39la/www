@@ -1,9 +1,9 @@
 import { mdxToMdast, markdownToMdast } from "satteri";
 import { sameUrl } from "./url";
 
-export type LinkEdgeKind = "wiki" | "markdown" | "cosense";
+type LinkEdgeKind = "wiki" | "markdown" | "cosense";
 
-export interface LinkEdge {
+interface LinkEdge {
   kind: LinkEdgeKind;
   /** wiki / cosense の target、または href。 */
   target: string;
@@ -12,12 +12,12 @@ export interface LinkEdge {
   label?: string;
 }
 
-export interface LinkIssue {
+interface LinkIssue {
   kind: "dynamic-jsx" | "raw-html";
   target: string;
 }
 
-export interface ExtractedLinks {
+interface ExtractedLinks {
   edges: LinkEdge[];
   /** URL だけの段落。prefetch 用に出現順で持つ。 */
   urlBlocks: string[][];
