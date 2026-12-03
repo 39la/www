@@ -20,7 +20,6 @@
     "@fontsource-variable/noto-sans-jp": "^5.3.1",
     "@osdlc/markdown-link": "^0.11.1",
     "@saqula/astro-cosense": "workspace:*",
-    "@saqula/astro-pagegraph": "workspace:*",
     "@saqula/astro-visibility": "workspace:*",
     "@saqula/satteri-dialects": "workspace:*",
     "@takumi-rs/core": "^2.20.0",

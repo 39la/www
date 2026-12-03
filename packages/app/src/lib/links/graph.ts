@@ -1,5 +1,5 @@
 import { collectLinks } from "@cosense-toolbox/parser/utils";
-import { buildPageGraph, type PageGraph } from "@saqula/astro-pagegraph";
+import { buildPageGraph, type PageGraph } from "./page-graph";
 import { createPageCatalog } from "../content/catalog-build";
 import { getPages, isCosensePage, isLinkPage, pageInfo, type PageEntry } from "../content/pages";
 import { getCosensePage } from "@saqula/astro-cosense";

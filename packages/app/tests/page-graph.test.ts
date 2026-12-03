@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { buildPageGraph, type PageGraphInput, type PageGraphIssue } from "../src";
+import {
+  buildPageGraph,
+  type PageGraphInput,
+  type PageGraphIssue,
+} from "../src/lib/links/page-graph";
 
 interface Page {
   id: string;
