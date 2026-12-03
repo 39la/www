@@ -4,8 +4,5 @@ export {
   collectCosenseUrlBlocks,
   DECORATION_MARKERS,
   renderCosense,
-  type CosenseHeading,
-  type CosenseRenderOptions,
-  type CosenseRenderResult,
   type LinkResolution,
 } from "./render";

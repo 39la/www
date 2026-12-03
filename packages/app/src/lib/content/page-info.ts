@@ -114,7 +114,6 @@ const ALL_VISIBLE_PLAN: FragmentPlan = {
   spans: [],
   markerLines: new Set(),
   warnings: [],
-  lineCount: 0,
 };
 
 const infoCache = new WeakMap<PageEntry, Map<PreviewMode, PageInfo>>();

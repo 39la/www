@@ -149,7 +149,6 @@ describe("planFragments > custom syntax", () => {
         name: "test",
         scan: () => ({
           markers: [{ start: 1, end: 2, names: ["x"], controlLines: [] }],
-          controlLines: [],
           warnings: [],
         }),
       },

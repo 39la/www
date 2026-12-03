@@ -1,9 +1,9 @@
 import ignore, { type Ignore } from "ignore";
 
-export type VisibilityLinks = "resolve" | "missing" | "text";
+type VisibilityLinks = "resolve" | "missing" | "text";
 
 /** ページ内の画像・動画・埋め込みの扱い。 */
-export type VisibilityMedia = "show" | "hide" | "link";
+type VisibilityMedia = "show" | "hide" | "link";
 
 export interface Visibility {
   /** 本番ビルドに含める。false は非公開。 */
@@ -66,7 +66,7 @@ function stricterMedia(a: VisibilityMedia, b: VisibilityMedia): VisibilityMedia 
   return rank[a] >= rank[b] ? a : b;
 }
 
-export type VisibilityKey = keyof Visibility;
+type VisibilityKey = keyof Visibility;
 
 export const DEFAULT_VISIBILITY: Visibility = {
   build: true,
@@ -89,12 +89,12 @@ export function normalizeVisibility(input: VisibilityInput | undefined): Visibil
 }
 
 /** 1 層分の可視性。`locked` はページ / 区間からの上書きを禁止する。 */
-export interface VisibilityScope {
+interface VisibilityScope {
   visibility: VisibilityInput;
   locked?: boolean;
 }
 
-export interface VisibilityResolution {
+interface VisibilityResolution {
   /** 解決済みの可視性。 */
   visibility: Visibility;
   /** ロックされていて無視したページ指定のキー。 */
@@ -161,13 +161,13 @@ export interface VisibilityRule {
   locked?: boolean;
 }
 
-export interface VisibilityRuleSet {
+interface VisibilityRuleSet {
   default?: VisibilityInput;
   presets?: Record<string, VisibilityInput>;
   rules?: readonly VisibilityRule[];
 }
 
-export interface VisibilityResolveInput {
+interface VisibilityResolveInput {
   source: string;
   /** source ルートからの相対パス（POSIX）。 */
   path: string;
@@ -177,7 +177,7 @@ export interface VisibilityResolveInput {
   page?: VisibilityInput;
 }
 
-export interface ResolvedPageVisibility extends VisibilityResolution {
+interface ResolvedPageVisibility extends VisibilityResolution {
   /** 一致したルール。診断用。 */
   matched: readonly VisibilityRule[];
 }

@@ -21,7 +21,6 @@ export interface FragmentMarker {
 
 export interface FragmentScan {
   markers: FragmentMarker[];
-  controlLines: number[];
   warnings: string[];
 }
 
@@ -50,7 +49,6 @@ export interface FragmentSpan {
   /** 1-based, inclusive. */
   end: number;
   policy: NormalizedFragmentPolicy;
-  label?: string;
 }
 
 export interface FragmentPlan {
@@ -60,7 +58,6 @@ export interface FragmentPlan {
   /** 制御用のマーカー行。常にすべての公開面から消す。 */
   markerLines: ReadonlySet<number>;
   warnings: string[];
-  lineCount: number;
 }
 
 /**
@@ -93,7 +90,6 @@ export function planFragments(input: FragmentPlanInput): FragmentPlan {
         start: marker.start,
         end: marker.end,
         policy: normalizeFragmentPolicy({ render: false }),
-        label: marker.names.join(","),
       });
       continue;
     }
@@ -112,7 +108,6 @@ export function planFragments(input: FragmentPlanInput): FragmentPlan {
       start: marker.start,
       end: marker.end,
       policy,
-      label: active.join(","),
     });
   }
 
@@ -139,7 +134,6 @@ export function planFragments(input: FragmentPlanInput): FragmentPlan {
     spans,
     markerLines,
     warnings: [...new Set(warnings)],
-    lineCount,
   };
 }
 

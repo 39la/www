@@ -1,5 +1,6 @@
 import { type AnyNode, type LineBlock } from "@cosense-toolbox/parser";
 import type { FragmentMarker, FragmentSyntax } from "@saqula/astro-visibility/fragments";
+import { buildLineTree, type LineTreeNode } from "./line-tree";
 import { getCosensePage } from "./page";
 
 interface CosenseBlock {
@@ -20,25 +21,33 @@ export const cosenseSyntax: FragmentSyntax = {
   name: "cosense",
   scan(body, markers) {
     const lines = body.split(/\r?\n/);
-    const blocks = scanCosense(body, lines.length);
-
+    const tree = buildLineTree(
+      scanCosense(body, lines.length),
+      lines.length,
+      (block) => block.start,
+      (block) => block.indent,
+    );
     const markerRanges: FragmentMarker[] = [];
 
-    for (const block of blocks) {
-      const active = block.tags.filter((tag) => tag in markers);
-      if (active.length === 0) continue;
+    const collect = (nodes: readonly LineTreeNode<CosenseBlock>[]): void => {
+      for (const node of nodes) {
+        const active = node.block.tags.filter((tag) => tag in markers);
+        if (active.length > 0) {
+          markerRanges.push({
+            start: node.block.start,
+            end: node.end,
+            names: active,
+            controlLines: [node.block.start],
+          });
+        }
+        collect(node.children);
+      }
+    };
 
-      markerRanges.push({
-        start: block.start,
-        end: subtreeEnd(blocks, block, lines.length),
-        names: active,
-        controlLines: [block.start],
-      });
-    }
+    collect(tree);
 
     return {
       markers: markerRanges,
-      controlLines: [],
       warnings: [],
     };
   },
@@ -89,14 +98,4 @@ function cosenseTags(line: LineBlock): string[] {
   }
 
   return tags;
-}
-
-function subtreeEnd(blocks: CosenseBlock[], block: CosenseBlock, lineCount: number): number {
-  const index = blocks.indexOf(block);
-
-  for (let i = index + 1; i < blocks.length; i += 1) {
-    if (blocks[i]!.indent <= block.indent) return blocks[i]!.start - 1;
-  }
-
-  return lineCount;
 }

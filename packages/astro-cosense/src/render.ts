@@ -7,7 +7,9 @@ import {
   type TableBlock,
   imageSrcOf,
 } from "@cosense-toolbox/parser";
+import { toPlainText } from "@cosense-toolbox/parser/compile";
 import { escapeHtml, safeHref, safeSrc } from "@cosense-toolbox/parser/html";
+import { buildLineTree, type LineTreeNode } from "./line-tree";
 import { getCosensePage } from "./page";
 
 export type LinkResolution = { mode: "link"; href: string } | { mode: "text" };
@@ -80,21 +82,20 @@ function renderPage(page: Page, options: CosenseRenderOptions, headings: Cosense
   const titleHtml =
     title?.type === "title" && title.value.trim() ? `<h1>${escapeHtml(title.value)}</h1>` : "";
 
-  return [titleHtml, renderItems(buildTree(body), options, headings)].filter(Boolean).join("\n");
+  const items = buildLineTree(
+    body,
+    body.length,
+    (block) => block.position.start.line + 1,
+    (block) => block.indent,
+    isBlankBlock,
+  );
+
+  return [titleHtml, renderItems(items, options, headings)].filter(Boolean).join("\n");
 }
 
-/** タイトルを除いた本文のブロック。どれもインデントを持つ。 */
 type BodyBlock = CodeBlock | TableBlock | LineBlock;
 
-interface LineItem {
-  block: BodyBlock;
-  indent: number;
-  /** 直前にあった空行の数。 */
-  blanksBefore: number;
-  children: LineItem[];
-  /** 描画中に一度だけ決める、この行の扱い。 */
-  render?: ItemRender;
-}
+type LineItem = LineTreeNode<BodyBlock> & { render?: ItemRender };
 
 interface ItemRender {
   /** 前後の行とまとめず、独立したブロックとして描くか。 */
@@ -106,40 +107,8 @@ interface ItemRender {
   urlBlock?: string;
 }
 
-function isBlankBlock(block: BodyBlock | undefined): boolean {
-  return block?.type === "line" && lineKind(block) === "blank";
-}
-
-/**
- * インデントから親子を決める。空行は親子に参加させず、次の行の
- * `blanksBefore` に数えるだけにする。末尾の空行は次の行が無いので消える。
- */
-function buildTree(blocks: readonly BodyBlock[]): LineItem[] {
-  const roots: LineItem[] = [];
-  const stack: LineItem[] = [];
-  let blanks = 0;
-
-  for (const block of blocks) {
-    if (isBlankBlock(block)) {
-      blanks += 1;
-      continue;
-    }
-
-    const indent = Math.max(0, block.indent);
-    const item: LineItem = { block, indent, blanksBefore: blanks, children: [] };
-    blanks = 0;
-
-    // 同じ深さ・浅い行が来たら、その行の親まで戻る。
-    while (stack.length > 0 && stack.at(-1)!.indent >= indent) stack.pop();
-
-    const parent = stack.at(-1);
-    if (parent) parent.children.push(item);
-    else roots.push(item);
-
-    stack.push(item);
-  }
-
-  return roots;
+function isBlankBlock(block: BodyBlock): boolean {
+  return block.type === "line" && lineKind(block) === "blank";
 }
 
 /**
@@ -350,38 +319,23 @@ function tocEntryForLine(line: LineBlock, headings: CosenseHeading[]): string | 
   return slug;
 }
 
-/** 目次のラベル用。装飾やリンクの中身から文字だけを取り出す。 */
+const PLAIN_TEXT_NODES = new Set<InlineNode["type"]>([
+  "text",
+  "internalLink",
+  "externalLink",
+  "projectLink",
+  "inlineCode",
+  "formula",
+]);
+
 function plainTextOf(nodes: readonly InlineNode[]): string {
-  let text = "";
+  return nodes.map(plainTextOfNode).join("");
+}
 
-  for (const node of nodes) {
-    switch (node.type) {
-      case "text":
-        text += node.value;
-        break;
-      case "internalLink":
-        text += node.label;
-        break;
-      case "hashtag":
-        text += `#${node.value}`;
-        break;
-      case "externalLink":
-      case "projectLink":
-        text += node.label;
-        break;
-      case "inlineCode":
-      case "formula":
-        text += node.value;
-        break;
-      case "decoration":
-        text += plainTextOf(node.children);
-        break;
-      default:
-        break;
-    }
-  }
-
-  return text;
+function plainTextOfNode(node: InlineNode): string {
+  if (node.type === "decoration") return plainTextOf(node.children);
+  if (node.type === "hashtag") return `#${node.value}`;
+  return PLAIN_TEXT_NODES.has(node.type) ? toPlainText(node) : "";
 }
 
 function uniqueSlug(text: string, headings: CosenseHeading[]): string {
@@ -469,9 +423,9 @@ function renderInline(node: InlineNode, options: CosenseRenderOptions): string {
     case "inlineCode":
       return `<code>${escapeHtml(node.value)}</code>`;
     case "image":
-      return renderImage(imageSrcOf(node), node.link, node.large, options);
+      return renderMedia("image", imageSrcOf(node), node.link, node.large, options);
     case "video":
-      return renderVideo(node.src, node.link, node.large, options);
+      return renderMedia("video", node.src, node.link, node.large, options);
     case "audio":
       return renderAudio(node.src, node.label);
     case "embed":
@@ -504,6 +458,23 @@ function linkAttrs(
   return Object.entries(attributes)
     .map(([key, value]) => ` ${key}="${escapeHtml(value)}"`)
     .join("");
+}
+
+interface AnchorExtras {
+  before?: string;
+  afterHref?: string;
+  after?: string;
+  rel?: boolean;
+}
+
+function anchor(
+  href: string,
+  content: string,
+  options: CosenseRenderOptions,
+  extras: AnchorExtras = {},
+): string {
+  const fallback: Record<string, string> = extras.rel === false ? {} : { rel: "noreferrer" };
+  return `<a${extras.before ?? ""} href="${escapeHtml(href)}"${extras.afterHref ?? ""}${linkAttrs(href, options, fallback)}${extras.after ?? ""}>${content}</a>`;
 }
 
 /**
@@ -549,13 +520,13 @@ function renderInternalLink(label: string, target: string, options: CosenseRende
       : (options.searchHref?.(target) ?? `/?q=${encodeURIComponent(target)}`);
   const missing = resolution?.mode === "link" ? "" : ' class="is-missing"';
 
-  return `<a href="${escapeHtml(href)}"${missing}${linkAttrs(href, options)}>${escapeHtml(label)}</a>`;
+  return anchor(href, escapeHtml(label), options, { afterHref: missing, rel: false });
 }
 
 function renderExternalLink(label: string, target: string, options: CosenseRenderOptions): string {
   const href = safeHref(target);
   if (!href) return escapeHtml(label);
-  return `<a href="${escapeHtml(href)}"${linkAttrs(href, options, { rel: "noreferrer" })}>${escapeHtml(label)}</a>`;
+  return anchor(href, escapeHtml(label), options);
 }
 
 function renderProjectLink(
@@ -566,10 +537,11 @@ function renderProjectLink(
 ): string {
   const href = `https://scrapbox.io/${encodeURIComponent(project)}/${encodeURIComponent(title)}`;
 
-  return `<a href="${escapeHtml(href)}"${linkAttrs(href, options, { rel: "noreferrer" })}>${escapeHtml(label)}</a>`;
+  return anchor(href, escapeHtml(label), options);
 }
 
-function renderImage(
+function renderMedia(
+  kind: "image" | "video",
   src: string,
   link: string | undefined,
   large: boolean | undefined,
@@ -578,31 +550,14 @@ function renderImage(
   const safe = safeSrc(src);
   if (!safe) return "";
 
-  const image = `<img src="${escapeHtml(safe)}" alt="" loading="lazy" decoding="async" />`;
+  const media =
+    kind === "image"
+      ? `<img src="${escapeHtml(safe)}" alt="" loading="lazy" decoding="async" />`
+      : `<video src="${escapeHtml(safe)}" controls preload="metadata"></video>`;
+  const content = largeDecoration(media, large);
   const href = link ? safeHref(link) : null;
-  const content = largeDecoration(image, large);
 
-  return href
-    ? `<a href="${escapeHtml(href)}"${linkAttrs(href, options, { rel: "noreferrer" })}>${content}</a>`
-    : content;
-}
-
-function renderVideo(
-  src: string,
-  link: string | undefined,
-  large: boolean | undefined,
-  options: CosenseRenderOptions,
-): string {
-  const safe = safeSrc(src);
-  if (!safe) return "";
-
-  const video = `<video src="${escapeHtml(safe)}" controls preload="metadata"></video>`;
-  const href = link ? safeHref(link) : null;
-  const content = largeDecoration(video, large);
-
-  return href
-    ? `<a href="${escapeHtml(href)}"${linkAttrs(href, options, { rel: "noreferrer" })}>${content}</a>`
-    : content;
+  return href ? anchor(href, content, options) : content;
 }
 
 function largeDecoration(content: string, large: boolean | undefined): string {
@@ -623,7 +578,7 @@ function renderEmbed(url: string, options: CosenseRenderOptions): string {
   const href = safeHref(url);
   if (!href) return "";
 
-  return `<a href="${escapeHtml(href)}"${linkAttrs(href, options, { rel: "noreferrer" })}>${escapeHtml(url)}</a>`;
+  return anchor(href, escapeHtml(url), options);
 }
 
 function renderLocation(
@@ -636,7 +591,7 @@ function renderLocation(
   const href = `https://www.google.com/maps?q=${encodeURIComponent(query)}`;
   const text = label || query;
 
-  return `<a href="${escapeHtml(href)}"${linkAttrs(href, options, { rel: "noreferrer" })}>${escapeHtml(text)}</a>`;
+  return anchor(href, escapeHtml(text), options);
 }
 
 /**
@@ -660,9 +615,10 @@ function renderIcon(user: string, count: number, options: CosenseRenderOptions):
     () => `<img src="${escapeHtml(src)}" alt="" loading="lazy" decoding="async" />`,
   ).join("");
 
-  return `<a class="icon" href="${escapeHtml(href)}"${linkAttrs(href, options, {
-    rel: "noreferrer",
-  })} aria-label="${escapeHtml(target.name)}">${images}</a>`;
+  return anchor(href, images, options, {
+    before: ' class="icon"',
+    after: ` aria-label="${escapeHtml(target.name)}"`,
+  });
 }
 
 function iconTarget(

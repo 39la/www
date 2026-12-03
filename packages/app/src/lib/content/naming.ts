@@ -1,8 +1,8 @@
 import { cosenseTitle } from "@saqula/astro-cosense";
+import { fenceLines } from "@saqula/astro-visibility/markdown";
 import type { CatalogFormat } from "./catalog";
 import { trimSlashes } from "../routing/slug";
 
-const FENCE_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 const HEADING_RE = /^ {0,3}#[ \t]+(.*)$/;
 const CLOSING_HASHES_RE = /[ \t]+#+[ \t]*$/;
 const PAGE_EXTENSION = /\.(?:csn|ln|md|mdx)$/i;
@@ -10,17 +10,11 @@ const ORDER_PREFIX = /^\d+_/;
 
 /** Markdown 本文の最初の h1。コードブロックの中の `#` は読み飛ばす。 */
 export function markdownTitle(body: string): string | undefined {
-  let fence: string | undefined;
+  const lines = body.split(/\r?\n/);
+  const fenced = fenceLines(lines);
 
-  for (const line of body.split(/\r?\n/)) {
-    const marker = FENCE_RE.exec(line);
-    if (marker) {
-      const char = marker[1]![0];
-      if (!fence) fence = char;
-      else if (fence === char && !marker[2]!.trim()) fence = undefined;
-      continue;
-    }
-    if (fence) continue;
+  for (const [index, line] of lines.entries()) {
+    if (fenced.has(index + 1)) continue;
 
     const match = HEADING_RE.exec(line);
     if (!match) continue;

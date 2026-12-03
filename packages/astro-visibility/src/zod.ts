@@ -8,9 +8,9 @@ import { z } from "astro/zod";
  * frontmatter で同じキー・同じ enum を使うことを保証する。
  */
 
-export const visibilityLinksSchema = z.enum(["resolve", "missing", "text"]);
+const visibilityLinksSchema = z.enum(["resolve", "missing", "text"]);
 
-export const visibilityMediaSchema = z.enum(["show", "hide", "link"]);
+const visibilityMediaSchema = z.enum(["show", "hide", "link"]);
 
 /** ページ単位の可視性。すべて省略可（省略したキーは下位の設定を継承する）。 */
 export const visibilityInputSchema = z
@@ -24,7 +24,7 @@ export const visibilityInputSchema = z
   .strict();
 
 /** 本文マーカー（区間）の可視性。ページのフラグとは意味が違うので分ける。 */
-export const fragmentPolicySchema = z
+const fragmentPolicySchema = z
   .object({
     render: z.boolean().optional(),
     media: visibilityMediaSchema.optional(),
@@ -40,7 +40,7 @@ function isSafeRelativePath(value: string): boolean {
 }
 
 /** site.config.json のディレクトリ / ファイル単位ルール。 */
-export const visibilityRuleSchema = z
+const visibilityRuleSchema = z
   .object({
     /** ルールを適用する source 名。省略時は全 source。 */
     source: z.string().trim().min(1).optional(),

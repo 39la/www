@@ -4,7 +4,6 @@ export default defineConfig({
   pack: {
     entry: {
       index: "src/index.ts",
-      render: "src/render.ts",
       fragments: "src/fragments.ts",
     },
     format: ["esm"],

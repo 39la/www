@@ -1,8 +1,6 @@
 import type { FragmentMarker, FragmentSyntax } from "./fragments";
 
-interface MarkdownScan {
-  codeLines: Set<number>;
-}
+const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 
 /**
  * Markdown / MDX の行ベース区間スキャナ。
@@ -14,10 +12,9 @@ export const markdownSyntax: FragmentSyntax = {
   name: "markdown",
   scan(body, markers) {
     const lines = body.split(/\r?\n/);
-    const { codeLines } = scanMarkdown(lines);
+    const codeLines = fenceLines(lines);
 
     const markerRanges: FragmentMarker[] = [];
-    const controlLines = new Set<number>();
     const warnings: string[] = [];
     const stack: { name: string; line: number }[] = [];
 
@@ -27,8 +24,6 @@ export const markdownSyntax: FragmentSyntax = {
 
       const marker = parseMarkdownMarker(line);
       if (!marker) return;
-
-      controlLines.add(lineNo);
 
       if (marker.kind === "start") {
         stack.push({ name: marker.name, line: lineNo });
@@ -81,37 +76,40 @@ export const markdownSyntax: FragmentSyntax = {
 
     return {
       markers: markerRanges,
-      controlLines: [...controlLines],
       warnings,
     };
   },
 };
 
-function scanMarkdown(lines: string[]): MarkdownScan {
-  const codeLines = new Set<number>();
+/** コードフェンスの行（開き・閉じ・中身）。1-based。 */
+export function fenceLines(lines: readonly string[]): Set<number> {
+  const result = new Set<number>();
   let fence: { char: string; length: number } | undefined;
 
   lines.forEach((line, index) => {
     const lineNo = index + 1;
-    const trimmed = line.trimStart();
-    const fenceMatch = /^(`{3,}|~{3,})/.exec(trimmed);
+    const match = FENCE.exec(line);
 
     if (fence) {
-      codeLines.add(lineNo);
-      if (fenceMatch && fenceMatch[1]![0] === fence.char && fenceMatch[1]!.length >= fence.length) {
+      result.add(lineNo);
+      if (
+        match &&
+        match[1]![0] === fence.char &&
+        match[1]!.length >= fence.length &&
+        !match[2]!.trim()
+      ) {
         fence = undefined;
       }
       return;
     }
 
-    if (fenceMatch) {
-      fence = { char: fenceMatch[1]![0]!, length: fenceMatch[1]!.length };
-      codeLines.add(lineNo);
-      return;
+    if (match) {
+      fence = { char: match[1]![0]!, length: match[1]!.length };
+      result.add(lineNo);
     }
   });
 
-  return { codeLines };
+  return result;
 }
 
 function parseMarkdownMarker(line: string): { kind: "start" | "end"; name: string } | undefined {
