@@ -408,10 +408,14 @@ function slugify(text: string): string {
 function renderCodeBlock(block: CodeBlock): string {
   const filename = block.filename.trim();
   const code = block.lines.map((line) => escapeHtml(line.value)).join("\n");
-  const caption = filename ? `<figcaption>${escapeHtml(filename)}</figcaption>\n` : "";
+  const captionId = filename ? `code-caption-${block.position.start.offset}` : undefined;
+  const caption = captionId
+    ? `<figcaption id="${captionId}">${escapeHtml(filename)}</figcaption>\n`
+    : "";
+  const label = captionId ? ` aria-labelledby="${captionId}"` : ` aria-label="コード"`;
 
   return `<figure class="code-block">
-${caption}<pre><code>${code}</code></pre>
+${caption}<pre role="region"${label} tabindex="0"><code>${code}</code></pre>
 </figure>`;
 }
 

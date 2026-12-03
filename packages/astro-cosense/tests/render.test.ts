@@ -142,6 +142,21 @@ describe("renderCosense の行構造", () => {
     expect(table.html).toMatch(/<li><table class="table">/);
   });
 
+  test("コードブロックは figcaption を名前にする region にする", () => {
+    const { html } = renderCosense(["タイトル", "\tcode:sample.ts", "\t\tconst a = 1;"].join("\n"));
+
+    expect(html).toMatch(/<figcaption id="code-caption-\d+">sample\.ts<\/figcaption>/);
+    expect(html).toMatch(
+      /<pre role="region" aria-labelledby="code-caption-\d+" tabindex="0"><code>/,
+    );
+  });
+
+  test("ファイル名の無いコードブロックは aria-label で名付ける", () => {
+    const { html } = renderCosense(["タイトル", "\tcode: ", "\t\tconst a = 1;"].join("\n"));
+
+    expect(html).toContain('<pre role="region" aria-label="コード" tabindex="0">');
+  });
+
   test("タイトルは行の外に置く", () => {
     const { html } = renderCosense("タイトル\n本文");
 
