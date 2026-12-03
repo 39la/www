@@ -1,16 +1,7 @@
 ---
-import Layout from "../layouts/Layout.astro";
+import LinkLayout from "../layouts/LinkLayout.astro";
 import { pageInfo, resolveLinkTarget, type LinkPageEntry } from "../lib/content/pages";
 import { linkDescriptor } from "../lib/site/page-descriptor";
-
-/**
- * `.ln`（リンクページ）の表示。
- *
- * 見出しはこのページ自身の名前で、その下に移動先を 1 行だけ置く。
- * HTTP のリダイレクトも `location.replace` も使わない。静的配信では
- * ステータスを選べず、勝手に飛ばすと戻れなくなるため、押してもらう。
- * 行き先は `loadPages` の時点で検証済み。
- */
 
 interface Props {
   entry: LinkPageEntry;
@@ -18,17 +9,10 @@ interface Props {
 
 const { entry } = Astro.props;
 const target = await resolveLinkTarget(entry);
-const targetInfo = pageInfo(target);
 ---
 
-<Layout descriptor={linkDescriptor(entry, target)}>
-  <main class="link-page" id="main">
-    <h1>{pageInfo(entry).title}</h1>
-    <p>
-      <a href={targetInfo.path}>
-        <span aria-hidden="true">→</span>
-        {targetInfo.title}
-      </a>
-    </p>
-  </main>
-</Layout>
+<LinkLayout
+  descriptor={linkDescriptor(entry, target)}
+  title={pageInfo(entry).title}
+  destination={pageInfo(target)}
+/>

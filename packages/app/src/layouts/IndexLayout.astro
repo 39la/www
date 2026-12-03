@@ -1,11 +1,10 @@
 ---
-import PageList from "./PageList.astro";
-import Layout from "../layouts/Layout.astro";
+import Layout from "./Layout.astro";
+import PageList from "../components/PageList.astro";
 import type { PageEntry } from "../lib/content/pages";
-import { getClient } from "../lib/site/config";
 import type { PageDescriptor } from "../lib/site/page-descriptor";
+import { getClient } from "../lib/site/config";
 
-/** 一覧の並び順。URL とラベルと h1 をここでまとめて持つ。 */
 const ORDERS = {
   updated: { href: "/", label: "更新順", heading: "更新順のページ一覧" },
   created: { href: "/created/", label: "作成順", heading: "作成順のページ一覧" },
@@ -29,8 +28,6 @@ const client = getClient();
   <main class="index" id="main">
     <h1 class="sr-only">{ORDERS[order].heading}</h1>
     {client.enabled && client.pageList && order === "random" && <script is:inline>
-      // 並べ替える前の一覧を見せない。JS が無ければこの属性は付かないので
-      // ビルド時に並べ替えた HTML の順序のまま読める。
       document.documentElement.dataset.indexOrder = "random";
     </script>}
     <nav aria-label="並び順">

@@ -1,6 +1,6 @@
 ---
 import { render } from "astro:content";
-import PageLayout from "../layouts/PageLayout.astro";
+import ContentLayout from "../layouts/ContentLayout.astro";
 import { collectCosenseUrlBlocks, renderCosense, type LinkResolution } from "@saqula/astro-cosense";
 import {
   getPageIndex,
@@ -77,7 +77,7 @@ const { title, titleFromBody } = pageInfo(entry);
 const sources = entry.data.sources ?? [];
 ---
 
-<PageLayout
+<ContentLayout
   descriptor={descriptor}
   related={related}
   headings={headings}
@@ -88,4 +88,4 @@ const sources = entry.data.sources ?? [];
 >
   {cosenseHtml && <Fragment set:html={cosenseHtml} />}
   {Content && <Content />}
-</PageLayout>
+</ContentLayout>

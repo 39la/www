@@ -15,6 +15,9 @@
 @import "./layout/shell.css";
 @import "./layout/topbar.css";
 @import "./layout/footer.css";
+@import "./layout/index.css";
+@import "./layout/content.css";
+@import "./layout/link.css";
 @import "./components/cards.css";
 @import "./components/page-dates.css";
 @import "./components/page-sources.css";
@@ -27,4 +30,3 @@
 @import "./components/cosense.css";
 @import "./components/dialects.css";
 @import "./components/link-preview.css";
-@import "./page/link.css";

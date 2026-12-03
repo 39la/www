@@ -1,5 +1,5 @@
 ---
-import PageIndex from "../components/PageIndex.astro";
+import IndexLayout from "../layouts/IndexLayout.astro";
 import { getListedPages, sortPagesByCreated } from "../lib/content/pages";
 import { indexDescriptor } from "../lib/site/page-descriptor";
 
@@ -11,4 +11,4 @@ const descriptor = indexDescriptor({
 });
 ---
 
-<PageIndex descriptor={descriptor} pages={pages} order="created" />
+<IndexLayout descriptor={descriptor} pages={pages} order="created" />

@@ -10,13 +10,12 @@ interface Props {
 }
 
 const { headings } = Astro.props;
-const items = headings.filter((heading) => heading.depth === 2 || heading.depth === 3);
 ---
 
-{items.length > 0 && (
-  <nav class="toc" aria-label="index">
+{headings.length > 0 && (
+  <nav class="toc" aria-label="目次">
     <ol>
-      {items.map((heading) => (
+      {headings.map((heading) => (
         <li class={`depth-${heading.depth}`}>
           <a href={`#${heading.slug}`}>{heading.text}</a>
         </li>

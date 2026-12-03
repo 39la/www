@@ -4,38 +4,46 @@ import LinkRelations from "../components/LinkRelations.astro";
 import PageDates from "../components/PageDates.astro";
 import PageSources from "../components/PageSources.astro";
 import TableOfContents from "../components/TableOfContents.astro";
-import type { RelatedLinks } from "../lib/links";
+import type { MarkdownHeading } from "astro";
 import type { PageDates as PageDatesInfo } from "../lib/content/dates";
+import type { RelatedLinks } from "../lib/links";
 import type { PageDescriptor } from "../lib/site/page-descriptor";
 
 interface Props {
   descriptor: PageDescriptor;
-  related: RelatedLinks;
-  headings: { depth: number; slug: string; text: string }[];
-  /** ページタイトル。本文が見出しを持たないときだけ、ここで h1 を出す。 */
   title: string;
-  titleFromBody: boolean;
-  dates: PageDatesInfo;
-  sources: string[];
+  titleFromBody?: boolean;
+  related?: RelatedLinks;
+  headings?: MarkdownHeading[];
+  dates?: PageDatesInfo;
+  sources?: string[];
 }
 
-const { descriptor, related, headings, title, titleFromBody, dates, sources } = Astro.props;
-const hasDates = Boolean(dates.created || dates.updated);
-const hasSources = sources.length > 0;
+const {
+  descriptor,
+  title,
+  titleFromBody = false,
+  related,
+  headings = [],
+  dates,
+  sources = [],
+} = Astro.props;
+
 const tocHeadings = headings.filter(
   (heading) => (heading.depth === 2 || heading.depth === 3) && heading.slug !== "footnote-label",
 );
+const hasDates = Boolean(dates?.created || dates?.updated);
+const hasSide = hasDates || sources.length > 0 || tocHeadings.length > 0;
 ---
 
 <Layout descriptor={descriptor}>
-  <main class="page-main" id="main">
+  <main class="content" id="main">
     <article>
-      {/* 本文が h1 を描くなら二重にしない。無いページだけここでタイトルを出す。 */}
       {!titleFromBody && <h1>{title}</h1>}
       <slot />
     </article>
-    <LinkRelations related={related} />
-    {(hasDates || hasSources || tocHeadings.length > 0) && (
+    {related && <LinkRelations related={related} />}
+    {hasSide && (
       <div class="page-side">
         <button
           type="button"
@@ -45,7 +53,7 @@ const tocHeadings = headings.filter(
           <span aria-hidden="true">🔖</span>
         </button>
         <div id="side-popover" popover>
-          <PageDates dates={dates} />
+          {dates && <PageDates dates={dates} />}
           <PageSources sources={sources} />
           {tocHeadings.length > 0 && <TableOfContents headings={tocHeadings} />}
         </div>

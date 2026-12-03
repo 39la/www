@@ -1,17 +1,12 @@
 ---
-import Layout from "../layouts/Layout.astro";
+import ContentLayout from "../layouts/ContentLayout.astro";
 import { notFoundDescriptor } from "../lib/site/page-descriptor";
 ---
 
-<Layout descriptor={notFoundDescriptor()}>
-  <main class="page-main" id="main">
-    <article>
-      <h1>404 Not Found</h1>
-      <hr />
+<ContentLayout descriptor={notFoundDescriptor()} title="404 Not Found">
+  <hr />
 
-      <p>
-        <a href="/">ページ一覧へ戻る</a>
-      </p>
-    </article>
-  </main>
-</Layout>
+  <p>
+    <a href="/">ページ一覧へ戻る</a>
+  </p>
+</ContentLayout>

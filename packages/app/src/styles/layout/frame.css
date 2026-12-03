@@ -8,7 +8,6 @@
     --toc-sticky-top: 4.75rem;
 
     --frame-width: var(--page-width);
-    --content-width: var(--measure);
   }
 
   /* 外枠。header / footer / index はこれに揃える。 */
@@ -23,7 +22,7 @@
   }
 
   /* リンクページだけ読み幅。 */
-  main.link-page {
-    width: min(calc(100% - var(--page-gutter) * 2), var(--content-width));
+  main.link {
+    width: min(calc(100% - var(--page-gutter) * 2), var(--measure));
   }
 }

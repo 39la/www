@@ -223,7 +223,7 @@ interface PageInfo {
   /** 表示用のセクション名。空なら `pages`。 */
   section: string;
   title: string;
-  /** 本文がタイトルの h1 を描くか。false なら PageLayout が h1 を出す。 */
+  /** 本文がタイトルの h1 を描くか。false なら ContentLayout が h1 を出す。 */
   titleFromBody: boolean;
   visibility: Visibility;
   /** `/foo/index.md`。 */

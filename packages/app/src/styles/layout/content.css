@@ -1,0 +1,160 @@
+@layer components {
+  main.content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+
+    & > article {
+      width: 100%;
+      max-width: var(--measure);
+    }
+
+    & > .page-side {
+      order: -1;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      min-width: 0;
+    }
+
+    &:has(> .page-side) {
+      @media (min-width: 64rem) {
+        display: grid;
+        grid-template-columns: minmax(0, var(--measure)) 1fr var(--toc-width);
+        grid-template-areas:
+          "article . toc"
+          "relations . toc";
+        align-content: start;
+        align-items: start;
+
+        &:not(:has(> aside)) {
+          grid-template-areas: "article . toc";
+        }
+
+        & > article {
+          grid-area: article;
+          min-width: 0;
+        }
+
+        & > aside {
+          grid-area: relations;
+          min-width: 0;
+        }
+
+        & > .page-side {
+          grid-area: toc;
+          position: sticky;
+          inset-block-start: var(--toc-sticky-top);
+          max-height: calc(100dvh - var(--toc-sticky-top) - var(--space-4));
+          overflow-y: auto;
+        }
+      }
+    }
+  }
+
+  .page-side {
+    @media (width < 64rem) {
+      --side-tab-top: 38dvh;
+
+      position: fixed;
+      inset-block-start: var(--side-tab-top);
+      inset-inline-end: 0;
+      z-index: var(--z-topbar);
+    }
+
+    > [popovertarget] {
+      --box-bg: var(--base);
+
+      display: none;
+      width: 2.5rem;
+      height: 3.5rem;
+      place-items: center;
+      padding: 0;
+      border: 1px solid var(--box-border-color);
+      border-inline-end: 0;
+      background: var(--box-bg);
+      color: var(--ink);
+      font-size: 125%;
+      line-height: 1;
+      cursor: pointer;
+      anchor-name: --side-toggle;
+
+      &:hover,
+      &:focus-visible {
+        background: var(--box-hover-bg);
+        color: var(--box-hover-fg);
+      }
+
+      @media (width < 64rem) {
+        display: grid;
+      }
+    }
+
+    > [popover] {
+      position: fixed;
+      position-anchor: --side-toggle;
+      inset: auto;
+      inset-block-start: anchor(bottom);
+      inset-inline-end: anchor(right);
+      margin: var(--space-2) var(--page-gutter) 0 0;
+      width: min(20rem, calc(100vw - 2 * var(--page-gutter)));
+      max-height: calc(100dvh - var(--side-tab-top) - 3.5rem - var(--space-2) - var(--page-gutter));
+      padding: var(--space-3);
+      overflow-y: auto;
+      border: 1px solid var(--primary);
+      background: var(--base);
+      color: var(--ink);
+
+      &:popover-open {
+        display: grid;
+        gap: var(--space-3);
+      }
+
+      @media (width >= 64rem) {
+        display: grid;
+        gap: var(--space-3);
+        position: static;
+        inset: auto;
+        width: auto;
+        height: auto;
+        max-height: none;
+        margin: 0;
+        padding: 0;
+        overflow: visible;
+        border: 0;
+        background: none;
+        color: inherit;
+      }
+    }
+  }
+
+  @media print {
+    main.content:has(> .page-side) > .page-side {
+      display: block;
+      position: static;
+      max-height: none;
+      overflow: visible;
+      margin-block: 0;
+    }
+
+    .page-side > [popovertarget] {
+      display: none;
+    }
+
+    .page-side > [popover] {
+      display: grid;
+      gap: var(--space-3);
+      position: static;
+      inset: auto;
+      width: auto;
+      height: auto;
+      max-height: none;
+      margin: 0;
+      padding: 0;
+      overflow: visible;
+      border: 0;
+      background: none;
+      color: inherit;
+    }
+  }
+}

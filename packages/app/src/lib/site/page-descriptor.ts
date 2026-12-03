@@ -17,17 +17,10 @@ import { isPublished } from "./visibility";
 
 /** Layout に渡すページの記述。ページ側で組み立て、Layout は描くだけにする。 */
 export interface PageDescriptor {
-  kind: "index" | "page" | "404";
   metadata: PageMetadata;
   jsonLd?: Record<string, unknown>;
   /** Discord の Component Embed。トップだけ。 */
   discordEmbed?: Record<string, unknown>;
-  /** `<body>` に出すページ固有の属性。 */
-  page?: {
-    slug: string;
-    format: string;
-    source?: string;
-  };
 }
 
 export async function articleDescriptor(entry: ContentPageEntry): Promise<PageDescriptor> {
@@ -72,10 +65,8 @@ export async function articleDescriptor(entry: ContentPageEntry): Promise<PageDe
   });
 
   return {
-    kind: "page",
     metadata,
     jsonLd,
-    page: { slug: pageInfo(entry).slug, format, source: source || undefined },
   };
 }
 
@@ -99,13 +90,7 @@ export function linkDescriptor(entry: LinkPageEntry, target: PageEntry): PageDes
   });
 
   return {
-    kind: "page",
     metadata,
-    page: {
-      slug: info.slug,
-      format: "link",
-      source: info.source || undefined,
-    },
   };
 }
 
@@ -144,7 +129,6 @@ export function indexDescriptor(options: IndexDescriptorOptions = {}): PageDescr
   });
 
   return {
-    kind: "index",
     metadata,
     discordEmbed: options.discordEmbed ? homeDiscordEmbed() : undefined,
     jsonLd: buildJsonLdIfIndexable(metadata, {
@@ -156,7 +140,6 @@ export function indexDescriptor(options: IndexDescriptorOptions = {}): PageDescr
 
 export function notFoundDescriptor(): PageDescriptor {
   return {
-    kind: "404",
     metadata: resolvePageMetadata({
       title: "404 Not Found",
       description: "ページが見つかりませんでした",
