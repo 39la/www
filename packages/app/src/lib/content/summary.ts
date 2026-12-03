@@ -81,6 +81,12 @@ function markdownImageUrls(body: string): string[] {
 }
 
 function isIconImage(url: string): boolean {
-  const pathname = new URL(url).pathname.toLowerCase();
+  let pathname: string;
+  try {
+    pathname = new URL(url).pathname;
+  } catch {
+    pathname = url.split(/[?#]/)[0] ?? url;
+  }
+  pathname = pathname.toLowerCase();
   return pathname.endsWith(".svg") || pathname.endsWith("/icon") || /\/icon\./.test(pathname);
 }
