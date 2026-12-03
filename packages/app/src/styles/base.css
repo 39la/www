@@ -101,6 +101,7 @@ html {
   font-family: var(--font-serif);
   font-kerning: normal;
   font-size: 100%;
+  font-size-adjust: from-font;
   line-height: var(--leading-body);
   line-break: strict;
   overflow-wrap: anywhere;

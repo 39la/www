@@ -18,13 +18,16 @@
 
     nav ul {
       display: grid;
-      gap: 0.1rem;
+      gap: 0.25rem;
       margin: 0;
       padding: 0;
       list-style: none;
     }
 
     a {
+      display: flex;
+      align-items: center;
+      min-block-size: 1.5rem;
       color: inherit;
       text-decoration: none;
 
