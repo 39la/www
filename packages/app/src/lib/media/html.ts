@@ -204,14 +204,19 @@ function pictureMarkup(
   const sizes = sizesForTag(tag);
   let next = tag.replace(SRC_ATTRIBUTE, `src="${escapeAttribute(image.src)}"`);
 
+  const viewable = !linked && Boolean(attributeValue(tag, "alt")?.trim());
+
   const attributes = dimensionAttributes(tag, image);
+  if (remoteSrc(image.src) && (!image.width || !image.height)) {
+    attributes.push("data-ratio-unknown");
+  }
   if (image.srcset) {
     attributes.push(`srcset="${escapeAttribute(image.srcset)}"`, `sizes="${sizes}"`);
   }
-  if (image.original) {
+  if (viewable && image.original) {
     attributes.push(`data-original="${escapeAttribute(image.original)}"`);
   }
-  if (image.source && image.source !== image.original) {
+  if (viewable && image.source && image.source !== image.original) {
     attributes.push(`data-source="${escapeAttribute(image.source)}"`);
   }
   next = applyLoading(insertAttributes(next, attributes), isFirst);
@@ -228,9 +233,13 @@ function pictureMarkup(
     markup = `<picture>${sources}${next}</picture>`;
   }
 
-  if (!image.original || linked) return markup;
+  if (!viewable || !image.original) return markup;
 
   return `<a data-viewer href="${escapeAttribute(image.original)}">${markup}</a>`;
+}
+
+function remoteSrc(src: string): boolean {
+  return /^(?:https?:)?\/\//i.test(src);
 }
 
 function sizesForTag(tag: string): string {
@@ -284,14 +293,16 @@ function applyLoading(tag: string, isFirst: boolean): string {
 
 function firstContentImage(matches: readonly RegExpMatchArray[], html: string): number {
   const article = /<article\b[^>]*>/i.exec(html);
-  if (!article) return -1;
+  const index = /<main\b[^>]*class="[^"]*\bindex\b[^"]*"[^>]*>/i.exec(html);
+  const scope = article ?? index;
+  if (!scope) return -1;
 
-  const start = article.index ?? 0;
-  const end = html.indexOf("</article>", start);
+  const start = scope.index ?? 0;
+  const end = html.indexOf(article ? "</article>" : "</main>", start);
 
   return matches.findIndex((match) => {
-    const index = match.index ?? -1;
-    return index > start && (end < 0 || index < end);
+    const position = match.index ?? -1;
+    return position > start && (end < 0 || position < end);
   });
 }
 

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { rewriteHtmlImages } from "../src/lib/media/html";
 import { detectImageType } from "../src/lib/media/type";
 import { isPublicImageUrl, remoteImageUrl } from "../src/lib/media/url";
+import { variantWidths } from "../src/lib/media/variants";
 
 const PNG_MAGIC = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -161,7 +162,7 @@ describe("rewriteHtmlImages", () => {
         : { src };
 
     const result = await rewriteHtmlImages(
-      '<article><img src="/media/abc.png" width="300" alt=""></article>',
+      '<article><img src="/media/abc.png" width="300" alt="写真"></article>',
       withVariants,
     );
 
@@ -178,11 +179,21 @@ describe("rewriteHtmlImages", () => {
     const withOriginal = async (src: string) =>
       src === "/media/abc.png" ? { src: "/media/abc.png", original: "/media/abc.png" } : { src };
 
-    const result = await rewriteHtmlImages('<img src="/media/abc.png" alt="">', withOriginal);
+    const result = await rewriteHtmlImages('<img src="/media/abc.png" alt="写真">', withOriginal);
 
     expect(result.html).toBe(
-      '<a data-viewer href="/media/abc.png"><img src="/media/abc.png" alt="" data-original="/media/abc.png" loading="lazy" decoding="async"></a>',
+      '<a data-viewer href="/media/abc.png"><img src="/media/abc.png" alt="写真" data-original="/media/abc.png" loading="lazy" decoding="async"></a>',
     );
+  });
+
+  test("alt が空の装飾画像は包まない", async () => {
+    const withOriginal = async (src: string) =>
+      src === "/media/abc.png" ? { src: "/media/abc.png", original: "/media/abc.png" } : { src };
+
+    const result = await rewriteHtmlImages('<img src="/media/abc.png" alt="">', withOriginal);
+
+    expect(result.html).not.toContain("data-viewer");
+    expect(result.html).not.toContain("data-original");
   });
 
   test("リンクの中の画像は包まない", async () => {
@@ -233,11 +244,48 @@ describe("rewriteHtmlImages", () => {
     expect(result.html).toContain('<img src="/media/b.png" loading="lazy" decoding="async">');
   });
 
+  test("寸法の分からないリモート画像には比率不明の印を付ける", async () => {
+    const resolve = async (src: string) => ({ src });
+
+    const result = await rewriteHtmlImages(
+      '<img src="https://safe.example/a.png" alt="写真">',
+      resolve,
+    );
+
+    expect(result.html).toContain("data-ratio-unknown");
+  });
+
+  test("寸法が分かっている画像には比率不明の印を付けない", async () => {
+    const resolve = async (src: string) => ({ src, width: 300, height: 200 });
+
+    const result = await rewriteHtmlImages('<img src="/media/a.png" alt="写真">', resolve);
+
+    expect(result.html).not.toContain("data-ratio-unknown");
+  });
+
   test("シングルクォートの src も置き換える", async () => {
     const html = "<img src='https://blocked.example/a.png?x=1&amp;y=2'>";
 
     const result = await rewriteHtmlImages(html, resolve);
 
     expect(result.html).toBe('<img src="/media/aaaa.png" loading="lazy" decoding="async">');
+  });
+});
+
+describe("variantWidths", () => {
+  test("極小の元画像は変種を作らない", () => {
+    expect(variantWidths(119)).toEqual([]);
+  });
+
+  test("しきい値以上で WIDTHS 未満なら原寸 1 段だけを返す", () => {
+    expect(variantWidths(120)).toEqual([120]);
+    expect(variantWidths(303)).toEqual([303]);
+    expect(variantWidths(399)).toEqual([399]);
+  });
+
+  test("元画像より小さい WIDTHS に原寸を足して昇順に返す", () => {
+    expect(variantWidths(400)).toEqual([400]);
+    expect(variantWidths(800)).toEqual([400, 800]);
+    expect(variantWidths(2000)).toEqual([400, 800, 1600]);
   });
 });
