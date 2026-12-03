@@ -3,7 +3,8 @@ import { fileURLToPath } from "node:url";
 import { globSync } from "tinyglobby";
 import { ingestLocalImage } from "../media/local";
 import { getContent, resolveContentPath, type ContentSource } from "../site/config";
-import { createIgnoreMatcher } from "./content-ignore";
+import { normalizeKey } from "../key";
+import { createIgnoreMatcher } from "../content/ignore";
 
 const IMAGE_EXTENSION = /\.(?:png|jpe?g|gif|webp|avif|jxl|svg|bmp|ico)$/i;
 const IMAGE_GLOB = "**/*.{png,jpg,jpeg,gif,webp,avif,jxl,svg,bmp,ico}";
@@ -44,7 +45,7 @@ export function createContentImageIndex(
         directory: path.dirname(file.absolutePath),
         relativePath: file.relativePath,
       };
-      const basename = path.posix.basename(file.relativePath).normalize("NFC").toLowerCase();
+      const basename = normalizeKey(path.posix.basename(file.relativePath));
       add(byBase, basename, image);
       add(byBase, basename.replace(IMAGE_EXTENSION, ""), image);
       add(byPath, normalize(file.relativePath.replace(IMAGE_EXTENSION, "")), image);
@@ -130,12 +131,11 @@ function add<T>(map: Map<string, T[]>, key: string, value: T): void {
 }
 
 function absoluteKey(file: string): string {
-  return file.normalize("NFC").toLowerCase();
+  return normalizeKey(file);
 }
 
 function normalize(value: string): string {
-  const decoded = safeDecode(value.trim().replace(/^\.\//, ""));
-  return decoded.normalize("NFC").toLowerCase();
+  return normalizeKey(safeDecode(value.trim().replace(/^\.\//, "")));
 }
 
 function safeDecode(value: string): string {

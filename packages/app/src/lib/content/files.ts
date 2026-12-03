@@ -2,13 +2,9 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { glob as globFiles } from "tinyglobby";
 import { getContent, resolveContentPath, type ContentFormat } from "../site/config";
+import { toPosix } from "../posix";
+import { includeForFormats } from "./describe-page";
 import { createIgnoreRules } from "./ignore";
-
-const DEFAULT_INCLUDE: Record<ContentFormat, string[]> = {
-  markdown: ["**/*.{md,mdx}"],
-  cosense: ["**/*.csn"],
-  link: ["**/*.ln"],
-};
 
 export interface ContentFile {
   sourceName: string;
@@ -51,9 +47,7 @@ export async function listContentFiles(
       options.onMissingIgnore?.(source.name, file),
     );
     const include =
-      source.include && source.include.length > 0
-        ? source.include
-        : formats.flatMap((format) => DEFAULT_INCLUDE[format] ?? []);
+      source.include && source.include.length > 0 ? source.include : includeForFormats(formats);
 
     let matches: string[];
     try {
@@ -89,8 +83,4 @@ export async function listContentFiles(
   }
 
   return files.sort((a, b) => a.absolutePath.localeCompare(b.absolutePath));
-}
-
-function toPosix(value: string): string {
-  return value.split(path.sep).join("/");
 }

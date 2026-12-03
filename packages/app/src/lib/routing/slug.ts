@@ -21,3 +21,8 @@ const REPLACEMENTS: Readonly<Record<string, string>> = {
 export function routeSlug(slug: string): string {
   return slug.replace(RESERVED, (char) => REPLACEMENTS[char] ?? char);
 }
+
+/** 前後の `/` を落とす。`/foo/` も `foo` も `foo` になる。 */
+export function trimSlashes(value: string): string {
+  return value.replace(/^\/+|\/+$/g, "");
+}

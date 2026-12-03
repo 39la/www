@@ -81,7 +81,7 @@ describe("PageCatalog", () => {
     expect(catalog.resolve("hidden", "wiki").kind).toBe("missing");
   });
 
-  test("重複候補はタイトル一致を優先し、ambiguous を返す", () => {
+  test("重複候補はタイトル一致を優先する", () => {
     const catalog = new PageCatalog([
       page({ id: "csn", title: "same", stems: ["same"], format: "cosense" }),
       page({ id: "mdx", title: "Different", stems: ["same"] }),
@@ -91,7 +91,6 @@ describe("PageCatalog", () => {
     expect(resolution.kind).toBe("page");
     if (resolution.kind !== "page") return;
     expect(resolution.page.id).toBe("csn");
-    expect(resolution.ambiguous).toBe(true);
   });
 
   test("serialize / fromJSON で同じ解決結果になる", () => {

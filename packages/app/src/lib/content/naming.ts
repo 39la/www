@@ -1,27 +1,14 @@
-/**
- * ページの名付け。
- *
- * タイトルは ファイル名 < frontmatter の `title` < 本文の見出し。
- * slug は ファイル名 < frontmatter の `slug` で、本文は見ない。
- *
- * 本文の見出しは Markdown の h1 と Cosense の 1 行目タイトルを指す。
- * 本文から取ったときは本文がそのまま h1 を描くので、レイアウトは描かない。
- * 取れなかったときだけ、レイアウトがタイトルを h1 にする（`fromBody`）。
- */
+import { cosenseTitle } from "@saqula/astro-cosense";
+import type { CatalogFormat } from "./catalog";
+import { trimSlashes } from "../routing/slug";
 
-/** コードブロックの開閉。` ``` ` と `~~~` のどちらも扱う。 */
 const FENCE_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
-
-/** ATX 見出し。CommonMark に合わせて 3 文字までのインデントを許す。 */
 const HEADING_RE = /^ {0,3}#[ \t]+(.*)$/;
-
-/** 末尾の閉じ `#`。直前の空白が要るので `# C#` の `#` は残る。 */
 const CLOSING_HASHES_RE = /[ \t]+#+[ \t]*$/;
+const PAGE_EXTENSION = /\.(?:csn|ln|md|mdx)$/i;
+const ORDER_PREFIX = /^\d+_/;
 
-/**
- * Markdown 本文の最初の h1。
- * コードブロックの中の `#` は見出しではないので読み飛ばす。
- */
+/** Markdown 本文の最初の h1。コードブロックの中の `#` は読み飛ばす。 */
 export function markdownTitle(body: string): string | undefined {
   let fence: string | undefined;
 
@@ -29,7 +16,6 @@ export function markdownTitle(body: string): string | undefined {
     const marker = FENCE_RE.exec(line);
     if (marker) {
       const char = marker[1]![0];
-      // 情報文字列付きの行（` ```js ` など）は開くだけで、閉じにはならない。
       if (!fence) fence = char;
       else if (fence === char && !marker[2]!.trim()) fence = undefined;
       continue;
@@ -53,6 +39,13 @@ export interface PageTitle {
   fromBody: boolean;
 }
 
+/** 本文の見出し。Cosense は 1 行目、Markdown は最初の h1。`.ln` は本文を持たない。 */
+function pageHeading(body: string, format: CatalogFormat): string | undefined {
+  if (format === "cosense") return cosenseTitle(body);
+  if (format === "link") return undefined;
+  return markdownTitle(body);
+}
+
 /** 表示用のタイトル。本文の見出し > frontmatter > ファイル名。 */
 export function resolveTitle(
   input: {
@@ -68,7 +61,30 @@ export function resolveTitle(
   return { title: input.frontmatterTitle?.trim() || fallback, fromBody: false };
 }
 
+/** 表示用のタイトル。本文の見出し > frontmatter > ファイル名。 */
+export function pageTitle(
+  body: string,
+  format: CatalogFormat,
+  frontmatterTitle: string | undefined,
+  fallback: string,
+): PageTitle {
+  return resolveTitle({ heading: pageHeading(body, format), frontmatterTitle }, fallback);
+}
+
+/** 拡張子を除いたファイル名。MDX の id はドットが落ちるので filePath を優先する。 */
+export function fileStem(filePath: string): string {
+  const name = filePath.split(/[\\/]/).at(-1) ?? filePath;
+  return name.replace(PAGE_EXTENSION, "");
+}
+
 /** URL の slug。frontmatter > ファイル名。前後の `/` は落とす。 */
 export function resolveSlug(explicit: string | undefined, fallback: string): string {
-  return explicit?.trim().replace(/^\/+|\/+$/g, "") || fallback;
+  return trimSlashes(explicit?.trim() ?? "") || fallback;
+}
+
+/** `02_scraps` → `Scraps`、`01_diary` → `Diary`。 */
+export function sectionLabel(section: string): string {
+  const label = section.replace(ORDER_PREFIX, "").replace(/[_-]+/g, " ").trim();
+  if (!label) return section;
+  return label.charAt(0).toUpperCase() + label.slice(1);
 }

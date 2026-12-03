@@ -10,28 +10,24 @@ import {
 
 const MANIFEST_VERSION = 1;
 
-export interface CatalogManifest {
+interface CatalogManifest {
   version: number;
-  /** 生成時の preview mode。ビルドでは production。 */
-  mode: string;
   pages: SerializedCatalogPage[];
 }
 
-export function catalogManifestPath(root = process.cwd()): string {
+function catalogManifestPath(root = process.cwd()): string {
   return path.join(root, ".cache", "content", "catalog.json");
 }
 
 /** catalog をディスクへ書く。読み手が半端な JSON を見ないよう原子的に置く。 */
 export async function writeCatalogManifest(
   catalog: PageCatalog<unknown>,
-  mode: string,
   root = process.cwd(),
 ): Promise<void> {
   const file = catalogManifestPath(root);
   const temporary = `${file}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
   const manifest: CatalogManifest = {
     version: MANIFEST_VERSION,
-    mode,
     pages: catalog.toJSON(),
   };
 
@@ -46,7 +42,7 @@ export async function writeCatalogManifest(
  * 設定評価時には glob も YAML も読まない。`getStaticPaths()` が
  * `getPages()` を通した後に、catalog.json を mtime で読み直すだけ。
  */
-export interface CatalogResolver {
+interface CatalogResolver {
   resolve(target: string, kind: LinkKind): CatalogResolution<never> | undefined;
 }
 

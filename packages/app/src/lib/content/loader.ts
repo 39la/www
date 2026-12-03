@@ -9,21 +9,16 @@ import {
   type ContentSource,
 } from "../site/config";
 import { recordConflict } from "../routing/conflicts";
-import { cosenseTitle } from "@saqula/astro-cosense";
+import { toPosix } from "../posix";
 import { parseLinkTarget } from "./link";
-import { resolvePageVisibility } from "../site/visibility";
+import { contentFormatOf, resolveVisibility } from "./describe-page";
 import { listContentFiles } from "./files";
+import { pageTitle } from "./naming";
 import { visibilityInputSchema } from "@saqula/astro-visibility/zod";
 import type { VisibilityInput } from "@saqula/astro-visibility";
 import { parse as parseYaml } from "yaml";
 
 const SYNC_DEBOUNCE_MS = 100;
-
-const EXTENSION_BY_FORMAT: Record<ContentFormat, RegExp> = {
-  markdown: /\.(?:md|mdx)$/i,
-  cosense: /\.(?:csn|sb)$/i,
-  link: /\.ln$/i,
-};
 
 interface LoadedFile {
   id: string;
@@ -88,7 +83,7 @@ export function createContentLoader(format: ContentFormat): Loader {
         });
 
         for (const file of found) {
-          if (!EXTENSION_BY_FORMAT[format].test(file.relativePath)) continue;
+          if (contentFormatOf(file.relativePath) !== format) continue;
 
           const stem = file.relativePath.replace(/\.[^.]+$/, "");
           if (!stem) continue;
@@ -108,7 +103,7 @@ export function createContentLoader(format: ContentFormat): Loader {
         return files.sort((a, b) => a.filePath.localeCompare(b.filePath));
       }
 
-      const sourceDefaults = new Map(sources.map((source) => [source.name, source.visibility]));
+      const sourceByName = new Map(sources.map((source) => [source.name, source]));
       const visibilityFingerprint = JSON.stringify({
         visibility: getContent().visibility,
         sources: sources.map((source) => [source.name, source.visibility]),
@@ -145,10 +140,10 @@ export function createContentLoader(format: ContentFormat): Loader {
             const { data, body } = describeContent(format, contents, file);
 
             const page = parsePageVisibility(data.visibility, file.sitePath);
-            const resolution = resolvePageVisibility({
+            const resolution = resolveVisibility({
               source: file.sourceName,
               path: file.relativePath,
-              sourceDefault: sourceDefaults.get(file.sourceName),
+              sourceDefault: sourceByName.get(file.sourceName)?.visibility,
               page,
             });
 
@@ -213,7 +208,7 @@ export function createContentLoader(format: ContentFormat): Loader {
 
       watcher?.on("all", (_event, changedPath) => {
         if (typeof changedPath !== "string") return;
-        if (!EXTENSION_BY_FORMAT[format].test(changedPath)) return;
+        if (contentFormatOf(changedPath) !== format) return;
 
         clearTimeout(timer);
         timer = setTimeout(() => {
@@ -277,12 +272,6 @@ function sectionFrom(frontmatter: Record<string, unknown>): string | undefined {
 function parsePageVisibility(value: unknown, sitePath: string): VisibilityInput | undefined {
   if (value === undefined || value === null) return undefined;
 
-  if (typeof value === "object" && !Array.isArray(value) && "fragments" in value) {
-    throw new Error(
-      `visibility.fragments は廃止されました。区間は本文中の <!-- visibility:name --> マーカーで指定してください: ${sitePath}`,
-    );
-  }
-
   const result = visibilityInputSchema.safeParse(value);
   if (!result.success) {
     throw new Error(
@@ -298,10 +287,6 @@ function parsePageVisibility(value: unknown, sitePath: string): VisibilityInput 
   }
 
   return result.data;
-}
-
-function toPosix(value: string): string {
-  return value.split(path.sep).join("/");
 }
 
 // ---- content version -------------------------------------------------------
@@ -378,7 +363,7 @@ function describeCosense(
   frontmatter: Record<string, unknown>,
   fallbackTitle: string,
 ): CosenseData {
-  const title = cosenseTitle(source) ?? stringField(frontmatter.title) ?? fallbackTitle;
+  const title = pageTitle(source, "cosense", stringField(frontmatter.title), fallbackTitle).title;
   const slug = stringField(frontmatter.slug);
   const summary = stringField(frontmatter.summary);
   const thumbnail = stringField(frontmatter.thumbnail);

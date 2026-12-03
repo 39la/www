@@ -1,4 +1,7 @@
 import type { Visibility } from "@saqula/astro-visibility";
+import { normalizeKey } from "../key";
+import { trimSlashes } from "../routing/slug";
+import { PAGE_EXTENSION } from "./describe-page";
 
 export type CatalogFormat = "markdown" | "mdx" | "cosense" | "link";
 
@@ -20,23 +23,15 @@ export interface CatalogPage<E = unknown> {
 }
 
 export type CatalogResolution<E = unknown> =
-  | {
-      kind: "page";
-      target: string;
-      page: CatalogPage<E>;
-      /** 同じキーに複数ページが当たった。page は決定的に選んだ1つ。 */
-      ambiguous?: boolean;
-      candidates?: readonly CatalogPage<E>[];
-    }
+  | { kind: "page"; target: string; page: CatalogPage<E> }
   | { kind: "text"; target: string; page: CatalogPage<E> }
   | { kind: "missing"; target: string };
 
 export type SerializedCatalogPage = Omit<CatalogPage<never>, "entry">;
 
-const EXTENSION = /\.(?:md|mdx|csn|ln)$/iu;
 const TYPED_REF = /^[a-z][a-z0-9+.-]*:/iu;
 
-export function normalizeCatalogTarget(value: string): string {
+function normalizeCatalogTarget(value: string): string {
   let target = value.trim();
   try {
     target = decodeURIComponent(target);
@@ -44,10 +39,10 @@ export function normalizeCatalogTarget(value: string): string {
     target = value.trim();
   }
 
-  target = target.replace(/^\.\//u, "").replace(/^\/+|\/+$/gu, "");
+  target = trimSlashes(target.replace(/^\.\//u, ""));
   target = target.split("#", 1)[0]?.split("?", 1)[0] ?? target;
-  target = target.replace(EXTENSION, "");
-  return target.normalize("NFC").toLowerCase();
+  target = target.replace(PAGE_EXTENSION, "");
+  return normalizeKey(target);
 }
 
 /**
@@ -108,12 +103,7 @@ export class PageCatalog<E = unknown> {
       if (page.visibility.links === "text") return { kind: "text", target, page };
     }
 
-    return {
-      kind: "page",
-      target,
-      page,
-      ...(candidates.length > 1 ? { ambiguous: true, candidates } : {}),
-    };
+    return { kind: "page", target, page };
   }
 
   private candidates(key: string, kind: LinkKind): CatalogPage<E>[] {
@@ -151,12 +141,7 @@ export class PageCatalog<E = unknown> {
   }
 }
 
-/**
- * 候補が複数あるときの決定的な選択。
- *
- * タイトル一致 > slug 一致 > ファイル名一致 > 短いパス > filePath 順。
- * 解決自体は成功させ、`ambiguous` として監査に回す。
- */
+/** 候補が複数あるときの決定的な選択。タイトル > slug > ファイル名 > 短いパス > filePath 順。 */
 function pick<E>(candidates: readonly CatalogPage<E>[], key: string): CatalogPage<E> | undefined {
   const rank = (page: CatalogPage<E>): number => {
     if (normalizeCatalogTarget(page.title) === key) return 0;

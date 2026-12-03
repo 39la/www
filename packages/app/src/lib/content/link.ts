@@ -7,6 +7,8 @@
  * HTTP のリダイレクトは返さない。静的配信では 200 しか返せないので、
  * 押して移動してもらう誘導ページとして描く。
  */
+import { normalizeKey } from "../key";
+import { trimSlashes } from "../routing/slug";
 
 /** 検証に使う `.ln` 1 つ分の最小情報。 */
 export interface LinkRef {
@@ -51,7 +53,7 @@ export function parseLinkTarget(source: string, sitePath: string): string {
     throw new Error(`.ln にブラケットは書きません。slug だけを書いてください: ${sitePath}`);
   }
 
-  const slug = raw.replace(/^\/+|\/+$/g, "");
+  const slug = trimSlashes(raw);
   if (!slug) {
     throw new Error(`.ln に移動先の slug を書いてください: ${sitePath}`);
   }
@@ -79,10 +81,9 @@ export type LinkResolver = (target: string) => string | undefined;
  */
 export function findLinkProblems(links: readonly LinkRef[], resolve: LinkResolver): string[] {
   const problems: string[] = [];
-  const normalize = (value: string): string => value.normalize("NFC").toLowerCase();
 
   for (const link of links) {
-    if (normalize(link.target) === normalize(link.self)) {
+    if (normalizeKey(link.target) === normalizeKey(link.self)) {
       problems.push(`自分自身を指しています: ${link.source} (${link.target})`);
       continue;
     }

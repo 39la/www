@@ -3,6 +3,8 @@ import { existsSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import { toPosix } from "../posix";
+import { entryPath, type PageEntry } from "./page-info";
 
 const run = promisify(execFile);
 
@@ -47,7 +49,7 @@ const warned = new Set<string>();
  * 走査はリポジトリごとに 1 回だけ。dev で新しいコミットを反映したいときは
  * プロセスを再起動する（`git log` を毎回回すと編集のたびに重くなるため）。
  */
-export async function pageDates(filePath: string): Promise<PageDates | undefined> {
+async function filePathDates(filePath: string): Promise<PageDates | undefined> {
   const absolute = path.resolve(filePath);
   const repo = await findRepoRoot(path.dirname(absolute));
 
@@ -141,7 +143,7 @@ async function scanRepo(repo: string): Promise<Map<string, PageDates>> {
  * 最後に上書きした `created` が最古になる。リネームは `old → new` を
  * 覚えておき、古い側の履歴を現在のパスに寄せる。
  */
-export function parseLog(output: string): Map<string, PageDates> {
+function parseLog(output: string): Map<string, PageDates> {
   const dates = new Map<string, PageDates>();
   const renamedFrom = new Map<string, string>();
 
@@ -212,6 +214,33 @@ function warnOnce(repo: string, error: unknown): void {
   console.warn(`[dates] git の履歴を読めません: ${repo}\n  ${message.split("\n")[0] ?? ""}`);
 }
 
-function toPosix(value: string): string {
-  return value.split(path.sep).join("/");
+/** ページの日付。frontmatter の `created` / `updated` を優先し、無い方だけ git で補う。 */
+export async function pageDates(entry: PageEntry): Promise<PageDates> {
+  const explicitCreated = explicitDate(entry.data.created);
+  const explicitUpdated = explicitDate(entry.data.updated);
+
+  if (explicitCreated && explicitUpdated) {
+    return { created: explicitCreated, updated: explicitUpdated };
+  }
+
+  const fallback = await filePathDates(entryPath(entry));
+
+  return {
+    created: explicitCreated ?? fallback?.created,
+    updated: explicitUpdated ?? fallback?.updated ?? explicitCreated,
+  };
+}
+
+export function dateTime(value: string | undefined): number | undefined {
+  if (!value) return undefined;
+  const time = Date.parse(value);
+  return Number.isNaN(time) ? undefined : time;
+}
+
+function explicitDate(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  if (!trimmed) return undefined;
+
+  const parsed = new Date(trimmed);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
 }

@@ -1,13 +1,7 @@
 import { collectLinks } from "@cosense-toolbox/parser/utils";
 import { buildPageGraph, type PageGraph } from "@saqula/astro-pagegraph";
-import {
-  createPageCatalog,
-  getPages,
-  isCosensePage,
-  isLinkPage,
-  pageInfo,
-  type PageEntry,
-} from "../content/pages";
+import { createPageCatalog } from "../content/catalog-build";
+import { getPages, isCosensePage, isLinkPage, pageInfo, type PageEntry } from "../content/pages";
 import { getCosensePage } from "@saqula/astro-cosense";
 import { extractMarkdownLinks } from "./extract";
 import { isGraph } from "../site/visibility";
@@ -48,7 +42,7 @@ let linkGraphCache: { pages: PageEntry[]; promise: Promise<LinkGraph> } | undefi
  * 現在のcontentスナップショットに対するリンクグラフ。
  * contentVersion が変わったときだけ作り直す。
  */
-export async function getLinkGraph(): Promise<LinkGraph> {
+async function getLinkGraph(): Promise<LinkGraph> {
   const pages = await getPages();
   if (linkGraphCache?.pages === pages) return linkGraphCache.promise;
 

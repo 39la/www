@@ -1,6 +1,7 @@
 import { existsSync, promises as fs, readFileSync, type Dirent } from "node:fs";
 import path from "node:path";
 import ignore, { type Ignore } from "ignore";
+import type { ContentSource } from "../site/config";
 
 /**
  * コンテンツ側に ignore ファイルが無くても最低限守るもの。
@@ -13,6 +14,22 @@ const DEFAULT_IGNORE_NAME = ".contentignore";
 
 /** glob のメタ文字を含むパターンは、低速だが確実な matcher 側だけで扱う。 */
 const GLOB_CHARS = /[*?[\]{}()!+@|\\]/;
+
+/** 設定評価の同期処理向け。source 直下の ignore ファイルだけを読む。 */
+export function createIgnoreMatcher(directory: string, source: ContentSource): Ignore {
+  const matcher = ignore();
+  const files = source.ignoreFiles?.length ? source.ignoreFiles : [DEFAULT_IGNORE_NAME];
+
+  for (const name of files) {
+    const file = path.join(directory, name);
+    if (!existsSync(file)) continue;
+    matcher.add(readFileSync(file, "utf8"));
+  }
+
+  if (source.ignore?.length) matcher.add(source.ignore);
+
+  return matcher;
+}
 
 export interface IgnoreRules {
   /** source ルート相対（POSIX）のパスが除外されるか。 */
