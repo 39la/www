@@ -1,11 +1,9 @@
 /**
- * 生成済み HTML の `<img>` を、安全に読み込める URL に置き換える。
+ * 生成済み HTML の `<img>` を書き換える。
  *
- * - CORP で拒否しているホストの画像は、サイト内の `/media/...` にローカル化する
- * - HTTP の画像は mixed content になるので、同じくローカル化する
- * - 取得できなかった画像は `<img>` ごと消す。削除された Scrapbox プロジェクトの
- *   ファイルは 404 の JSON を返し、それが CORP エラーとして見えるため。
- * - ローカル化した画像は JXL / AVIF / WebP の変種を `picture` で出す
+ * - `/media/...` の画像は JXL / AVIF / WebP の変種を `picture` で出し、
+ *   寸法・loading・ビューワー用の属性を足す
+ * - それ以外（ホットリンクのままのリモート画像）は loading / decoding だけを足す
  *
  * Astro のレンダラ（Markdown / Cosense / リンクカード）に手を入れず、
  * 出力された HTML だけを対象にする。dev は middleware、build は
@@ -15,11 +13,9 @@
 import { stat } from "node:fs/promises";
 import path from "node:path";
 import { attributeValue, hasAttribute, insertAttributes, setAttribute } from "../html-attribute";
-import { hostBlocksImages } from "./policy";
-import { ensureMedia } from "./store";
+import { contentMediaSource, ingestContentMedia } from "./local";
 import { mapLimit } from "./limit";
 import { ensureVariants, type VariantFormat } from "./variants";
-import { isPublicImageUrl, remoteImageUrl } from "./url";
 
 const IMG_TAG = /<img\b[^>]*>/gi;
 const SRC_ATTRIBUTE = /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
@@ -126,22 +122,13 @@ export async function rewriteHtmlImages(
   return { html: masked.restore(rewritten), used };
 }
 
-/** 1 枚の画像を、そのまま読める URL にする。読めない場合は null。 */
+/** 1 枚の画像を、そのまま読める URL にする。 */
 export async function localizeImage(src: string): Promise<ResolvedImage | null> {
-  // 既にローカル化済み・public 配下の `/media/...` はそのまま変種を作る。
-  if (src.startsWith("/media/")) return withVariants(src);
+  if (!src.startsWith("/media/")) return { src };
 
-  const url = remoteImageUrl(src);
-  if (!url) return { src };
-  if (!isPublicImageUrl(url)) return null;
-
-  // HTTP は HTTPS のページから読めない。ホストの判定を待たずにローカル化する。
-  if (url.protocol === "http:") return withVariants(await ensureMedia(url.href));
-
-  const blocked = await hostBlocksImages(url.host, url.href).catch(() => false);
-  if (!blocked) return { src };
-
-  return withVariants(await ensureMedia(url.href), url.href);
+  const name = path.basename(src);
+  ingestContentMedia(name);
+  return withVariants(src, contentMediaSource(name));
 }
 
 async function withVariants(
@@ -206,9 +193,6 @@ function pictureMarkup(
   let next = tag.replace(SRC_ATTRIBUTE, `src="${escapeAttribute(image.src)}"`);
 
   const attributes = dimensionAttributes(tag, image);
-  if (remoteSrc(image.src) && (!image.width || !image.height)) {
-    attributes.push("data-ratio-unknown");
-  }
   if (image.srcset) {
     attributes.push(`srcset="${escapeAttribute(image.srcset)}"`, `sizes="${sizes}"`);
   }
@@ -237,10 +221,6 @@ function pictureMarkup(
   const label = attributeValue(tag, "alt")?.trim() ? "" : ' aria-label="画像を拡大"';
 
   return `<a data-viewer href="${escapeAttribute(image.original)}"${label}>${markup}</a>`;
-}
-
-function remoteSrc(src: string): boolean {
-  return /^(?:https?:)?\/\//i.test(src);
 }
 
 function sizesForTag(tag: string): string {

@@ -1,11 +1,12 @@
 import type { APIRoute } from "astro";
+import { ingestContentMedia } from "./local";
 import { readMedia } from "./store";
 
 /** dev の injectRoute 専用。ビルドでは読み込まれない。 */
 export const prerender = false;
 
 /**
- * dev 専用。ビルドでローカル化した画像は `dist/media` に静的ファイルとして
+ * dev 専用。ビルドでは使われた画像が `dist/media` に静的ファイルとして
  * 置かれるので、この route は本番には存在しない。
  *
  * ここが返すものは「サイトが所有する公開画像」なので、CORP は cross-origin。
@@ -15,6 +16,7 @@ export const GET: APIRoute = async ({ params }) => {
   const path = params.path;
   if (!path) return notFound();
 
+  ingestContentMedia(path);
   const media = await readMedia(`/media/${path}`);
   if (!media) return notFound();
 

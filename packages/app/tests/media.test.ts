@@ -1,56 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { rewriteHtmlImages } from "../src/lib/media/html";
 import { detectImageType } from "../src/lib/media/type";
-import { isPublicImageUrl, remoteImageUrl } from "../src/lib/media/url";
 import { variantWidths } from "../src/lib/media/variants";
 
 const PNG_MAGIC = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-
-describe("remoteImageUrl", () => {
-  test("http(s) だけをリモート画像として扱う", () => {
-    expect(remoteImageUrl("https://example.com/a.png")?.host).toBe("example.com");
-    expect(remoteImageUrl("http://example.com/a.png")?.protocol).toBe("http:");
-    expect(remoteImageUrl("//example.com/a.png")?.protocol).toBe("https:");
-  });
-
-  test("ローカルパス・data・blob は対象外", () => {
-    expect(remoteImageUrl("/images/a.png")).toBeUndefined();
-    expect(remoteImageUrl("images/a.png")).toBeUndefined();
-    expect(remoteImageUrl("data:image/png;base64,AAAA")).toBeUndefined();
-    expect(remoteImageUrl("blob:https://example.com/a")).toBeUndefined();
-  });
-});
-
-describe("isPublicImageUrl", () => {
-  test("公開ホストは許可する", () => {
-    expect(isPublicImageUrl(new URL("https://example.com/a.png"))).toBe(true);
-    expect(isPublicImageUrl(new URL("http://203.0.113.10/a.png"))).toBe(false);
-    expect(isPublicImageUrl(new URL("https://8.8.8.8/a.png"))).toBe(true);
-  });
-
-  test("ローカルネットワークとメタデータサービスは拒否する", () => {
-    for (const host of [
-      "localhost",
-      "metadata",
-      "127.0.0.1",
-      "10.0.0.1",
-      "172.16.0.1",
-      "192.168.0.1",
-      "169.254.169.254",
-      "0.0.0.0",
-      "[::1]",
-      "[fd00::1]",
-      "[fe80::1]",
-    ]) {
-      expect(isPublicImageUrl(new URL(`http://${host}/a.png`))).toBe(false);
-    }
-  });
-
-  test("80/443 以外のポートは拒否する", () => {
-    expect(isPublicImageUrl(new URL("https://example.com:8443/a.png"))).toBe(false);
-    expect(isPublicImageUrl(new URL("https://example.com:443/a.png"))).toBe(true);
-  });
-});
 
 describe("detectImageType", () => {
   test("先頭バイトを Content-Type より優先する", () => {
@@ -243,25 +196,6 @@ describe("rewriteHtmlImages", () => {
       '<img src="/media/a.png" loading="eager" fetchpriority="high" decoding="async">',
     );
     expect(result.html).toContain('<img src="/media/b.png" loading="lazy" decoding="async">');
-  });
-
-  test("寸法の分からないリモート画像には比率不明の印を付ける", async () => {
-    const resolve = async (src: string) => ({ src });
-
-    const result = await rewriteHtmlImages(
-      '<img src="https://safe.example/a.png" alt="写真">',
-      resolve,
-    );
-
-    expect(result.html).toContain("data-ratio-unknown");
-  });
-
-  test("寸法が分かっている画像には比率不明の印を付けない", async () => {
-    const resolve = async (src: string) => ({ src, width: 300, height: 200 });
-
-    const result = await rewriteHtmlImages('<img src="/media/a.png" alt="写真">', resolve);
-
-    expect(result.html).not.toContain("data-ratio-unknown");
   });
 
   test("シングルクォートの src も置き換える", async () => {

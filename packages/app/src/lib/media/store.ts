@@ -1,113 +1,19 @@
 /**
- * リモート画像のローカルキャッシュ。
+ * `/media/...` の実体と、ビルド時のコピー。
  *
- * キャッシュは `.cache/media` に置き、ファイル名は画像の内容の SHA-256。
- * URL ではなく内容で名付けるので、同じ画像は 1 つに畳まれ、内容が変われば
- * 別の URL になる。ビルドでは参照されたファイルだけを `dist/media` に写す。
- *
- * 画像は「サイトが所有する公開アセット」として扱う。配信時の CORP は
- * `public/_headers` と dev の endpoint で `cross-origin` にしている。
+ * 実体は `.cache/media`（内容の SHA-256 名）。dev は endpoint が返し、
+ * ビルドでは参照されたファイルだけを `dist/media` に写す。
+ * 画像の取り込みと圧縮は `scripts/localize-image.ts` と dev/build 時の変種生成で行う。
  */
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { fileExists, writeFileAtomic } from "../cache";
-import { fetchUrl } from "../links/network";
-import { MAX_MEDIA_BYTES as MAX_BYTES, MEDIA_ROOT as ROOT, storeMediaBytes } from "./cache";
-import { detectImageType, typeFromExtension } from "./type";
-import { isPublicImageUrl } from "./url";
-
-interface FileEntry {
-  /** 元の URL。デバッグ用。 */
-  src: string;
-  mime: string;
-  bytes: number;
-  at: number;
-}
-
-interface SourceEntry {
-  path: string;
-  at: number;
-}
-
-interface IndexData {
-  files: Record<string, FileEntry>;
-  sources: Record<string, SourceEntry>;
-}
+import { MEDIA_ROOT as ROOT } from "./cache";
+import { typeFromExtension } from "./type";
 
 export interface MediaFile {
   bytes: Uint8Array;
   mime: string;
-}
-
-const INDEX_PATH = path.join(ROOT, "index.json");
-const SOURCE_TTL = 7 * 24 * 60 * 60 * 1000;
-const FETCH_TIMEOUT = 20_000;
-const MISS_TTL = 10 * 60 * 1000;
-
-const pending = new Map<string, Promise<string | null>>();
-const misses = new Map<string, number>();
-let data: IndexData | undefined;
-let loading: Promise<IndexData> | undefined;
-let saveTimer: ReturnType<typeof setTimeout> | undefined;
-
-/** リモート画像を取得してローカルパスを返す。取得できなければ null。 */
-export function ensureMedia(src: string): Promise<string | null> {
-  const running = pending.get(src);
-  if (running) return running;
-
-  const task = ensureMediaNow(src).finally(() => pending.delete(src));
-  pending.set(src, task);
-  return task;
-}
-
-async function ensureMediaNow(src: string): Promise<string | null> {
-  let url: URL;
-  try {
-    url = new URL(src);
-  } catch {
-    return null;
-  }
-  if (!isPublicImageUrl(url)) return null;
-
-  const index = await loadIndex();
-  const cached = index.sources[src];
-
-  if (cached && !isStale(cached.at) && (await fileExists(mediaFilePath(cached.path)))) {
-    return cached.path;
-  }
-
-  const missedAt = misses.get(src);
-  if (missedAt && Date.now() - missedAt < MISS_TTL) return cached?.path ?? null;
-
-  const response = await fetchImage(src);
-  if (!response) {
-    misses.set(src, Date.now());
-    return cached?.path ?? null;
-  }
-
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  const type =
-    bytes.byteLength > 0 && bytes.byteLength <= MAX_BYTES
-      ? detectImageType(bytes, response.headers.get("content-type"))
-      : undefined;
-  if (!type) {
-    misses.set(src, Date.now());
-    return cached?.path ?? null;
-  }
-
-  const localPath = storeMediaBytes(bytes, type);
-  const now = Date.now();
-  index.files[localPath] = {
-    src,
-    mime: type.mime,
-    bytes: bytes.byteLength,
-    at: now,
-  };
-  index.sources[src] = { path: localPath, at: now };
-  queueSave();
-
-  return localPath;
 }
 
 /** dev の `/media/[...path]` が返す実体。 */
@@ -115,13 +21,9 @@ export async function readMedia(pathname: string): Promise<MediaFile | null> {
   const fileName = fileNameOf(pathname);
   if (!fileName) return null;
 
-  const index = await loadIndex();
-  const entry = index.files[pathname];
-  const mime = entry?.mime ?? mimeOfExtension(fileName);
-
   try {
     const bytes = new Uint8Array(await readFile(path.join(ROOT, fileName)));
-    return { bytes, mime };
+    return { bytes, mime: mimeOfExtension(fileName) };
   } catch {
     return null;
   }
@@ -145,28 +47,14 @@ export async function copyMediaTo(outDir: string, paths: Iterable<string>): Prom
       await writeFile(path.join(target, fileName), bytes);
       copied += 1;
     } catch {
-      // 取得に失敗した画像は HTML 側で既に消えている。
+      continue;
     }
   }
 
   return copied;
 }
 
-/** デバウンス中のインデックスを、プロセス終了前に書き出す。 */
-export async function flushMediaIndex(): Promise<void> {
-  if (saveTimer) {
-    clearTimeout(saveTimer);
-    saveTimer = undefined;
-  }
-
-  if (data) await writeIndex(data);
-}
-
-function mediaFilePath(pathname: string): string {
-  return path.join(ROOT, fileNameOf(pathname) ?? "");
-}
-
-function fileNameOf(pathname: string): string | null {
+export function fileNameOf(pathname: string): string | null {
   const match =
     /^\/media\/([a-f0-9]{24}(?:-\d+q\d+)?)\.(png|jpg|gif|webp|avif|jxl|svg|bmp|ico)$/.exec(
       pathname,
@@ -177,57 +65,4 @@ function fileNameOf(pathname: string): string | null {
 function mimeOfExtension(fileName: string): string {
   const extension = fileName.slice(fileName.lastIndexOf(".") + 1);
   return typeFromExtension(extension)?.mime ?? "application/octet-stream";
-}
-
-async function fetchImage(src: string): Promise<Response | undefined> {
-  try {
-    const response = await fetchUrl(src, {
-      headers: { Accept: "image/*,*/*;q=0.8" },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT),
-    });
-
-    return response.ok ? response : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-async function loadIndex(): Promise<IndexData> {
-  loading ??= (async () => {
-    try {
-      const raw = await readFile(INDEX_PATH, "utf8");
-      const parsed = JSON.parse(raw) as Partial<IndexData>;
-      data = {
-        files: parsed.files ?? {},
-        sources: parsed.sources ?? {},
-      };
-    } catch {
-      data = { files: {}, sources: {} };
-    }
-
-    return data;
-  })();
-
-  return loading;
-}
-
-function queueSave(): void {
-  if (saveTimer) return;
-
-  saveTimer = setTimeout(() => {
-    saveTimer = undefined;
-    if (data) void writeIndex(data);
-  }, 200);
-}
-
-async function writeIndex(index: IndexData): Promise<void> {
-  try {
-    await writeFileAtomic(INDEX_PATH, `${JSON.stringify(index, null, 2)}\n`);
-  } catch {
-    // インデックスは最適化でしかない。無ければ画像を取り直す。
-  }
-}
-
-function isStale(at: number): boolean {
-  return Date.now() - at > SOURCE_TTL;
 }

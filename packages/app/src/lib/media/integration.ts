@@ -3,13 +3,11 @@ import type { AstroIntegration } from "astro";
 import { localizeBuiltHtml } from "./build";
 
 /**
- * リモート画像のローカル化。
+ * `/media/...` の配信と、生成済み HTML の書き換え。
  *
- * dev では HTML 応答を書き換え、`/media/[...path]` でキャッシュを配る。
- * build では出力後の HTML を書き換え、使われた画像だけを `dist/media` に写す。
- *
- * どちらのモードでも、CORP で拒否しているホストの画像・HTTP の画像・
- * 取得できなくなった画像だけが対象。読めるホストはホットリンクのまま。
+ * dev は HTML 応答を書き換え、`/media/[...path]` でキャッシュを配る。
+ * build は出力後の HTML を書き換え、使われた画像だけを `dist/media` に写す。
+ * リモート画像の取り込みは手動（`bun scripts/localize-image.ts <url>`）。
  */
 export function media(): AstroIntegration {
   return {
