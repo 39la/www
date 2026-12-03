@@ -56,7 +56,7 @@
       font-variant-numeric: tabular-nums;
     }
 
-    & > .card-grid > li {
+    & > .card-grid > li:nth-child(n + 13) {
       content-visibility: auto;
       contain-intrinsic-size: auto 10rem;
 
