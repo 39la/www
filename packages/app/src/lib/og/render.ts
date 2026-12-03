@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { Renderer } from "@takumi-rs/core";
+import { escapeHtml } from "@cosense-toolbox/parser/html";
 import { render, setGlyphCacheMaxBytes } from "takumi-js";
 import { OG_THEME } from "./theme";
 import { OG_IMAGE } from "./image";
@@ -31,7 +32,7 @@ const TITLE_SAFETY = 0.96;
  * WebP は `quality` も `lossless` も渡さなければ lossless になるが、
  * 意図を hash に残すために明示する。
  */
-export const OG_RENDER_OPTIONS = {
+const OG_RENDER_OPTIONS = {
   width: OG_IMAGE.width,
   height: OG_IMAGE.height,
   format: OG_IMAGE.format,
@@ -52,11 +53,7 @@ const fontPackageDir = path.dirname(
  * 手で持つ定数にすると上げ忘れるので、実際に入っているパッケージから取る。
  * どれかが変われば画像の URL も変わり、下流のキャッシュも剥がれる。
  */
-export const RENDERER_FINGERPRINT = [
-  "takumi-js",
-  "@takumi-rs/core",
-  "@fontsource-variable/noto-sans-jp",
-]
+const RENDERER_FINGERPRINT = ["takumi-js", "@takumi-rs/core", "@fontsource-variable/noto-sans-jp"]
   .map((name) => `${name}@${packageVersion(name) ?? "unknown"}`)
   .join(";");
 
@@ -100,10 +97,6 @@ async function acquireRenderSlot(): Promise<void> {
 function releaseRenderSlot(): void {
   active -= 1;
   waiters.shift()?.();
-}
-
-export function renderOgImage(entry: PageEntry): Promise<Uint8Array> {
-  return renderOgMarkup(ogHtml(entry));
 }
 
 export async function renderOgMarkup(html: string): Promise<Uint8Array> {
@@ -386,16 +379,4 @@ function clipTitle(value: string): string {
   const chars = Array.from(value);
   if (chars.length <= TITLE_MAX_CHARS) return value;
   return `${chars.slice(0, TITLE_MAX_CHARS).join("")}…`;
-}
-
-const HTML_ESCAPES: Record<string, string> = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#39;",
-};
-
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char] ?? char);
 }

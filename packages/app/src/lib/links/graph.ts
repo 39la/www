@@ -1,6 +1,7 @@
 import { collectLinks } from "@cosense-toolbox/parser/utils";
 import { buildPageGraph, type PageGraph } from "./page-graph";
 import { createPageCatalog } from "../content/catalog-build";
+import type { LinkKind } from "../content/catalog";
 import { getPages, isCosensePage, isLinkPage, pageInfo, type PageEntry } from "../content/pages";
 import { getCosensePage } from "@saqula/content/cosense";
 import { extractMarkdownLinks } from "./extract";
@@ -120,32 +121,25 @@ function collectTargets(
 ): PageEntry[] {
   const body = pageInfo(source).visibleBody;
   const targets: PageEntry[] = [];
+  const push = (target: string, kind: LinkKind): void => {
+    const resolution = catalog.resolve(target, kind);
+    if (resolution.kind === "page" && !isLinkPage(resolution.page.entry)) {
+      targets.push(resolution.page.entry);
+    }
+  };
 
   if (isCosensePage(source)) {
-    for (const target of collectLinks(getCosensePage(body))) {
-      const resolution = catalog.resolve(target, "cosense");
-      if (resolution.kind === "page" && !isLinkPage(resolution.page.entry)) {
-        targets.push(resolution.page.entry);
-      }
-    }
+    for (const target of collectLinks(getCosensePage(body))) push(target, "cosense");
   } else {
     const format = pageInfo(source).extension === "mdx" ? "mdx" : "markdown";
     for (const edge of extractMarkdownLinks(body, format).edges) {
-      const resolution = catalog.resolve(
+      push(
         edge.kind === "wiki" ? edge.target : (edge.href ?? edge.target),
         edge.kind === "wiki" ? "wiki" : "href",
       );
-      if (resolution.kind === "page" && !isLinkPage(resolution.page.entry)) {
-        targets.push(resolution.page.entry);
-      }
     }
 
-    for (const target of source.data.linkTargets ?? []) {
-      const resolution = catalog.resolve(target, "href");
-      if (resolution.kind === "page" && !isLinkPage(resolution.page.entry)) {
-        targets.push(resolution.page.entry);
-      }
-    }
+    for (const target of source.data.linkTargets ?? []) push(target, "href");
   }
 
   const seen = new Set<PageEntry>();

@@ -95,13 +95,7 @@ export async function createIgnoreRules(
   const found = new Map<string, number>(entries.map((entry) => [entry.value, 0]));
 
   const load = (file: string, base: string): void => {
-    const rules = readFileSync(file, "utf8");
-    scopes.push({
-      base,
-      rules,
-      matcher: ignore().add(rules),
-      globbable: !hasNegation(rules),
-    });
+    scopes.push(makeScope(base, [readFileSync(file, "utf8")]));
   };
 
   // パス指定のファイルは走査より先に読む。ルートの指定で走査を刈りたいため。

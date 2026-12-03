@@ -22,11 +22,6 @@ export function remoteImageUrl(value: string): URL | undefined {
   }
 }
 
-/** 画像をローカル化したあとのパス。 */
-export function isLocalizedMediaPath(value: string): boolean {
-  return value.startsWith("/media/");
-}
-
 /**
  * サーバ側で取得してよい URL か。
  *

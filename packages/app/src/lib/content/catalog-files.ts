@@ -5,7 +5,8 @@ import { getContent } from "../site/config";
 import { toPosix } from "../posix";
 import { PageCatalog, type CatalogPage } from "./catalog";
 import { writeCatalogManifest } from "./catalog-manifest";
-import { catalogPageOf, describePage, pageFormat, resolveVisibility } from "./describe-page";
+import { catalogPageOf, describePage, pageFormat } from "./describe-page";
+import { resolvePageVisibility } from "../site/visibility";
 import { listContentFiles } from "./files";
 import { splitFrontmatter } from "./loader";
 
@@ -34,7 +35,7 @@ async function createFilesystemCatalog(root = process.cwd()): Promise<PageCatalo
       body,
       data,
     });
-    const visibility = resolveVisibility({
+    const visibility = resolvePageVisibility({
       source: file.sourceName,
       path: file.relativePath,
       sourceDefault: source.visibility,

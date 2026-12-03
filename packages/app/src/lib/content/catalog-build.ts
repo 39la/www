@@ -7,6 +7,7 @@ import {
 } from "../routing/conflicts";
 import { getContent, type DuplicateMode } from "../site/config";
 import { PageCatalog, type CatalogPage } from "./catalog";
+import { catalogPageOf } from "./describe-page";
 import { entryPath, pageInfo, type PageEntry } from "./page-info";
 
 /** ページ集合から、解決の唯一の索引を作る。 */
@@ -16,18 +17,12 @@ export function createPageCatalog(entries: readonly PageEntry[]): PageCatalog<Pa
 
 function toCatalogPage(entry: PageEntry): CatalogPage<PageEntry> {
   const info = pageInfo(entry);
-
-  return {
+  return catalogPageOf(info, {
     id: entryPath(entry),
     entry,
     filePath: entryPath(entry),
-    slug: info.slug,
-    path: info.path,
-    title: info.title,
-    format: info.format,
-    stems: info.stems,
     visibility: info.visibility,
-  } satisfies CatalogPage<PageEntry>;
+  });
 }
 
 export function resolvePageSet(entries: PageEntry[]): PageEntry[] {

@@ -1,4 +1,3 @@
-import type { PageMetadata } from "../site";
 import {
   absoluteUrl,
   SITE_AUTHOR,
@@ -7,6 +6,7 @@ import {
   SITE_ME,
   SITE_NAME,
   SITE_URL,
+  type PageMetadata,
 } from "../site";
 
 interface JsonLdPage {

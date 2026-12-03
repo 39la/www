@@ -6,9 +6,9 @@ import { matchEmbed, resolveEmbedAsync, type EmbedInfo } from "./embed";
 import { fetchCardMetadata, type ParsedMetadata } from "./ogp";
 import { fallbackTitle, isSameOrigin, normalizedUrlOf } from "./url";
 
-export type EmbedContent = EmbedInfo & { type: "embed" };
-export type CardContent = ParsedMetadata & { type: "card" };
-export type LinkContent = EmbedContent | CardContent;
+type EmbedContent = EmbedInfo & { type: "embed" };
+type CardContent = ParsedMetadata & { type: "card" };
+type LinkContent = EmbedContent | CardContent;
 
 export interface LinkResolution {
   href: string;

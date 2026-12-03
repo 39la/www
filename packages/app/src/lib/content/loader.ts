@@ -11,10 +11,11 @@ import {
 import { recordConflict } from "../routing/conflicts";
 import { toPosix } from "../posix";
 import { parseLinkTarget } from "./link";
-import { contentFormatOf, resolveVisibility } from "./describe-page";
+import { contentFormatOf } from "./describe-page";
 import { listContentFiles } from "./files";
 import { pageTitle } from "./naming";
 import { visibilityInputSchema } from "../site/visibility-schema";
+import { resolvePageVisibility } from "../site/visibility";
 import type { VisibilityInput } from "@saqula/content";
 import { parse as parseYaml } from "yaml";
 
@@ -140,7 +141,7 @@ export function createContentLoader(format: ContentFormat): Loader {
             const { data, body } = describeContent(format, contents, file);
 
             const page = parsePageVisibility(data.visibility, file.sitePath);
-            const resolution = resolveVisibility({
+            const resolution = resolvePageVisibility({
               source: file.sourceName,
               path: file.relativePath,
               sourceDefault: sourceByName.get(file.sourceName)?.visibility,

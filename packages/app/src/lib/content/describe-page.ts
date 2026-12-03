@@ -1,6 +1,5 @@
-import type { Visibility, VisibilityInput } from "@saqula/content";
+import type { Visibility } from "@saqula/content";
 import type { ContentFormat } from "../site/config";
-import { resolvePageVisibility } from "../site/visibility";
 import type { CatalogFormat, CatalogPage } from "./catalog";
 import { fileStem, pageTitle, resolveSlug } from "./naming";
 import { routeSlug } from "../routing/slug";
@@ -120,13 +119,4 @@ export function catalogPageOf<E>(
     stems: description.stems,
     visibility: page.visibility,
   };
-}
-
-export function resolveVisibility(input: {
-  source: string;
-  path: string;
-  sourceDefault?: VisibilityInput;
-  page?: VisibilityInput;
-}): ReturnType<typeof resolvePageVisibility> {
-  return resolvePageVisibility(input);
 }

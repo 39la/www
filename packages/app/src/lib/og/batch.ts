@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { ensureOgImage, pruneOgCache } from "./cache";
-import { pageOgName } from "./index";
+import { ogHtml, ogNameForHtml } from "./render";
 import { OG_IMAGE } from "./image";
 import { isLinkPage, pageViewModel, type PageEntry } from "../content/pages";
 import { trimSlashes } from "../routing/slug";
@@ -26,7 +26,7 @@ export async function writeOgImages(entries: readonly PageEntry[], outDir: strin
 
   const cacheNames = new Set<string>();
   const jobs = targets.map((entry) => {
-    const name = `${pageOgName(entry)}.${OG_IMAGE.extension}`;
+    const name = `${ogNameForHtml(ogHtml(entry))}.${OG_IMAGE.extension}`;
     cacheNames.add(name);
 
     return {
