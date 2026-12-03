@@ -19,7 +19,7 @@ import sharp from "sharp";
 type Metadata = Awaited<ReturnType<ReturnType<typeof sharp>["metadata"]>>;
 
 const ROOT = path.join(process.cwd(), ".cache", "media");
-const MIN_WIDTH = 400;
+const MIN_WIDTH = 120;
 const MAX_HEIGHT = 6000;
 const WIDTHS = [400, 800, 1600] as const;
 
@@ -145,7 +145,7 @@ async function ensureVariantsNow(pathname: string): Promise<VariantSet | null> {
 }
 
 /** 元の幅から、生成する幅を決める。拡大はしない。 */
-function variantWidths(sourceWidth: number): number[] {
+export function variantWidths(sourceWidth: number): number[] {
   if (sourceWidth < MIN_WIDTH) return [];
 
   const widths: number[] = WIDTHS.filter((width) => width < sourceWidth);
