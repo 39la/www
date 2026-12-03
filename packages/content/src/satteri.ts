@@ -1,3 +1,4 @@
+import type { MdastPluginDefinition, MdastTarget, MdastVisitorContext } from "satteri";
 import { planFragments, type FragmentPlan } from "./fragments";
 import { markdownSyntax } from "./markdown";
 import type { FragmentPolicy } from "./index";
@@ -14,22 +15,6 @@ export interface VisibilityMdastOptions {
   markHidden?: boolean;
 }
 
-interface PluginContextLike {
-  source: string;
-  sourceFormat: string;
-  data: Record<string, any>;
-  removeNode(node: any): void;
-  replaceNode(node: any, nodes: any): void;
-  wrapNode(node: any, parent: any): void;
-  report(input: { message: string; node?: any; severity?: "warning" | "error" | "info" }): void;
-}
-
-interface NodeLike {
-  type?: string;
-  position?: { start: { line: number }; end: { line: number } };
-  value?: string;
-}
-
 /**
  * Sätteri の mdast プラグインとして、区間で隠したブロックを本文から取り除く。
  *
@@ -38,8 +23,8 @@ interface NodeLike {
  * position と行番号がそのまま一致する。区間は本文中で直接指定するので、
  * Astro の frontmatter データには依存しない。
  */
-export function visibilityMdastPlugin(options: VisibilityMdastOptions = {}) {
-  const hide = (node: NodeLike, context: PluginContextLike): void => {
+export function visibilityMdastPlugin(options: VisibilityMdastOptions = {}): MdastPluginDefinition {
+  const hide = (node: Readonly<MdastTarget>, context: MdastVisitorContext): void => {
     if (!options.markHidden) {
       context.removeNode(node);
       return;
@@ -52,7 +37,7 @@ export function visibilityMdastPlugin(options: VisibilityMdastOptions = {}) {
    * MDX の flow expression（`{...}`）は、visibility マーカーの行と
    * 非表示区間の中だけ消す。`{1 + 1}` のような普通の式は残す。
    */
-  const removeExpression = (node: NodeLike, context: PluginContextLike): void => {
+  const removeExpression = (node: Readonly<MdastTarget>, context: MdastVisitorContext): void => {
     const plan = context.data.visibilityPlan as FragmentPlan | undefined;
     const line = node.position?.start.line;
 
@@ -65,14 +50,14 @@ export function visibilityMdastPlugin(options: VisibilityMdastOptions = {}) {
     remove(node, context);
   };
 
-  const remove = (node: NodeLike, context: PluginContextLike): void => {
+  const remove = (node: Readonly<MdastTarget>, context: MdastVisitorContext): void => {
     const plan = context.data.visibilityPlan as FragmentPlan | undefined;
     const line = node.position?.start.line;
     if (!plan || line === undefined) return;
     if (plan.policies[line]?.render === false) hide(node, context);
   };
 
-  const removeWhole = (node: NodeLike, context: PluginContextLike): void => {
+  const removeWhole = (node: Readonly<MdastTarget>, context: MdastVisitorContext): void => {
     const plan = context.data.visibilityPlan as FragmentPlan | undefined;
     if (!plan || !node.position) return;
 
@@ -84,9 +69,9 @@ export function visibilityMdastPlugin(options: VisibilityMdastOptions = {}) {
   };
 
   return {
-    name: "@saqula/astro-visibility",
+    name: "@saqula/content",
     options: { position: true },
-    before(_root: unknown, context: PluginContextLike): void {
+    before(_root, context): void {
       const source = String(context.source ?? "");
 
       if (!/visibility\s*:/i.test(source)) {
@@ -126,7 +111,7 @@ export function visibilityMdastPlugin(options: VisibilityMdastOptions = {}) {
     descriptionList: removeWhole,
     custom: remove,
 
-    mdxjsEsm(node: NodeLike, context: PluginContextLike): void {
+    mdxjsEsm(node, context): void {
       const plan = context.data.visibilityPlan as FragmentPlan | undefined;
       if (!plan || !node.position) return;
 
@@ -151,7 +136,7 @@ export function visibilityMdastPlugin(options: VisibilityMdastOptions = {}) {
  * 独自要素で包む。Markdown は生 HTML タグ、MDX は JSX 要素で挟む。
  * `mdxFlowExpression` のマーカー行は包む先が無いため、mark 中でも削除する。
  */
-function markHidden(node: NodeLike, context: PluginContextLike): void {
+function markHidden(node: Readonly<MdastTarget>, context: MdastVisitorContext): void {
   // MDX は生 HTML の開始 / 終了タグを要素として扱えないので、
   // JSX 要素そのもので包む。
   if (context.sourceFormat === "mdx") {

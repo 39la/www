@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { collectCosenseUrlBlocks } from "@saqula/astro-cosense";
+import { collectCosenseUrlBlocks } from "@saqula/content/cosense";
 import { cardMarkup, renderUrlBlockSync } from "../src/lib/links/card";
 import { embedMarkup, matchEmbed } from "../src/lib/links/embed";
 import { renderMarkupHtml } from "../src/lib/links/markup";

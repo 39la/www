@@ -3,7 +3,7 @@ import {
   createVisibilityResolver,
   normalizeVisibility,
   resolveVisibilityScopes,
-} from "@saqula/astro-visibility";
+} from "@saqula/content";
 
 describe("normalizeVisibility", () => {
   test("build: false は index と links を閉じる", () => {

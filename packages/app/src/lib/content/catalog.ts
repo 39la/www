@@ -1,4 +1,4 @@
-import type { Visibility } from "@saqula/astro-visibility";
+import type { Visibility } from "@saqula/content";
 import { normalizeKey } from "../key";
 import { trimSlashes } from "../routing/slug";
 import { PAGE_EXTENSION } from "./describe-page";

@@ -3,7 +3,7 @@ import {
   createVisibilityResolver,
   type Visibility,
   type VisibilityResolver,
-} from "@saqula/astro-visibility";
+} from "@saqula/content";
 
 let resolver: VisibilityResolver | undefined;
 

@@ -1,13 +1,9 @@
 import path from "node:path";
 import type { CollectionEntry } from "astro:content";
-import { DEFAULT_VISIBILITY, normalizeVisibility, type Visibility } from "@saqula/astro-visibility";
-import {
-  filterFragmentBody,
-  planFragments,
-  type FragmentPlan,
-} from "@saqula/astro-visibility/fragments";
-import { cosenseSyntax } from "@saqula/astro-cosense/fragments";
-import { markdownSyntax } from "@saqula/astro-visibility/markdown";
+import { DEFAULT_VISIBILITY, normalizeVisibility, type Visibility } from "@saqula/content";
+import { filterFragmentBody, planFragments, type FragmentPlan } from "@saqula/content/fragments";
+import { cosenseSyntax } from "@saqula/content/cosense/fragments";
+import { markdownSyntax } from "@saqula/content/markdown";
 import { getContent, resolveContentPath } from "../site/config";
 import { siteMarkers } from "../site/visibility";
 import { absoluteUrl } from "../site";
@@ -22,7 +18,7 @@ import {
   stripBareUrls,
   truncateExcerpt,
 } from "./summary";
-import { cosensePlainText } from "@saqula/astro-cosense";
+import { cosensePlainText } from "@saqula/content/cosense";
 
 type MarkdownPageEntry = CollectionEntry<"pages">;
 type CosensePageEntry = CollectionEntry<"cosense">;

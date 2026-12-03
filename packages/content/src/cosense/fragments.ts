@@ -1,5 +1,5 @@
 import { type AnyNode, type LineBlock } from "@cosense-toolbox/parser";
-import type { FragmentMarker, FragmentSyntax } from "@saqula/astro-visibility/fragments";
+import type { FragmentMarker, FragmentSyntax } from "../fragments";
 import { buildLineTree, type LineTreeNode } from "./line-tree";
 import { getCosensePage } from "./page";
 

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { VisibilityInput } from "@saqula/astro-visibility";
+import type { VisibilityInput } from "@saqula/content";
 import { getContent } from "../site/config";
 import { toPosix } from "../posix";
 import { PageCatalog, type CatalogPage } from "./catalog";

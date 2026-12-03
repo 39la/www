@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { escapeHtml } from "@cosense-toolbox/parser/html";
-import { DECORATION_MARKERS, renderCosense } from "../src";
+import { DECORATION_MARKERS, renderCosense } from "../src/cosense";
 
 describe("renderCosense の装飾", () => {
   test("サイズ装飾を見出しにせず、Scrapbox の level を付ける", () => {

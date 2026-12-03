@@ -9,7 +9,7 @@ import { clientScripts } from "./src/lib/client/integration.ts";
 import { devPreview } from "./src/lib/dev/preview/integration.ts";
 import { media } from "./src/lib/media/integration.ts";
 import { satteri } from "@astrojs/markdown-satteri";
-import { visibilityMdastPlugin } from "@saqula/astro-visibility/satteri";
+import { visibilityMdastPlugin } from "@saqula/content/satteri";
 import { satteriDialects, satteriDialectsHast } from "@saqula/satteri-dialects";
 import { linkHandlingPlugins } from "./src/lib/links/markdown.ts";
 import { staticJsxAnchorsPlugin } from "./src/lib/links/mdx-anchors.ts";

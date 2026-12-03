@@ -1,7 +1,11 @@
 ---
 import { render } from "astro:content";
 import ContentLayout from "../layouts/ContentLayout.astro";
-import { collectCosenseUrlBlocks, renderCosense, type LinkResolution } from "@saqula/astro-cosense";
+import {
+  collectCosenseUrlBlocks,
+  renderCosense,
+  type LinkResolution,
+} from "@saqula/content/cosense";
 import { extractMarkdownLinks } from "../lib/links/extract";
 import { getRelatedLinks, linkAttributes, prefetchLinks, renderUrlBlockSync } from "../lib/links";
 import {

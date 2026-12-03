@@ -14,8 +14,8 @@ import { parseLinkTarget } from "./link";
 import { contentFormatOf, resolveVisibility } from "./describe-page";
 import { listContentFiles } from "./files";
 import { pageTitle } from "./naming";
-import { visibilityInputSchema } from "@saqula/astro-visibility/zod";
-import type { VisibilityInput } from "@saqula/astro-visibility";
+import { visibilityInputSchema } from "../site/visibility-schema";
+import type { VisibilityInput } from "@saqula/content";
 import { parse as parseYaml } from "yaml";
 
 const SYNC_DEBOUNCE_MS = 100;

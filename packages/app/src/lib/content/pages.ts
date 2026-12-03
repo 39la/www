@@ -1,7 +1,7 @@
 import { getCollection } from "astro:content";
 import { contentFormats } from "../site/config";
-import { redactFragmentBody } from "@saqula/astro-visibility/fragments";
-import type { Visibility } from "@saqula/astro-visibility";
+import { redactFragmentBody } from "@saqula/content/fragments";
+import type { Visibility } from "@saqula/content";
 import type { PreviewMode } from "../dev/preview/contract";
 import { previewMode } from "../dev/preview/state";
 import { isIndexable, isListed, isPublished } from "../site/visibility";

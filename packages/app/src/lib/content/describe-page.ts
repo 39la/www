@@ -1,4 +1,4 @@
-import type { Visibility, VisibilityInput } from "@saqula/astro-visibility";
+import type { Visibility, VisibilityInput } from "@saqula/content";
 import type { ContentFormat } from "../site/config";
 import { resolvePageVisibility } from "../site/visibility";
 import type { CatalogFormat, CatalogPage } from "./catalog";

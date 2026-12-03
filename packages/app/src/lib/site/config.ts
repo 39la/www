@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import type { FragmentPolicy, VisibilityInput, VisibilityRule } from "@saqula/astro-visibility";
+import type { FragmentPolicy, VisibilityInput, VisibilityRule } from "@saqula/content";
 import {
   DEFAULT_FORMATS,
   clientSettingsSchema,

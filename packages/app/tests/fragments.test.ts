@@ -1,12 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import {
-  filterFragmentBody,
-  planFragments,
-  redactFragmentBody,
-} from "@saqula/astro-visibility/fragments";
-import { cosenseSyntax } from "@saqula/astro-cosense/fragments";
-import { markdownSyntax } from "@saqula/astro-visibility/markdown";
-import { mergeFragmentPolicy, normalizeFragmentPolicy } from "@saqula/astro-visibility";
+import { filterFragmentBody, planFragments, redactFragmentBody } from "@saqula/content/fragments";
+import { cosenseSyntax } from "@saqula/content/cosense/fragments";
+import { markdownSyntax } from "@saqula/content/markdown";
+import { mergeFragmentPolicy, normalizeFragmentPolicy } from "@saqula/content";
 
 describe("planFragments > markdown", () => {
   test("マーカーは開始・終了行も含めて消す", () => {

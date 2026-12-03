@@ -14,8 +14,8 @@
     "packages/app/src/**/*",
     "packages/app/tests/**/*",
     "packages/app/scripts/**/*",
-    "packages/astro-*/src/**/*",
-    "packages/astro-*/tests/**/*",
+    "packages/content/src/**/*",
+    "packages/content/tests/**/*",
     "packages/satteri-*/src/**/*",
     "packages/satteri-*/tests/**/*"
   ],

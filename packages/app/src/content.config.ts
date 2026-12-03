@@ -1,7 +1,7 @@
 import { defineCollection } from "astro:content";
 import { z } from "astro/zod";
 import { createContentLoader } from "./lib/content/loader";
-import { visibilityInputSchema } from "@saqula/astro-visibility/zod";
+import { visibilityInputSchema } from "./lib/site/visibility-schema";
 
 /**
  * コレクション定義だけを持つ薄いファイル。

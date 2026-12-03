@@ -1,5 +1,5 @@
 import { z } from "astro/zod";
-import { visibilityConfigSchema, visibilityInputSchema } from "@saqula/astro-visibility/zod";
+import { visibilityConfigSchema, visibilityInputSchema } from "./visibility-schema";
 
 export type ContentFormat = "markdown" | "cosense" | "link";
 

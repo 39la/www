@@ -5,12 +5,16 @@ export default defineConfig({
     entry: {
       index: "src/index.ts",
       fragments: "src/fragments.ts",
+      markdown: "src/markdown.ts",
+      satteri: "src/satteri.ts",
+      "cosense/index": "src/cosense/index.ts",
+      "cosense/fragments": "src/cosense/fragments.ts",
     },
     format: ["esm"],
     dts: true,
     sourcemap: true,
     deps: {
-      neverBundle: ["@cosense-toolbox/parser", "@saqula/astro-visibility"],
+      neverBundle: ["@cosense-toolbox/parser", "ignore", "satteri"],
     },
   },
 });

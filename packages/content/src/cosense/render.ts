@@ -22,7 +22,7 @@ export type LinkResolution = { mode: "link"; href: string } | { mode: "text" };
  */
 export const DECORATION_MARKERS = "!\"#%&'()*+,-./{|}<>_~=";
 
-export interface CosenseRenderOptions {
+interface CosenseRenderOptions {
   /** 内部リンクの遷移先を返す。見つからなければ `searchHref` へ送る。 */
   resolveLink?: (title: string) => LinkResolution | undefined;
   /** 未解決リンクの遷移先。省略時は `/?q=<title>`。 */
@@ -40,13 +40,13 @@ export interface CosenseRenderOptions {
   project?: string;
 }
 
-export interface CosenseHeading {
+interface CosenseHeading {
   depth: number;
   slug: string;
   text: string;
 }
 
-export interface CosenseRenderResult {
+interface CosenseRenderResult {
   html: string;
   headings: CosenseHeading[];
 }

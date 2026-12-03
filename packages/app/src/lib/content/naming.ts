@@ -1,5 +1,5 @@
-import { cosenseTitle } from "@saqula/astro-cosense";
-import { fenceLines } from "@saqula/astro-visibility/markdown";
+import { cosenseTitle } from "@saqula/content/cosense";
+import { fenceLines } from "@saqula/content/markdown";
 import type { CatalogFormat } from "./catalog";
 import { trimSlashes } from "../routing/slug";
 
