@@ -5,6 +5,7 @@ import {
   type LineBlock,
   type Page,
   type TableBlock,
+  type TableRow,
   imageSrcOf,
 } from "@cosense-toolbox/parser";
 import { toPlainText } from "@cosense-toolbox/parser/compile";
@@ -40,16 +41,8 @@ interface CosenseRenderOptions {
   project?: string;
 }
 
-interface CosenseHeading {
-  depth: number;
-  slug: string;
-  text: string;
-}
-
-interface CosenseRenderResult {
-  html: string;
-  headings: CosenseHeading[];
-}
+type CosenseHeading = { depth: number; slug: string; text: string };
+type CosenseRenderResult = { html: string; headings: CosenseHeading[] };
 
 /**
  * Cosense の AST を、Scrapbox 準拠の HTML 契約に合わせて変換する。
@@ -64,8 +57,7 @@ export function renderCosense(
   options: CosenseRenderOptions = {},
 ): CosenseRenderResult {
   const headings: CosenseHeading[] = [];
-  const html = renderPage(getCosensePage(source), options, headings);
-  return { html, headings };
+  return { html: renderPage(getCosensePage(source), options, headings), headings };
 }
 
 /**
@@ -78,10 +70,6 @@ export function renderCosense(
 function renderPage(page: Page, options: CosenseRenderOptions, headings: CosenseHeading[]): string {
   const title = page.children.find((block) => block.type === "title");
   const body = page.children.filter((block): block is BodyBlock => block.type !== "title");
-
-  const titleHtml =
-    title?.type === "title" && title.value.trim() ? `<h1>${escapeHtml(title.value)}</h1>` : "";
-
   const items = buildLineTree(
     body,
     body.length,
@@ -89,18 +77,20 @@ function renderPage(page: Page, options: CosenseRenderOptions, headings: Cosense
     (block) => block.indent,
     isBlankBlock,
   );
+  const titleHtml =
+    title?.type === "title" && title.value.trim() ? `<h1>${escapeHtml(title.value)}</h1>` : "";
 
   return [titleHtml, renderItems(items, options, headings)].filter(Boolean).join("\n");
 }
 
 type BodyBlock = CodeBlock | TableBlock | LineBlock;
+type LineItem = LineTreeNode<BodyBlock> & { render?: LineRender };
+type LineKind = "text" | "quote" | "monospace" | "blank";
 
-type LineItem = LineTreeNode<BodyBlock> & { render?: ItemRender };
-
-interface ItemRender {
+interface LineRender {
   /** 前後の行とまとめず、独立したブロックとして描くか。 */
   standalone: boolean;
-  kind?: LineKind;
+  kind: LineKind;
   /** 目次のアンカー。見出し行だけが持つ。 */
   anchor?: string;
   /** URL だけの行をカードにしたもの。 */
@@ -111,31 +101,41 @@ function isBlankBlock(block: BodyBlock): boolean {
   return block.type === "line" && lineKind(block) === "blank";
 }
 
+function lineKind(line: LineBlock): LineKind {
+  if (line.children.length === 0 && !line.quote && !line.monospace) return "blank";
+  if (line.quote) return "quote";
+  if (line.monospace) return "monospace";
+  return "text";
+}
+
 /**
  * その行をどう描くかを一度だけ決める。
  *
  * 見出し（サイズ装飾）と URL カード、コード、表は、前後の行とまとめずに
  * 独立したブロックにする。それ以外は種類（本文・引用・等幅）ごとにまとめる。
  */
-function describeItem(
+function describeLine(
   item: LineItem,
   options: CosenseRenderOptions,
   headings: CosenseHeading[],
-): ItemRender {
+): LineRender {
   if (item.render) return item.render;
 
   const { block } = item;
-  if (block.type !== "line") {
-    item.render = { standalone: true };
-    return item.render;
-  }
+  if (block.type !== "line") return (item.render = { standalone: true, kind: "text" });
 
   const kind = lineKind(block);
   const anchor = tocEntryForLine(block, headings);
-  const urlBlock = kind === "text" && !anchor ? renderUrlBlockFor(block, options) : undefined;
+  const urls =
+    kind === "text" && !anchor && options.renderUrlBlock ? standaloneLineUrls(block) : null;
+  const urlBlock = urls ? options.renderUrlBlock?.(urls) : undefined;
 
-  item.render = { standalone: Boolean(anchor) || Boolean(urlBlock), kind, anchor, urlBlock };
-  return item.render;
+  return (item.render = {
+    standalone: Boolean(anchor) || Boolean(urlBlock),
+    kind,
+    anchor,
+    urlBlock,
+  });
 }
 
 function renderItems(
@@ -150,36 +150,29 @@ function renderItems(
     const item = items[index]!;
 
     if (item.indent > 0) {
-      // インデント付きの行が続く範囲を 1 つのリストにする。
-      const group: LineItem[] = [];
-      while (index < items.length && items[index]!.indent > 0) {
-        group.push(items[index]!);
-        index += 1;
-      }
-      output.push(renderList(group, options, headings));
+      let end = index;
+      while (end < items.length && items[end]!.indent > 0) end++;
+      output.push(renderList(items.slice(index, end), options, headings));
+      index = end;
       continue;
     }
 
-    const render = describeItem(item, options, headings);
+    const render = describeLine(item, options, headings);
 
     if (render.standalone) {
-      output.push(renderBlockItem(item, render, options, headings));
+      output.push(renderStandalone(item, render, options, headings));
       index += 1;
       continue;
     }
 
-    // 空行・別の種類・インデント行が来るまで、同じ種類の行をまとめる。
-    // 子リストを持つ行は、その後でまとまりを閉じる（子の位置がずれないように）。
     const group: LineItem[] = [item];
-    index += 1;
-
-    while (index < items.length && group.at(-1)!.children.length === 0) {
+    for (index += 1; index < items.length; index += 1) {
       const next = items[index]!;
-      if (next.indent !== 0 || next.blanksBefore > 0) break;
-      const nextRender = describeItem(next, options, headings);
+      if (group.at(-1)!.children.length > 0 || next.indent !== 0 || next.blanksBefore > 0) break;
+
+      const nextRender = describeLine(next, options, headings);
       if (nextRender.standalone || nextRender.kind !== render.kind) break;
       group.push(next);
-      index += 1;
     }
 
     output.push(renderGroup(group, render.kind, options, headings));
@@ -188,32 +181,25 @@ function renderItems(
   return output.filter(Boolean).join("\n");
 }
 
-/**
- * 同じ種類の行をまとめる。段落・引用は行ごとに `<br>`、等幅は改行で繋ぐ。
- */
+/** 同じ種類の行をまとめる。段落・引用は行ごとに `<br>`、等幅は改行で繋ぐ。 */
 function renderGroup(
   items: readonly LineItem[],
-  kind: LineKind | undefined,
+  kind: LineKind,
   options: CosenseRenderOptions,
   headings: CosenseHeading[],
 ): string {
-  const last = items.at(-1)!;
-  const children = renderChildren(last, options, headings);
+  const children = renderChildren(items.at(-1)!, options, headings);
   const lines = items.map((item) => renderInlines((item.block as LineBlock).children, options));
+  const body = lines.join(kind === "monospace" ? "\n" : "<br>");
 
-  if (kind === "quote") {
-    return `<blockquote><p>${lines.join("<br>")}</p></blockquote>${children}`;
-  }
-  if (kind === "monospace") {
-    return `<pre><code>${lines.join("\n")}</code></pre>${children}`;
-  }
-
-  return `<p>${lines.join("<br>")}</p>${children}`;
+  if (kind === "quote") return `<blockquote><p>${body}</p></blockquote>${children}`;
+  if (kind === "monospace") return `<pre><code>${body}</code></pre>${children}`;
+  return `<p>${body}</p>${children}`;
 }
 
-function renderBlockItem(
+function renderStandalone(
   item: LineItem,
-  render: ItemRender,
+  render: LineRender,
   options: CosenseRenderOptions,
   headings: CosenseHeading[],
 ): string {
@@ -222,36 +208,37 @@ function renderBlockItem(
 
   if (block.type === "codeBlock") return `${renderCodeBlock(block)}${children}`;
   if (block.type === "table") return `${renderTable(block, options)}${children}`;
-
-  const anchor = render.anchor ? ` id="${escapeHtml(render.anchor)}"` : "";
   if (render.urlBlock) return `${render.urlBlock}${children}`;
 
-  return `<p${anchor}>${renderInlines(block.children, options)}</p>${children}`;
+  return `<p${anchorAttribute(render.anchor)}>${renderInlines(block.children, options)}</p>${children}`;
 }
 
 function renderListItem(
   item: LineItem,
-  render: ItemRender,
+  render: LineRender,
   options: CosenseRenderOptions,
   headings: CosenseHeading[],
+  gap = "",
 ): string {
   const children = renderChildren(item, options, headings);
   const { block } = item;
+  const open = `<li${gap}${anchorAttribute(render.anchor)}>`;
 
-  if (block.type === "codeBlock") return `<li>${renderCodeBlock(block)}${children}</li>`;
-  if (block.type === "table") return `<li>${renderTable(block, options)}${children}</li>`;
+  if (block.type === "codeBlock") return `${open}${renderCodeBlock(block)}${children}</li>`;
+  if (block.type === "table") return `${open}${renderTable(block, options)}${children}</li>`;
 
-  const anchor = render.anchor ? ` id="${escapeHtml(render.anchor)}"` : "";
   const content = render.urlBlock ?? renderInlines(block.children, options);
+  return `${open}${wrapContent(content, render.kind)}${children}</li>`;
+}
 
-  if (render.kind === "quote") {
-    return `<li${anchor}><blockquote><p>${content}</p></blockquote>${children}</li>`;
-  }
-  if (render.kind === "monospace") {
-    return `<li${anchor}><pre><code>${content}</code></pre>${children}</li>`;
-  }
+function wrapContent(content: string, kind: LineKind): string {
+  if (kind === "quote") return `<blockquote><p>${content}</p></blockquote>`;
+  if (kind === "monospace") return `<pre><code>${content}</code></pre>`;
+  return content;
+}
 
-  return `<li${anchor}>${content}${children}</li>`;
+function anchorAttribute(anchor: string | undefined): string {
+  return anchor ? ` id="${escapeHtml(anchor)}"` : "";
 }
 
 function renderChildren(
@@ -268,55 +255,21 @@ function renderList(
   options: CosenseRenderOptions,
   headings: CosenseHeading[],
 ): string {
-  const output: string[] = [];
-
-  items.forEach((item, index) => {
-    const rendered = renderListItem(item, describeItem(item, options, headings), options, headings);
+  const rows = items.map((item, index) => {
     const gap =
       index > 0 && item.blanksBefore > 0
         ? ` data-blanks="${item.blanksBefore}" style="--blanks:${item.blanksBefore}"`
         : "";
-    output.push(gap ? `${rendered.slice(0, 3)}${gap}${rendered.slice(3)}` : rendered);
+    return renderListItem(item, describeLine(item, options, headings), options, headings, gap);
   });
 
-  return `<ul>\n${output.join("\n")}\n</ul>`;
+  return `<ul>\n${rows.join("\n")}\n</ul>`;
 }
 
-/** URL だけの行なら、その行のカード／埋め込みを返す。 */
-function renderUrlBlockFor(line: LineBlock, options: CosenseRenderOptions): string | undefined {
-  if (!options.renderUrlBlock) return undefined;
-  const urls = standaloneLineUrls(line);
-  return urls ? options.renderUrlBlock(urls) : undefined;
-}
-
-type LineKind = "text" | "quote" | "monospace" | "blank";
-
-function lineKind(line: LineBlock): LineKind {
-  if (line.children.length === 0 && !line.quote && !line.monospace) return "blank";
-  if (line.quote) return "quote";
-  if (line.monospace) return "monospace";
-  return "text";
-}
-
-/**
- * 目次に出す行か。Scrapbox に見出し記法は無いので、行全体のサイズ装飾を
- * 目次の項目として扱う。行を `<h2>` などにはしない（装飾は装飾のまま）。
- *
- * 返すのは行に付ける id。見出し要素を作らないので、目次のアンカーは行に付く。
- */
-function tocEntryForLine(line: LineBlock, headings: CosenseHeading[]): string | undefined {
-  if (line.quote || line.monospace) return undefined;
-  if (line.children.length !== 1) return undefined;
-
-  const [node] = line.children;
-  if (node.type !== "decoration" || node.sizeLevel < 1) return undefined;
-
-  const text = plainTextOf(node.children).trim();
-  if (!text) return undefined;
-
-  const slug = uniqueSlug(text, headings);
-  headings.push({ depth: node.sizeLevel >= 2 ? 2 : 3, slug, text });
-  return slug;
+function collectPlainTextInlines(node: InlineNode): string {
+  if (node.type === "decoration") return plainTextOf(node.children);
+  if (node.type === "hashtag") return `#${node.value}`;
+  return PLAIN_TEXT_NODES.has(node.type) ? toPlainText(node) : "";
 }
 
 const PLAIN_TEXT_NODES = new Set<InlineNode["type"]>([
@@ -329,24 +282,32 @@ const PLAIN_TEXT_NODES = new Set<InlineNode["type"]>([
 ]);
 
 function plainTextOf(nodes: readonly InlineNode[]): string {
-  return nodes.map(plainTextOfNode).join("");
+  return nodes.map(collectPlainTextInlines).join("");
 }
 
-function plainTextOfNode(node: InlineNode): string {
-  if (node.type === "decoration") return plainTextOf(node.children);
-  if (node.type === "hashtag") return `#${node.value}`;
-  return PLAIN_TEXT_NODES.has(node.type) ? toPlainText(node) : "";
-}
+/**
+ * 目次に出す行か。Scrapbox に見出し記法は無いので、行全体のサイズ装飾を
+ * 目次の項目として扱う。行を `<h2>` などにはしない（装飾は装飾のまま）。
+ *
+ * 返すのは行に付ける id。見出し要素を作らないので、目次のアンカーは行に付く。
+ */
+function tocEntryForLine(line: LineBlock, headings: CosenseHeading[]): string | undefined {
+  if (line.quote || line.monospace || line.children.length !== 1) return undefined;
 
-function uniqueSlug(text: string, headings: CosenseHeading[]): string {
+  const [node] = line.children;
+  if (node.type !== "decoration" || node.sizeLevel < 1) return undefined;
+
+  const text = plainTextOf(node.children).trim();
+  if (!text) return undefined;
+
   const base = slugify(text) || "section";
-  const used = new Set(headings.map((heading) => heading.slug));
+  let slug = base;
+  for (let index = 1; headings.some((heading) => heading.slug === slug); index += 1) {
+    slug = `${base}-${index}`;
+  }
 
-  if (!used.has(base)) return base;
-
-  let index = 1;
-  while (used.has(`${base}-${index}`)) index++;
-  return `${base}-${index}`;
+  headings.push({ depth: node.sizeLevel >= 2 ? 2 : 3, slug, text });
+  return slug;
 }
 
 function slugify(text: string): string {
@@ -379,29 +340,20 @@ function renderTable(block: TableBlock, options: CosenseRenderOptions): string {
 
   const name = block.name.trim();
   const caption = name ? `<caption>${escapeHtml(name)}</caption>\n` : "";
-
-  const headHtml = `<thead>
-<tr>${head.cells.map((cell) => `<th scope="col">${renderInlines(cell.children, options)}</th>`).join("")}</tr>
-</thead>`;
-
+  const cells = (row: TableRow, tag: "th" | "td"): string =>
+    row.cells
+      .map(
+        (cell) =>
+          `<${tag}${tag === "th" ? ' scope="col"' : ""}>${renderInlines(cell.children, options)}</${tag}>`,
+      )
+      .join("");
+  const headHtml = `<thead>\n<tr>${cells(head, "th")}</tr>\n</thead>`;
   const bodyHtml =
     body.length > 0
-      ? `<tbody>
-${body
-  .map(
-    (row) =>
-      `<tr>${row.cells
-        .map((cell) => `<td>${renderInlines(cell.children, options)}</td>`)
-        .join("")}</tr>`,
-  )
-  .join("\n")}
-</tbody>`
+      ? `<tbody>\n${body.map((row) => `<tr>${cells(row, "td")}</tr>`).join("\n")}\n</tbody>`
       : "";
 
-  return `<table class="table">
-${caption}${headHtml}
-${bodyHtml}
-</table>`;
+  return `<table class="table">\n${caption}${headHtml}\n${bodyHtml}\n</table>`;
 }
 
 function renderInlines(nodes: readonly InlineNode[], options: CosenseRenderOptions): string {
@@ -421,6 +373,7 @@ function renderInline(node: InlineNode, options: CosenseRenderOptions): string {
     case "projectLink":
       return renderProjectLink(node.label, node.project, node.title, options);
     case "inlineCode":
+    case "formula":
       return `<code>${escapeHtml(node.value)}</code>`;
     case "image":
       return renderMedia("image", imageSrcOf(node), node.link, node.large, options);
@@ -434,30 +387,14 @@ function renderInline(node: InlineNode, options: CosenseRenderOptions): string {
       return renderLocation(node.latitude, node.longitude, node.label, options);
     case "icon":
       return renderIcon(node.user, node.count, options);
-    case "formula":
-      return `<code>${escapeHtml(node.value)}</code>`;
     case "decoration":
       return renderDecoration(node, options);
     default:
-      warnUnknown(options, "インライン要素", (node as unknown as { type: string }).type);
+      options.warn?.(
+        `[cosense] 未対応のインライン要素を無視しました: ${(node as { type: string }).type}`,
+      );
       return "";
   }
-}
-
-function warnUnknown(options: CosenseRenderOptions, kind: string, type: string): void {
-  options.warn?.(`[cosense] 未対応の${kind}を無視しました: ${type}`);
-}
-
-/** サイト共通のリンク属性を HTML の属性列にする。 */
-function linkAttrs(
-  href: string,
-  options: CosenseRenderOptions,
-  fallback: Record<string, string> = {},
-): string {
-  const attributes = options.linkAttributes?.(href) ?? fallback;
-  return Object.entries(attributes)
-    .map(([key, value]) => ` ${key}="${escapeHtml(value)}"`)
-    .join("");
 }
 
 interface AnchorExtras {
@@ -473,8 +410,13 @@ function anchor(
   options: CosenseRenderOptions,
   extras: AnchorExtras = {},
 ): string {
-  const fallback: Record<string, string> = extras.rel === false ? {} : { rel: "noreferrer" };
-  return `<a${extras.before ?? ""} href="${escapeHtml(href)}"${extras.afterHref ?? ""}${linkAttrs(href, options, fallback)}${extras.after ?? ""}>${content}</a>`;
+  const attributes =
+    options.linkAttributes?.(href) ?? (extras.rel === false ? {} : { rel: "noreferrer" });
+  const attrs = Object.entries(attributes)
+    .map(([key, value]) => ` ${key}="${escapeHtml(value)}"`)
+    .join("");
+
+  return `<a${extras.before ?? ""} href="${escapeHtml(href)}"${extras.afterHref ?? ""}${attrs}${extras.after ?? ""}>${content}</a>`;
 }
 
 /**
@@ -489,15 +431,14 @@ function standaloneLineUrls(line: LineBlock): string[] | null {
 
   const urls: string[] = [];
   for (const node of nodes) {
-    if (node.type === "embed") {
-      urls.push(node.url);
-      continue;
-    }
-    if (node.type === "externalLink" && sameLinkText(node.label, node.target)) {
-      urls.push(node.target);
-      continue;
-    }
-    return null;
+    const url =
+      node.type === "embed"
+        ? node.url
+        : node.type === "externalLink" && sameLinkText(node.label, node.target)
+          ? node.target
+          : null;
+    if (url === null) return null;
+    urls.push(url);
   }
 
   return urls;
@@ -509,10 +450,7 @@ function sameLinkText(label: string, target: string): boolean {
 
 function renderInternalLink(label: string, target: string, options: CosenseRenderOptions): string {
   const resolution = options.resolveLink?.(target);
-
-  if (resolution?.mode === "text") {
-    return `<span class="is-text">${escapeHtml(label)}</span>`;
-  }
+  if (resolution?.mode === "text") return `<span class="is-text">${escapeHtml(label)}</span>`;
 
   const href =
     resolution?.mode === "link"
@@ -525,8 +463,7 @@ function renderInternalLink(label: string, target: string, options: CosenseRende
 
 function renderExternalLink(label: string, target: string, options: CosenseRenderOptions): string {
   const href = safeHref(target);
-  if (!href) return escapeHtml(label);
-  return anchor(href, escapeHtml(label), options);
+  return href ? anchor(href, escapeHtml(label), options) : escapeHtml(label);
 }
 
 function renderProjectLink(
@@ -536,7 +473,6 @@ function renderProjectLink(
   options: CosenseRenderOptions,
 ): string {
   const href = `https://scrapbox.io/${encodeURIComponent(project)}/${encodeURIComponent(title)}`;
-
   return anchor(href, escapeHtml(label), options);
 }
 
@@ -552,18 +488,18 @@ function renderMedia(
 
   const media =
     kind === "image"
-      ? `<img src="${escapeHtml(safe)}" alt="" loading="lazy" decoding="async" />`
+      ? imageElement(safe)
       : `<video src="${escapeHtml(safe)}" controls preload="metadata"></video>`;
-  const content = largeDecoration(media, large);
+  const content = large
+    ? `<span class="deco-*"><strong class="level-3">${media}</strong></span>`
+    : media;
   const href = link ? safeHref(link) : null;
 
   return href ? anchor(href, content, options) : content;
 }
 
-function largeDecoration(content: string, large: boolean | undefined): string {
-  return large
-    ? `<span class="deco-*"><strong class="level-3">${content}</strong></span>`
-    : content;
+function imageElement(src: string): string {
+  return `<img src="${escapeHtml(src)}" alt="" loading="lazy" decoding="async" />`;
 }
 
 function renderAudio(src: string, label: string | undefined): string {
@@ -576,9 +512,7 @@ function renderAudio(src: string, label: string | undefined): string {
 
 function renderEmbed(url: string, options: CosenseRenderOptions): string {
   const href = safeHref(url);
-  if (!href) return "";
-
-  return anchor(href, escapeHtml(url), options);
+  return href ? anchor(href, escapeHtml(url), options) : "";
 }
 
 function renderLocation(
@@ -589,9 +523,8 @@ function renderLocation(
 ): string {
   const query = `${latitude},${longitude}`;
   const href = `https://www.google.com/maps?q=${encodeURIComponent(query)}`;
-  const text = label || query;
 
-  return anchor(href, escapeHtml(text), options);
+  return anchor(href, escapeHtml(label || query), options);
 }
 
 /**
@@ -604,18 +537,10 @@ function renderLocation(
 function renderIcon(user: string, count: number, options: CosenseRenderOptions): string {
   const target = iconTarget(user, options.project);
   const src = target ? safeSrc(iconApiSrc(target.project, target.name)) : null;
-
-  if (!target || !src) {
-    return `<span class="icon">@${escapeHtml(user)}</span>`;
-  }
+  if (!target || !src) return `<span class="icon">@${escapeHtml(user)}</span>`;
 
   const href = `https://scrapbox.io/${encodeURIComponent(target.project)}/${encodeURIComponent(target.name)}`;
-  const images = Array.from(
-    { length: count },
-    () => `<img src="${escapeHtml(src)}" alt="" loading="lazy" decoding="async" />`,
-  ).join("");
-
-  return anchor(href, images, options, {
+  return anchor(href, imageElement(src).repeat(count), options, {
     before: ' class="icon"',
     after: ` aria-label="${escapeHtml(target.name)}"`,
   });
@@ -625,14 +550,10 @@ function iconTarget(
   user: string,
   project: string | undefined,
 ): { project: string; name: string } | undefined {
-  if (user.startsWith("/")) {
-    const rest = user.slice(1);
-    const slash = rest.indexOf("/");
-    if (slash <= 0 || slash === rest.length - 1) return undefined;
-    return { project: rest.slice(0, slash), name: rest.slice(slash + 1) };
-  }
+  if (!user.startsWith("/")) return project ? { project, name: user } : undefined;
 
-  return project ? { project, name: user } : undefined;
+  const [iconProject, iconName] = user.slice(1).split("/", 2);
+  return iconProject && iconName ? { project: iconProject, name: iconName } : undefined;
 }
 
 function iconApiSrc(project: string, name: string): string {
@@ -651,24 +572,19 @@ function renderDecoration(node: Decoration, options: CosenseRenderOptions): stri
   let html = renderInlines(node.children, options);
   const level = Math.min(node.sizeLevel + 1, 9);
 
-  // 内側から外側へ。太字が一番外に来る（Scrapbox と同じ）。
   if (node.strike) html = `<del>${html}</del>`;
   if (node.underline) html = `<u>${html}</u>`;
   if (node.italic) html = `<em>${html}</em>`;
-
   if (node.bold) {
-    html =
-      node.sizeLevel > 0
-        ? `<strong class="level-${level}">${html}</strong>`
-        : `<strong>${html}</strong>`;
+    html = `<strong${node.sizeLevel > 0 ? ` class="level-${level}"` : ""}>${html}</strong>`;
   } else if (node.sizeLevel > 0) {
     html = `<span class="level-${level}">${html}</span>`;
   }
 
   const classes = node.markers.map((marker) => `deco-${marker}`);
-  if (classes.length === 0) return html;
-
-  return `<span class="${escapeHtml(classes.join(" "))}">${html}</span>`;
+  return classes.length > 0
+    ? `<span class="${escapeHtml(classes.join(" "))}">${html}</span>`
+    : html;
 }
 
 /**
@@ -676,13 +592,9 @@ function renderDecoration(node: Decoration, options: CosenseRenderOptions): stri
  */
 export function collectCosenseUrlBlocks(source: string): string[][] {
   const page = getCosensePage(source);
-  const blocks: string[][] = [];
-
-  for (const block of page.children) {
-    if (block.type !== "line") continue;
+  return page.children.flatMap((block) => {
+    if (block.type !== "line") return [];
     const urls = standaloneLineUrls(block);
-    if (urls) blocks.push(urls);
-  }
-
-  return blocks;
+    return urls ? [urls] : [];
+  });
 }
