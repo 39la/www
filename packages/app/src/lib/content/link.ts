@@ -2,7 +2,8 @@
  * `.ln`（リンクページ）の読み取りと検証。
  *
  * `.ln` は「移動先の slug を 1 行だけ書いたファイル」で、その slug の
- * ページへ誘導するページになる。frontmatter もブラケットもパスも書かない。
+ * ページへ誘導するページになる。frontmatter（title / summary / visibility）は
+ * 書けるが、target は本文の 1 行だけ。ブラケットもパスも書かない。
  * HTTP のリダイレクトは返さない。静的配信では 200 しか返せないので、
  * 押して移動してもらう誘導ページとして描く。
  */
@@ -66,22 +67,27 @@ export function parseLinkTarget(source: string, sitePath: string): string {
   return slug.normalize("NFC");
 }
 
+/** 解決先のパスを返す。見つからなければ undefined。 */
+export type LinkResolver = (target: string) => string | undefined;
+
 /**
  * 移動先が実在するか、自分自身を指していないかを調べる。
  *
  * すべての問題を一度に返す。1 行ずつビルドを止めるより、まとめて直せるほうがいい。
- * slug は NFC に正規化済みの前提（`pageInfo().slug` と `parseLinkTarget` の戻り値）。
+ * 実際の解決は catalog に任せ、ここは `.ln` 固有の契約（自己リンク・1 ホップ）
+ * だけを見る。
  */
-export function findLinkProblems(links: readonly LinkRef[], slugs: ReadonlySet<string>): string[] {
+export function findLinkProblems(links: readonly LinkRef[], resolve: LinkResolver): string[] {
   const problems: string[] = [];
+  const normalize = (value: string): string => value.normalize("NFC").toLowerCase();
 
   for (const link of links) {
-    if (link.target === link.self) {
+    if (normalize(link.target) === normalize(link.self)) {
       problems.push(`自分自身を指しています: ${link.source} (${link.target})`);
       continue;
     }
 
-    if (!slugs.has(link.target)) {
+    if (!resolve(link.target)) {
       problems.push(`移動先のページがありません: ${link.source} → ${link.target}`);
     }
   }

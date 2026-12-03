@@ -245,8 +245,12 @@ function describeContent(
   file: LoadedFile,
 ): { data: Record<string, unknown>; body: string } {
   if (format === "link") {
+    const { data: frontmatter, body } = splitFrontmatter(contents, file.sitePath);
+    const target = parseLinkTarget(body, file.sitePath);
+    const section = sectionFrom(frontmatter) ?? file.section;
+
     return {
-      data: { target: parseLinkTarget(contents, file.sitePath), section: file.section },
+      data: { ...frontmatter, target, section },
       body: "",
     };
   }

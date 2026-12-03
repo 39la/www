@@ -112,3 +112,67 @@ function comparableUrl(value: string): string {
     return value.trim().replace(/\/+$/, "");
   }
 }
+
+const GENERIC_SEGMENTS = new Set([
+  "item",
+  "items",
+  "page",
+  "pages",
+  "article",
+  "articles",
+  "explore",
+  "result",
+  "results",
+  "share",
+  "app",
+  "index",
+  "home",
+  "en",
+  "ja",
+  "docs",
+  "doc",
+  "news",
+  "post",
+  "posts",
+  "p",
+  "watch",
+  "video",
+  "videos",
+]);
+
+/**
+ * OGP が無い URL から、カードのタイトルに使える最小限の文字列を作る。
+ *
+ * パス全体を連結すると `item` や `web / 2001... / https: / / ...` のような
+ * 意味のないタイトルになるので、最後の意味のあるセグメントだけを使う。
+ */
+export function fallbackTitle(url: URL): string {
+  const query = url.searchParams.get("q") ?? url.searchParams.get("search_query");
+  if (query && query.trim() && query.length <= 80) return query.trim();
+
+  let pathname = url.pathname;
+  try {
+    pathname = decodeURIComponent(pathname);
+  } catch {
+    pathname = url.pathname;
+  }
+
+  const segments = pathname.split("/").filter(Boolean);
+  const candidate = [...segments].reverse().find((segment) => {
+    const clean = segment.replace(/\.(?:html?|php|pdf|md|mdx|csn)$/iu, "");
+    if (!clean) return false;
+    if (/^\d+$/u.test(clean)) return false;
+    if (GENERIC_SEGMENTS.has(clean.toLowerCase())) return false;
+    if (/^[a-f0-9]{8,}$/iu.test(clean)) return false;
+    if (/^\d{4}-\d{2}-\d{2}$/u.test(clean)) return false;
+    return clean !== "https:" && clean !== "http:";
+  });
+
+  if (!candidate) return url.host;
+
+  const title = candidate
+    .replace(/\.(?:html?|php|pdf|md|mdx|csn)$/iu, "")
+    .replace(/[-_]+/gu, " ")
+    .trim();
+  return title.length >= 3 || /[^\u0020-\u007E]/u.test(title) ? title : url.host;
+}

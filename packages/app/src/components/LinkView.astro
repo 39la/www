@@ -14,5 +14,6 @@ const target = await resolveLinkTarget(entry);
 <LinkLayout
   descriptor={linkDescriptor(entry, target)}
   title={pageInfo(entry).title}
+  summary={entry.data.summary ?? pageInfo(target).summary}
   destination={pageInfo(target)}
 />

@@ -12,15 +12,7 @@
 
 @layer components {
   .link-preview {
-    position: fixed;
-    position-anchor: --link-preview;
-    inset: auto;
-    top: anchor(bottom);
-    /* リンクの左端に合わせつつ、右端が画面からはみ出さないところまで寄せる。 */
-    left: clamp(var(--space-3), anchor(left), calc(100% - var(--space-3) - 22rem));
     width: min(22rem, calc(100% - var(--space-3) * 2));
-    margin: 0;
-    margin-block-start: var(--space-2);
     padding: var(--space-3) calc(var(--space-3) + 1rem) var(--space-3) var(--space-3);
     border: 1px solid var(--box-border-color);
     background: var(--base);
@@ -29,15 +21,30 @@
     font-size: var(--font-size-xs);
     line-height: 1.5;
     text-wrap: pretty;
-    pointer-events: none;
-    position-try-fallbacks: flip-block, --preview-clamp;
+    pointer-events: auto;
 
-    &:popover-open {
-      display: block;
+    @supports (top: anchor(bottom)) {
+      position: fixed;
+      position-anchor: --link-preview;
+      inset: auto;
+      top: anchor(bottom);
+      /* リンクの左端に合わせつつ、右端が画面からはみ出さないところまで寄せる。 */
+      left: clamp(var(--space-3), anchor(left), calc(100% - var(--space-3) - 22rem));
+      margin: 0;
+      margin-block-start: var(--space-2);
+      position-try-fallbacks: flip-block, --preview-clamp;
+    }
+
+    @supports not (top: anchor(bottom)) {
+      display: none;
+
+      &:popover-open {
+        display: none;
+      }
     }
 
     &::after {
-      content: "→";
+      content: "→" / "";
       position: absolute;
       inset-block-start: var(--space-3);
       inset-inline-end: var(--space-3);
@@ -63,9 +70,5 @@
     --lines: 3;
     margin-block-start: 0.3em;
     color: var(--muted);
-
-    &[hidden] {
-      display: none;
-    }
   }
 }

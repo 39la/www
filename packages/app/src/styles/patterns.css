@@ -151,9 +151,6 @@ body > header {
 /* 枠だけの箱。面は塗らず、ホバーで反転する。 */
 .box {
   background: var(--box-bg, none);
-  /* transition:
-    background-color var(--duration, 0.2s) var(--ease, ease-out),
-    border-color var(--duration, 0.2s) var(--ease, ease-out); */
 }
 
 @media (hover: hover) {

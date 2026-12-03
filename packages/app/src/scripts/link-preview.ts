@@ -2,7 +2,6 @@ interface PreviewEntry {
   path: string;
   title: string;
   summary?: string;
-  source: string;
 }
 
 const DATA_URL = `${import.meta.env.BASE_URL}link-previews.json`;
@@ -25,12 +24,13 @@ function init(): void {
   panel.setAttribute("role", "tooltip");
   panel.append(titleNode, summaryNode);
   document.body.append(panel);
+  wireDescriptions();
 
   let previews: Promise<Map<string, PreviewEntry>> | undefined;
   let activeLink: HTMLAnchorElement | null = null;
-  let activeDescription: string | null = null;
   let pendingLink: HTMLAnchorElement | null = null;
   let hideTimer = 0;
+  let lastPointerType = "";
 
   function loadPreviews(): Promise<Map<string, PreviewEntry>> {
     previews ??= fetch(DATA_URL, { headers: { Accept: "application/json" } })
@@ -47,38 +47,43 @@ function init(): void {
     return previews;
   }
 
+  function isPreviewable(link: HTMLAnchorElement): boolean {
+    // 本文のリンクだけを対象にする。関連ページなど aside 側のリンクは除く。
+    if (!link.closest("article")) return false;
+    if (link.hasAttribute("download")) return false;
+    if (link.target && link.target !== "_self") return false;
+
+    const url = new URL(link.href, location.href);
+    if (url.origin !== location.origin) return false;
+    if (normalizePath(url.pathname) === normalizePath(location.pathname)) return false;
+
+    return true;
+  }
+
   function findLink(target: EventTarget | null): HTMLAnchorElement | null {
     if (!(target instanceof Element)) return null;
 
     const link = target.closest<HTMLAnchorElement>("a[href]");
-    if (!link) return null;
-    // 本文のリンクだけを対象にする。関連ページなど aside 側のリンクは除く。
-    if (!link.closest("article")) return null;
-    if (link.hasAttribute("download")) return null;
-    if (link.target && link.target !== "_self") return null;
+    return link && isPreviewable(link) ? link : null;
+  }
 
-    const url = new URL(link.href, location.href);
-    if (url.origin !== location.origin) return null;
-    if (normalizePath(url.pathname) === normalizePath(location.pathname)) return null;
+  function wireDescriptions(): void {
+    for (const link of document.querySelectorAll<HTMLAnchorElement>("article a[href]")) {
+      if (!isPreviewable(link)) continue;
 
-    return link;
+      const existing = link.getAttribute("aria-describedby");
+      if (existing?.split(/\s+/u).includes(PREVIEW_ID)) continue;
+      link.setAttribute("aria-describedby", existing ? `${existing} ${PREVIEW_ID}` : PREVIEW_ID);
+    }
   }
 
   function mark(link: HTMLAnchorElement): void {
-    activeDescription = link.getAttribute("aria-describedby");
-    link.setAttribute(
-      "aria-describedby",
-      activeDescription ? `${activeDescription} ${PREVIEW_ID}` : PREVIEW_ID,
-    );
     link.classList.add("is-preview-anchor");
     activeLink = link;
   }
 
   function unmark(link: HTMLAnchorElement): void {
-    if (activeDescription) link.setAttribute("aria-describedby", activeDescription);
-    else link.removeAttribute("aria-describedby");
     link.classList.remove("is-preview-anchor");
-    activeDescription = null;
     activeLink = null;
   }
 
@@ -128,6 +133,21 @@ function init(): void {
     if (!panel.matches(":popover-open")) panel.showPopover();
   }
 
+  panel.addEventListener("pointerenter", () => {
+    window.clearTimeout(hideTimer);
+  });
+  panel.addEventListener("pointerleave", scheduleHide);
+
+  document.addEventListener("pointerdown", (event) => {
+    lastPointerType = (event as PointerEvent).pointerType;
+  });
+
+  document.addEventListener("pointerup", () => {
+    window.setTimeout(() => {
+      lastPointerType = "";
+    }, 500);
+  });
+
   document.addEventListener("pointerover", (event) => {
     if ((event as PointerEvent).pointerType === "touch") return;
     const link = findLink(event.target);
@@ -144,6 +164,7 @@ function init(): void {
   });
 
   document.addEventListener("focusin", (event) => {
+    if (lastPointerType === "touch") return;
     const link = findLink(event.target);
     if (link) void show(link);
   });

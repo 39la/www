@@ -2,7 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { getContent, resolveContentPath, type ContentSource } from "../site/config";
 import { ingestLocalImage } from "../media/local";
-import { createIgnoreMatcher } from "./wiki-targets";
+import { createIgnoreMatcher } from "./content-ignore";
 
 const RELATIVE = /^[^/\s][^:]*$/i;
 const matchers = new Map<string, ReturnType<typeof createIgnoreMatcher>>();

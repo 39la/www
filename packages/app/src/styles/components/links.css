@@ -40,6 +40,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+
+    &::after {
+      content: " ↗" / "";
+    }
   }
 
   .link-card-title {
@@ -111,19 +115,41 @@
     }
   }
 
-  /* 赤リンクだけ色で示す。 */
+  @media print {
+    article a.link-card::after {
+      content: none;
+    }
+
+    figure.embed {
+      display: none;
+    }
+  }
+
+  /* 赤リンクは色だけに頼らず、休止時から点線下線を出す。 */
   article a.is-missing {
     color: var(--danger);
-    text-decoration-style: dotted;
+    text-decoration: underline dotted;
+    text-decoration-color: currentColor;
 
     &:hover {
-      text-decoration: underline dotted;
+      text-decoration-style: solid;
     }
   }
 
   @media (max-width: 36rem) {
     .link-card:has(.link-card-image) {
       grid-template-columns: minmax(0, 1fr) 5rem;
+    }
+  }
+
+  /* 狭い画面では画像を落として、タイトルと説明の幅を優先する。 */
+  @media (max-width: 30rem) {
+    .link-card:has(.link-card-image) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .link-card-image {
+      display: none;
     }
   }
 }

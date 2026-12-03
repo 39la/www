@@ -1,6 +1,6 @@
 import type { CollectionEntry } from "astro:content";
 import { getCollection } from "astro:content";
-import { contentFormats, getContent, type DuplicateMode } from "../site/config";
+import { contentFormats, getContent, resolveContentPath, type DuplicateMode } from "../site/config";
 import { cosenseImageUrls, cosensePlainText, cosenseTitle } from "@saqula/astro-cosense";
 import { displayText } from "@osdlc/markdown-link";
 import {
@@ -21,6 +21,9 @@ import { cosenseSyntax } from "@saqula/astro-cosense/fragments";
 import { markdownSyntax } from "@saqula/astro-visibility/markdown";
 import { contentVersion } from "./loader";
 import { findLinkProblems } from "./link";
+import { PageCatalog, type CatalogFormat, type CatalogPage } from "./catalog";
+import { extractMarkdownLinks } from "../links/extract";
+import { writeCatalogManifest } from "./catalog-manifest";
 import { stripBareUrls } from "./summary";
 import { routeSlug } from "../routing/slug";
 import { markdownTitle, resolveSlug, resolveTitle, type PageTitle } from "./naming";
@@ -29,6 +32,7 @@ import { absoluteUrl } from "../site";
 import { DEFAULT_VISIBILITY, normalizeVisibility, type Visibility } from "@saqula/astro-visibility";
 import type { PreviewMode } from "../dev/preview/contract";
 import { previewMode } from "../dev/preview/state";
+import path from "node:path";
 
 type MarkdownPageEntry = CollectionEntry<"pages">;
 type CosensePageEntry = CollectionEntry<"cosense">;
@@ -37,6 +41,9 @@ export type ContentPageEntry = MarkdownPageEntry | CosensePageEntry;
 export type PageEntry = ContentPageEntry | LinkPageEntry;
 
 let pagesCache: { version: number; mode: PreviewMode; promise: Promise<PageEntry[]> } | undefined;
+let catalogCache:
+  | { pages: PageEntry[]; mode: PreviewMode; catalog: PageCatalog<PageEntry> }
+  | undefined;
 
 /** 読み込まれているページをすべて取得する。 */
 export function getPages(): Promise<PageEntry[]> {
@@ -77,8 +84,109 @@ async function loadPages(): Promise<PageEntry[]> {
   );
 
   const kept = deduped.entries.filter((entry) => !dropped.has(entryPath(entry)));
-  assertLinkTargets(kept);
+  const catalog = createPageCatalog(kept);
+  assertLinkTargets(kept, catalog);
+  assertNoRawHtmlLinks(kept);
+  catalogCache = { pages: kept, mode: previewMode(), catalog };
+  try {
+    await writeCatalogManifest(catalog, previewMode());
+  } catch (error) {
+    console.warn("[content] catalog.json を書けませんでした", error);
+  }
+
   return kept;
+}
+
+/**
+ * ページ集合から、解決の唯一の索引を作る。
+ *
+ * filePath は app ルート基準、source 相対は loader と同じ source 設定から作る。
+ */
+export function createPageCatalog(entries: readonly PageEntry[]): PageCatalog<PageEntry> {
+  return new PageCatalog(
+    entries.map((entry) => {
+      const info = pageInfo(entry);
+      return {
+        id: entryPath(entry),
+        entry,
+        filePath: entryPath(entry),
+        slug: info.slug,
+        path: info.path,
+        title: info.title,
+        format: catalogFormat(info),
+        stems: catalogStems(entry),
+        visibility: info.visibility,
+      } satisfies CatalogPage<PageEntry>;
+    }),
+  );
+}
+
+/** 現在のページ集合に対する catalog。graph と PageView が共有する。 */
+export async function getPageCatalog(): Promise<PageCatalog<PageEntry>> {
+  const pages = await getPages();
+  const mode = previewMode();
+  if (catalogCache?.pages === pages && catalogCache.mode === mode) {
+    return catalogCache.catalog;
+  }
+
+  const catalog = createPageCatalog(pages);
+  catalogCache = { pages, mode, catalog };
+  return catalog;
+}
+
+function catalogFormat(info: PageInfo): CatalogFormat {
+  if (info.format === "cosense") return "cosense";
+  if (info.format === "link") return "link";
+  return info.extension === "mdx" ? "mdx" : "markdown";
+}
+
+function catalogStems(entry: PageEntry): string[] {
+  const stems = new Set<string>([fileStem(entry)]);
+  const filePath = entry.filePath;
+  if (!filePath) return [...stems];
+
+  const absolute = path.resolve(process.cwd(), filePath);
+  for (const source of getContent().sources) {
+    const relative = path.relative(resolveContentPath(source.dir), absolute);
+    if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) continue;
+    const posix = relative.split(path.sep).join("/");
+    stems.add(posix.replace(FILE_EXTENSION_RE, ""));
+  }
+
+  return [...stems];
+}
+
+/**
+ * `.md` の生 HTML `<a>` を禁止する。
+ *
+ * 生 HTML は hast の `<a>` にならず、外部属性もリンクグラフも適用されない。
+ * `.mdx` の JSX は mdast プラグインで link に戻すので対象外。
+ */
+function assertNoRawHtmlLinks(entries: readonly PageEntry[]): void {
+  const problems: string[] = [];
+
+  for (const entry of entries) {
+    const info = pageInfo(entry);
+    if (info.extension !== "md") continue;
+
+    const body = info.visibleBody;
+    if (!/<a\b/i.test(body)) continue;
+
+    for (const issue of extractMarkdownLinks(body, "markdown").issues) {
+      if (issue.kind === "raw-html") {
+        problems.push(`${entryPath(entry)}: ${issue.target}`);
+      }
+    }
+  }
+
+  if (problems.length > 0) {
+    throw new Error(
+      [
+        "[links] .md の生 HTML <a> は使えません。Markdown リンクに直してください。",
+        ...problems.map((problem) => `  - ${problem}`),
+      ].join("\n"),
+    );
+  }
 }
 
 /**
@@ -89,19 +197,20 @@ async function loadPages(): Promise<PageEntry[]> {
  * 配信対象でなければならない（隠れたページへの誘導は 404 になる）。
  * dev の all プレビューでは全ページが配信対象なので、全部を検証する。
  */
-function assertLinkTargets(entries: readonly PageEntry[]): void {
-  const buildable = entries.filter((entry) => pageInfo(entry).visibility.build);
-  const links = buildable.filter(isLinkPage);
+function assertLinkTargets(entries: readonly PageEntry[], catalog: PageCatalog<PageEntry>): void {
+  const links = entries.filter(isLinkPage).filter((entry) => pageInfo(entry).visibility.build);
   if (links.length === 0) return;
 
-  const slugs = new Set(buildable.map((entry) => pageInfo(entry).slug));
   const problems = findLinkProblems(
     links.map((entry) => ({
       source: entryPath(entry),
       self: pageInfo(entry).slug,
       target: entry.data.target,
     })),
-    slugs,
+    (target) => {
+      const resolution = catalog.resolve(target, "alias");
+      return resolution.kind === "page" ? resolution.page.path : undefined;
+    },
   );
 
   if (problems.length > 0) {
@@ -109,7 +218,7 @@ function assertLinkTargets(entries: readonly PageEntry[]): void {
       [
         "[content] .ln の移動先を解決できません",
         ...problems.map((problem) => `  - ${problem}`),
-        "  slug はファイル名（拡張子を除いたもの）です。パスやブラケットは書きません。",
+        "  slug はページの slug です（frontmatter の slug があればそれ）。パスやブラケットは書きません。",
       ].join("\n"),
     );
   }
@@ -355,7 +464,7 @@ function createPageInfo(entry: PageEntry, mode: PreviewMode): PageInfo {
           const body = getVisibleBody();
           const text = cosense ? cosensePlainText(body) : markdownPlainText(body);
           const cleaned = stripBareUrls(text);
-          summary = cleaned ? truncateExcerpt(cleaned) : undefined;
+          summary = cleaned && cleaned !== title.title ? truncateExcerpt(cleaned) : undefined;
         }
       }
       return summary;
@@ -443,16 +552,14 @@ export function isLinkPage(entry: PageEntry): entry is LinkPageEntry {
  */
 export async function resolveLinkTarget(entry: LinkPageEntry): Promise<PageEntry> {
   const target = entry.data.target;
-  const pages = await getPages();
-  const found = pages.find(
-    (page) => pageInfo(page).slug === target && pageInfo(page).visibility.build,
-  );
+  const catalog = await getPageCatalog();
+  const resolution = catalog.resolve(target, "alias");
 
-  if (!found) {
+  if (resolution.kind !== "page") {
     throw new Error(`.ln の移動先がありません: ${entryPath(entry)} → ${target}`);
   }
 
-  return found;
+  return resolution.page.entry;
 }
 
 /** raw 用の本文。隠れた範囲は `[redacted]` に置き換える。 */

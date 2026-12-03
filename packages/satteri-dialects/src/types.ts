@@ -53,12 +53,23 @@ export interface CalloutOptions {
   showTitle?: boolean;
 }
 
-export interface WikiLinkResolution {
-  /** 遷移先。サイト内のパスか絶対 URL。 */
-  href: string;
-  /** 画像埋め込みのときの解決先の種類。 */
-  kind?: "note" | "attachment";
-}
+export type WikiLinkResolution =
+  | {
+      /** 遷移先。サイト内のパスか絶対 URL。 */
+      href: string;
+      /** 画像埋め込みのときの解決先の種類。 */
+      kind?: "note" | "attachment";
+    }
+  | {
+      /** リンクにせずテキストにする（links: text）。 */
+      text: true;
+      label?: string;
+    }
+  | {
+      /** 赤リンクにする（links: missing / build: false）。 */
+      missing: true;
+      label?: string;
+    };
 
 export interface WikiLinkContext {
   target: string;

@@ -31,6 +31,8 @@ const pageFields = {
   /** loader が解決したページ可視性。 */
   visibility: visibilityInputSchema.optional(),
   sources: z.array(z.url()).optional(),
+  /** 静的に抽出できない MDX の JSX リンクを補う。 */
+  linkTargets: z.array(z.string()).optional(),
 };
 
 const pages = defineCollection({

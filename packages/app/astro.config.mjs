@@ -12,17 +12,22 @@ import { satteri } from "@astrojs/markdown-satteri";
 import { visibilityMdastPlugin } from "@saqula/astro-visibility/satteri";
 import { satteriDialects, satteriDialectsHast } from "@saqula/satteri-dialects";
 import { linkHandlingPlugins } from "./src/lib/links/markdown.ts";
-import { createWikiTargetIndex } from "./src/lib/links/wiki-targets.ts";
+import { staticJsxAnchorsPlugin } from "./src/lib/links/mdx-anchors.ts";
+import { createCatalogResolver } from "./src/lib/content/catalog-manifest.ts";
+import { ensureFilesystemCatalog } from "./src/lib/content/catalog-files.ts";
+import { isTypedRef } from "./src/lib/content/catalog.ts";
 import { createAttachmentIndex } from "./src/lib/links/attachments.ts";
 import { resolveContentImage } from "./src/lib/links/local-images.ts";
 import { ingestLocalImage } from "./src/lib/media/local.ts";
 import { softBreakMdastPlugin } from "./src/lib/markdown/softbreak.ts";
+import { codeBlockA11yPlugin } from "./src/lib/markdown/code-blocks.ts";
 
 const projectRoot = fileURLToPath(new URL(".", import.meta.url));
 
-// Obsidian の [[...]] を解決するためのファイル名索引。
-// content の追加・改名は config の再評価まで反映されない（dev では再起動）。
-const wikiTargets = createWikiTargetIndex();
+// Obsidian の [[...]] は、getPages() が書いた catalog.json を読んで解決する。
+// 索引を config 側で作り直さないので、可視性も重複も描画と同じ規則になる。
+await ensureFilesystemCatalog();
+const catalog = createCatalogResolver();
 const attachments = createAttachmentIndex();
 
 // dev では非表示区間を「削除」ではなく「属性付きで残す」。切り替え UI が
@@ -71,6 +76,7 @@ export default defineConfig({
       },
       mdastPlugins: [
         visibilityMdastPlugin({ markers: siteMarkers, markHidden: dev }),
+        staticJsxAnchorsPlugin(),
         satteriDialects({
           // `^[...]` のインライン脚注（Obsidian / Zenn）。
           footnotes: true,
@@ -84,8 +90,11 @@ export default defineConfig({
                 return href ? { href, kind: "attachment" } : undefined;
               }
 
-              const href = wikiTargets.resolve(target);
-              return href ? { href, kind: "note" } : undefined;
+              if (isTypedRef(target)) return undefined;
+              const resolution = catalog.resolve(target, "wiki");
+              if (!resolution || resolution.kind === "missing") return { missing: true };
+              if (resolution.kind === "text") return { text: true };
+              return { href: resolution.page.path, kind: "note" };
             },
           },
           localImages: {
@@ -96,7 +105,7 @@ export default defineConfig({
         }),
         softBreakMdastPlugin(),
       ],
-      hastPlugins: [...linkHandlingPlugins(siteUrl), satteriDialectsHast()],
+      hastPlugins: [...linkHandlingPlugins(siteUrl), satteriDialectsHast(), codeBlockA11yPlugin()],
     }),
     shikiConfig: { theme: "css-variables" },
   },

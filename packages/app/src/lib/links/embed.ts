@@ -8,7 +8,7 @@
  */
 
 import { isSameOrigin, normalizeUrl, parseWebUrl } from "./url";
-import { el, renderMarkupHtml, type MarkupElement } from "./markup";
+import { el, type MarkupElement } from "./markup";
 import { fetchTextWithCurl, fetchUrl } from "./network";
 
 export interface EmbedTarget {
@@ -60,8 +60,6 @@ const FETCH_HEADERS = {
 };
 
 /** `LINK_CARDS=off` では oEmbed / ページ解析に出ない。直接 URL を作れる埋め込みは動く。 */
-const OFFLINE = typeof process !== "undefined" && process.env.LINK_CARDS === "off";
-
 const youtube: EmbedDefinition = {
   name: "youtube",
   resolve(url) {
@@ -526,13 +524,6 @@ export const EMBED_PROVIDERS: readonly EmbedDefinition[] = [
   bandcamp,
 ];
 
-const asyncCache = new Map<string, EmbedInfo>();
-const asyncMisses = new Map<string, number>();
-const asyncPending = new Map<string, Promise<EmbedInfo | null>>();
-
-/** oEmbed の失敗を、この時間だけ再試行しない。dev で毎リクエスト叩かないため。 */
-const ASYNC_MISS_TTL = 10 * 60 * 1000;
-
 /** サイト外の URL が直接埋め込めるなら、iframe に必要な情報を返す。 */
 export function matchEmbed(href: string, siteUrl: string): EmbedInfo | null {
   const parsed = parseWebUrl(href, siteUrl);
@@ -552,77 +543,25 @@ export function matchEmbed(href: string, siteUrl: string): EmbedInfo | null {
 
 /**
  * oEmbed / ページ解析を含めて埋め込みを解決する。
- * Markdown はここを await し、Cosense は `prefetchEmbeds` の後に同期版を読む。
+ *
+ * キャッシュは持たない。取得・保存は service.ts が一元管理する。
+ * Markdown も Cosense も、prefetch 後に同じ service の結果を読む。
  */
-export async function resolveEmbed(href: string, siteUrl: string): Promise<EmbedInfo | null> {
-  if (OFFLINE) return matchEmbed(href, siteUrl);
-
+export async function resolveEmbedAsync(href: string, siteUrl: string): Promise<EmbedInfo | null> {
   const parsed = parseWebUrl(href, siteUrl);
   if (!parsed || isSameOrigin(parsed, siteUrl)) return null;
 
   const url = normalizeUrl(parsed);
   const key = url.href;
-
-  const cached = asyncCache.get(key);
-  if (cached) return cached;
-
-  const missAt = asyncMisses.get(key);
-  if (missAt && Date.now() - missAt < ASYNC_MISS_TTL) {
-    return matchEmbed(href, siteUrl);
-  }
-
-  const running = asyncPending.get(key);
-  if (running) return running;
-
   const context = embedContext(siteUrl);
-  const task = (async (): Promise<EmbedInfo | null> => {
-    for (const provider of EMBED_PROVIDERS) {
-      if (!provider.resolveAsync) continue;
-      const target = await provider.resolveAsync(url, context);
-      if (!target) continue;
 
-      const info = { ...target, provider: provider.name, href: key };
-      asyncCache.set(key, info);
-      return info;
-    }
-
-    asyncMisses.set(key, Date.now());
-    return matchEmbed(href, siteUrl);
-  })()
-    .catch(() => {
-      asyncMisses.set(key, Date.now());
-      return matchEmbed(href, siteUrl);
-    })
-    .finally(() => asyncPending.delete(key));
-
-  asyncPending.set(key, task);
-  return task;
-}
-
-/** すでに解決済みの埋め込み。Cosense の同期レンダリング用。 */
-export function matchEmbedCached(href: string, siteUrl: string): EmbedInfo | null {
-  const parsed = parseWebUrl(href, siteUrl);
-  if (!parsed || isSameOrigin(parsed, siteUrl)) return null;
-
-  const cached = asyncCache.get(normalizeUrl(parsed).href);
-  if (cached) return cached;
-
-  return matchEmbed(href, siteUrl);
-}
-
-/** ページ内の URL をまとめて解決する。Cosense は同期レンダリングの前にこれを await する。 */
-export async function prefetchEmbeds(hrefs: readonly string[], siteUrl: string): Promise<void> {
-  if (OFFLINE) return;
-
-  const keys = new Set<string>();
-  for (const href of hrefs) {
-    const parsed = parseWebUrl(href, siteUrl);
-    if (!parsed || isSameOrigin(parsed, siteUrl)) continue;
-
-    keys.add(normalizeUrl(parsed).href);
+  for (const provider of EMBED_PROVIDERS) {
+    if (!provider.resolveAsync) continue;
+    const target = await provider.resolveAsync(url, context);
+    if (target) return { ...target, provider: provider.name, href: key };
   }
 
-  await Promise.all([...keys].map((key) => resolveEmbed(key, siteUrl)));
+  return null;
 }
 
 /** 埋め込みのマークアップ。`figure > iframe` だけ。ラベルは付けない。 */
@@ -641,11 +580,6 @@ export function embedMarkup(info: EmbedInfo): MarkupElement {
       allowfullscreen: info.allowFullscreen ?? false,
     }),
   ]);
-}
-
-/** 埋め込みの HTML。 */
-export function renderEmbedHtml(info: EmbedInfo): string {
-  return renderMarkupHtml(embedMarkup(info));
 }
 
 function embedContext(siteUrl: string): EmbedContext {

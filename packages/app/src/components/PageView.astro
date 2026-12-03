@@ -2,16 +2,10 @@
 import { render } from "astro:content";
 import ContentLayout from "../layouts/ContentLayout.astro";
 import { collectCosenseUrlBlocks, renderCosense, type LinkResolution } from "@saqula/astro-cosense";
+import { extractMarkdownLinks } from "../lib/links/extract";
+import { getRelatedLinks, linkAttributes, prefetchLinks, renderUrlBlockSync } from "../lib/links";
 import {
-  getPageIndex,
-  getRelatedLinks,
-  linkAttributes,
-  prefetchCardMetadata,
-  prefetchEmbeds,
-  renderUrlBlockSync,
-} from "../lib/links";
-import {
-  getPages,
+  getPageCatalog,
   isCosensePage,
   pageDates,
   pageInfo,
@@ -26,36 +20,31 @@ interface Props {
 }
 
 const { entry } = Astro.props;
+const catalog = await getPageCatalog();
 
 let cosenseHtml: string | undefined;
 let Content: Awaited<ReturnType<typeof render>>["Content"] | undefined;
 let headings: Awaited<ReturnType<typeof render>>["headings"] = [];
 
+const body = pageInfo(entry).visibleBody;
+const urlBlocks = isCosensePage(entry)
+  ? collectCosenseUrlBlocks(body).flat()
+  : extractMarkdownLinks(
+      body,
+      pageInfo(entry).extension === "mdx" ? "mdx" : "markdown",
+    ).urlBlocks.flat();
+
+// Cosense は同期レンダリングなので、Markdown/Cosense とも描画前に取得を済ませる。
+await prefetchLinks(urlBlocks, SITE_URL);
+
 if (isCosensePage(entry)) {
-  const pages = await getPages();
-  const index = getPageIndex(pages);
-  const body = pageInfo(entry).visibleBody;
-
-  // Cosense は同期レンダリングなので、oEmbed と OGP を先にまとめて取得しておく。
-  const urls = collectCosenseUrlBlocks(body).flat();
-  await prefetchEmbeds(urls, SITE_URL);
-  await prefetchCardMetadata(urls, SITE_URL);
-
   const rendered = renderCosense(body, {
     project: getCosenseProject(),
     resolveLink: (title): LinkResolution | undefined => {
-      const target = index.find(title);
-      if (!target) return undefined;
-
-      const visibility = pageInfo(target).visibility;
-      if (visibility.links === "text") {
-        return { mode: "text" };
-      }
-      if (visibility.links === "resolve") {
-        return { mode: "link", href: pageInfo(target).path };
-      }
-
-      return undefined;
+      const resolution = catalog.resolve(title, "cosense");
+      if (!resolution || resolution.kind === "missing") return undefined;
+      if (resolution.kind === "text") return { mode: "text" };
+      return { mode: "link", href: resolution.page.path };
     },
     warn: import.meta.env.DEV ? (message) => console.warn(message) : undefined,
     linkAttributes: (href) => linkAttributes(href, SITE_URL),

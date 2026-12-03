@@ -43,7 +43,9 @@ const sections = [
               ) : (
                 section.title
               )}
-              <span class="label">{section.entries.length}</span>
+              <span class="label" aria-hidden="true">
+                {section.entries.length} 件
+              </span>
             </h2>
           </li>
           {section.entries.map((entry) => (

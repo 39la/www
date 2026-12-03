@@ -6,7 +6,8 @@
  */
 
 import { safeHref, safeSrc } from "@cosense-toolbox/parser/html";
-import { embedMarkup, matchEmbedCached, resolveEmbed } from "./embed";
+import { embedMarkup } from "./embed";
+import { resolveLink, resolveLinkSync, type LinkResolution } from "./service";
 import {
   el,
   renderMarkupHast,
@@ -14,8 +15,7 @@ import {
   type HastNode,
   type MarkupElement,
 } from "./markup";
-import { getCardMetadata, getCachedCardMetadata } from "./ogp";
-import { EXTERNAL_REL, EXTERNAL_TARGET, isExternalUrl, normalizeUrl } from "./url";
+import { EXTERNAL_REL, EXTERNAL_TARGET, fallbackTitle, isExternalUrl } from "./url";
 
 export interface CardView {
   href: string;
@@ -25,16 +25,7 @@ export interface CardView {
   site?: string;
 }
 
-/** URL だけのブロックをカード／埋め込みの HTML にする。外部 URL 以外が混ざれば undefined。 */
-export async function renderUrlBlock(
-  hrefs: readonly string[],
-  siteUrl: string,
-): Promise<string | undefined> {
-  const markup = await urlBlockMarkup(hrefs, siteUrl);
-  return markup ? renderMarkupHtml(markup) : undefined;
-}
-
-/** 同期版。OGP は PageView が `prefetchCardMetadata` で先に取っている前提。 */
+/** 同期版。PageView が `prefetchLinks` で先に取得している前提。 */
 export function renderUrlBlockSync(hrefs: readonly string[], siteUrl: string): string | undefined {
   const markup = urlBlockMarkupSync(hrefs, siteUrl);
   return markup ? renderMarkupHtml(markup) : undefined;
@@ -57,14 +48,9 @@ async function urlBlockMarkup(
 
   const parts: MarkupElement[] = [];
   for (const href of hrefs) {
-    const embed = await resolveEmbed(href, siteUrl);
-    if (embed) {
-      parts.push(embedMarkup(embed));
-      continue;
-    }
-
-    const card = cardMarkup(await getCardMetadata(href, siteUrl));
-    if (card) parts.push(card);
+    const resolved = await resolveLink(href, siteUrl);
+    const markup = renderResolution(resolved);
+    if (markup) parts.push(markup);
   }
 
   return wrap(parts);
@@ -75,17 +61,26 @@ function urlBlockMarkupSync(hrefs: readonly string[], siteUrl: string): MarkupEl
 
   const parts: MarkupElement[] = [];
   for (const href of hrefs) {
-    const embed = matchEmbedCached(href, siteUrl);
-    if (embed) {
-      parts.push(embedMarkup(embed));
-      continue;
-    }
-
-    const card = cardMarkup(getCachedCardMetadata(href, siteUrl) ?? { href });
-    if (card) parts.push(card);
+    const markup = renderResolution(resolveLinkSync(href, siteUrl));
+    if (markup) parts.push(markup);
   }
 
   return wrap(parts);
+}
+
+function renderResolution(resolved: LinkResolution): MarkupElement | null {
+  const content = resolved.content;
+  if (content.type === "embed") {
+    return embedMarkup({ ...content, href: resolved.key });
+  }
+
+  return cardMarkup({
+    href: resolved.href,
+    title: content.title,
+    description: content.description,
+    image: content.image,
+    site: content.site,
+  });
 }
 
 /** 1 枚のリンクカード。OGP が無くても URL から読める形にする。 */
@@ -100,11 +95,9 @@ export function cardMarkup(card: CardView): MarkupElement | null {
     return null;
   }
 
-  const normalized = normalizeUrl(url);
-  normalized.hash = url.hash;
-  const target = normalized.href;
+  const target = href;
   const site = clean(card.site) || url.host;
-  const title = clean(card.title) || pathTitle(url) || url.host;
+  const title = clean(card.title) || fallbackTitle(url);
   const description = clean(card.description);
   const image = card.image ? safeSrc(card.image) : null;
 
@@ -128,7 +121,6 @@ export function cardMarkup(card: CardView): MarkupElement | null {
         loading: "lazy",
         decoding: "async",
         referrerpolicy: "no-referrer",
-        sizes: "(min-width: 44rem) 7rem, 5rem",
       }),
     );
   }
@@ -143,22 +135,6 @@ export function cardMarkup(card: CardView): MarkupElement | null {
     },
     children,
   );
-}
-
-/** 1 枚のリンクカードを HTML にする。 */
-export function renderCardHtml(card: CardView): string {
-  const markup = cardMarkup(card);
-  return markup ? renderMarkupHtml(markup) : "";
-}
-
-function pathTitle(url: URL): string {
-  try {
-    return decodeURIComponent(url.pathname)
-      .replace(/^\/+|\/+$/g, "")
-      .replaceAll("/", " / ");
-  } catch {
-    return url.pathname.replace(/^\/+|\/+$/g, "").replaceAll("/", " / ");
-  }
 }
 
 function clean(value: string | undefined): string {

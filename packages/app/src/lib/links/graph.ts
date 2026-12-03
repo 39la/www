@@ -1,72 +1,20 @@
 import { collectLinks } from "@cosense-toolbox/parser/utils";
-import { ATTACHMENT_EXTENSIONS, bodyLinksSpanned } from "@osdlc/markdown-link";
-import { marked, walkTokens } from "marked";
 import { buildPageGraph, type PageGraph, type PageGraphNode } from "@saqula/astro-pagegraph";
-import { getPages, isCosensePage, isLinkPage, pageInfo, type PageEntry } from "../content/pages";
+import {
+  createPageCatalog,
+  getPages,
+  isCosensePage,
+  isLinkPage,
+  pageInfo,
+  type PageEntry,
+} from "../content/pages";
 import { getCosensePage } from "@saqula/astro-cosense";
-import { SITE_URL } from "../site";
+import { extractMarkdownLinks } from "./extract";
 import { isGraph } from "../site/visibility";
 import type { PreviewMode } from "../dev/preview/contract";
 import { previewMode } from "../dev/preview/state";
 
-export interface PageIndex {
-  find(title: string): PageEntry | undefined;
-}
-
 const titleCollator = new Intl.Collator("ja");
-
-/**
- * getPages() が返す配列は version ごとに同じなので、配列 + モードをキーに使い回す。
- * 索引の中身（build で絞るか）がモードで変わるため、モードを分ける。
- */
-const indexes = new WeakMap<PageEntry[], Map<PreviewMode, PageIndex>>();
-
-export function getPageIndex(pages: PageEntry[]): PageIndex {
-  const mode = previewMode();
-  let modes = indexes.get(pages);
-  if (!modes) {
-    modes = new Map();
-    indexes.set(pages, modes);
-  }
-
-  let index = modes.get(mode);
-  if (!index) {
-    index = createPageIndex(pages);
-    modes.set(mode, index);
-  }
-  return index;
-}
-
-function createPageIndex(pages: PageEntry[]): PageIndex {
-  const targets = new Map<string, PageEntry>();
-
-  for (const page of pages) {
-    if (!pageInfo(page).visibility.build) continue;
-
-    addKey(targets, pageInfo(page).title.toLowerCase(), page);
-    addKey(targets, pageInfo(page).slug.toLowerCase(), page);
-  }
-
-  return {
-    find(title) {
-      return targets.get(title.toLowerCase());
-    },
-  };
-}
-
-function addKey(targets: Map<string, PageEntry>, key: string, page: PageEntry): void {
-  const existing = targets.get(key);
-  if (existing && existing !== page) {
-    console.warn(
-      `[content] タイトルまたは slug が重複しています: ${key} (${pageLabel(existing)} と ${pageLabel(page)})`,
-    );
-  }
-  targets.set(key, page);
-}
-
-function pageLabel(page: PageEntry): string {
-  return page.filePath ?? page.id;
-}
 
 export type LinkGraphNode = PageGraphNode<PageEntry>;
 export type LinkGraph = PageGraph<PageEntry>;
@@ -168,17 +116,15 @@ function linkNodeId(entry: PageEntry): string {
 
 function buildLinkGraph(pages: PageEntry[]): LinkGraph {
   // `.ln` は本文を持たない誘導ページなので、グラフのノードにも辺にもしない。
-  // ここで外しておくと、タイトル索引やパス索引からも自然に消える。
   const contentPages = pages.filter((page) => !isLinkPage(page));
+  const catalog = createPageCatalog(contentPages);
   const buildPages = contentPages.filter((page) => pageInfo(page).visibility.build);
   const graphPages = buildPages.filter((page) => isGraph(pageInfo(page).visibility));
-  const pageIndex = getPageIndex(contentPages);
-  const pathIndex = createPathIndex(buildPages);
 
   const inputs = graphPages.map((page) => ({
     id: linkNodeId(page),
     entry: page,
-    links: collectTargets(page, pageIndex, pathIndex).map(linkNodeId),
+    links: collectTargets(page, catalog).map(linkNodeId),
   }));
 
   return buildPageGraph(inputs, {
@@ -188,117 +134,42 @@ function buildLinkGraph(pages: PageEntry[]): LinkGraph {
 
 function collectTargets(
   source: PageEntry,
-  pageIndex: PageIndex,
-  pathIndex: PathIndex,
+  catalog: ReturnType<typeof createPageCatalog>,
 ): PageEntry[] {
   const body = pageInfo(source).visibleBody;
+  const targets: PageEntry[] = [];
 
   if (isCosensePage(source)) {
-    return collectLinks(getCosensePage(body))
-      .map((target) => pageIndex.find(target))
-      .filter((entry): entry is PageEntry => Boolean(entry));
+    for (const target of collectLinks(getCosensePage(body))) {
+      const resolution = catalog.resolve(target, "cosense");
+      if (resolution.kind === "page" && !isLinkPage(resolution.page.entry)) {
+        targets.push(resolution.page.entry);
+      }
+    }
+  } else {
+    const format = pageInfo(source).extension === "mdx" ? "mdx" : "markdown";
+    for (const edge of extractMarkdownLinks(body, format).edges) {
+      const resolution = catalog.resolve(
+        edge.kind === "wiki" ? edge.target : (edge.href ?? edge.target),
+        edge.kind === "wiki" ? "wiki" : "href",
+      );
+      if (resolution.kind === "page" && !isLinkPage(resolution.page.entry)) {
+        targets.push(resolution.page.entry);
+      }
+    }
+
+    for (const target of source.data.linkTargets ?? []) {
+      const resolution = catalog.resolve(target, "href");
+      if (resolution.kind === "page" && !isLinkPage(resolution.page.entry)) {
+        targets.push(resolution.page.entry);
+      }
+    }
   }
 
-  const wiki = collectWikiTargets(body)
-    .map((target) => pageIndex.find(target) ?? pathIndex.find(source, `/${target}/`))
-    .filter((entry): entry is PageEntry => Boolean(entry));
-
-  const hrefs = collectMarkdownHrefs(body, pageLabel(source))
-    .map((href) => pathIndex.find(source, href))
-    .filter((entry): entry is PageEntry => Boolean(entry));
-
   const seen = new Set<PageEntry>();
-  return [...wiki, ...hrefs].filter((entry) => {
+  return targets.filter((entry) => {
     if (seen.has(entry)) return false;
     seen.add(entry);
     return true;
   });
-}
-
-const ATTACHMENTS = new Set(ATTACHMENT_EXTENSIONS);
-
-/**
- * Obsidian の `[[...]]` / `![[...]]` から、ページとして解決すべき target を拾う。
- *
- * 添付ファイルへの embed は除外する。`chatgpt:` のような typed ref は
- * ページ索引に無いので、この後の解決で落ちる。
- */
-function collectWikiTargets(body: string): string[] {
-  const targets = new Set<string>();
-
-  for (const link of bodyLinksSpanned(body)) {
-    if (link.kind === "markdown") continue;
-
-    const target = normalizeWikiTarget(link.target);
-    if (!target) continue;
-
-    const extension = target.split(".").at(-1)?.toLowerCase();
-    if (extension && ATTACHMENTS.has(extension)) continue;
-
-    targets.add(target);
-  }
-
-  return [...targets];
-}
-
-function normalizeWikiTarget(target: string): string {
-  return target
-    .trim()
-    .replace(/^\.\//u, "")
-    .replace(/^\/+/u, "")
-    .replace(/\.(?:md|mdx|csn)$/iu, "")
-    .normalize("NFC");
-}
-
-function collectMarkdownHrefs(body: string, label: string): string[] {
-  const hrefs: string[] = [];
-
-  try {
-    void walkTokens(marked.lexer(body), (token) => {
-      if (token.type === "link") hrefs.push(token.href);
-    });
-  } catch (error) {
-    throw new Error(`Markdown のリンクを解析できません: ${label}`, { cause: error });
-  }
-
-  return hrefs;
-}
-
-interface PathIndex {
-  find(source: PageEntry, href: string): PageEntry | undefined;
-}
-
-const SITE_ORIGIN = new URL(SITE_URL).origin;
-
-function createPathIndex(pages: PageEntry[]): PathIndex {
-  const paths = new Map<string, PageEntry>();
-
-  for (const page of pages) {
-    const raw = pageInfo(page).path;
-    const encoded = new URL(raw, SITE_URL).pathname;
-
-    for (const path of [raw, encoded]) {
-      paths.set(normalizePath(path), page);
-    }
-  }
-
-  return {
-    find(source, href) {
-      if (!href || href.startsWith("#") || href.startsWith("?") || href.startsWith("[[")) {
-        return undefined;
-      }
-
-      try {
-        const url = new URL(href, new URL(pageInfo(source).path, SITE_URL));
-        if (url.origin !== SITE_ORIGIN) return undefined;
-        return paths.get(normalizePath(url.pathname));
-      } catch {
-        return undefined;
-      }
-    },
-  };
-}
-
-function normalizePath(path: string): string {
-  return path === "/" ? "/" : path.replace(/\/+$/, "");
 }

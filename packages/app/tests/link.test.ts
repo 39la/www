@@ -41,20 +41,23 @@ describe("parseLinkTarget", () => {
 });
 
 describe("findLinkProblems", () => {
-  const slugs = new Set(["foo", "bar"]);
+  const resolve = (target: string): string | undefined =>
+    ["foo", "bar"].includes(target) ? `/${target}/` : undefined;
 
   test("移動先が実在すれば空", () => {
-    expect(findLinkProblems([{ source: "old.ln", self: "old", target: "foo" }], slugs)).toEqual([]);
+    expect(findLinkProblems([{ source: "old.ln", self: "old", target: "foo" }], resolve)).toEqual(
+      [],
+    );
   });
 
   test("移動先が無い", () => {
-    const problems = findLinkProblems([{ source: "old.ln", self: "old", target: "nope" }], slugs);
+    const problems = findLinkProblems([{ source: "old.ln", self: "old", target: "nope" }], resolve);
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain("nope");
   });
 
   test("自分自身を指す", () => {
-    const problems = findLinkProblems([{ source: "foo.ln", self: "foo", target: "foo" }], slugs);
+    const problems = findLinkProblems([{ source: "foo.ln", self: "foo", target: "foo" }], resolve);
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain("自分自身");
   });
@@ -65,7 +68,7 @@ describe("findLinkProblems", () => {
         { source: "a.ln", self: "a", target: "nope" },
         { source: "b.ln", self: "b", target: "b" },
       ],
-      slugs,
+      resolve,
     );
     expect(problems).toHaveLength(2);
   });

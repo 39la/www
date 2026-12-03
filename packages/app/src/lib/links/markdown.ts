@@ -4,7 +4,7 @@
  * - すべての `<a>` に、サイト共通の外部リンク属性を付ける
  * - URL だけの段落を、Cosense と同じカード／埋め込みに置き換える
  *
- * Cosense のレンダラは `renderUrlBlock` を直接呼ぶ。判定と HTML は共通で、
+ * Cosense のレンダラは `renderUrlBlockSync` を直接呼ぶ。判定と HTML は共通で、
  * 構文木から「URL だけのブロック」を拾う部分だけが形式ごとに違う。
  */
 

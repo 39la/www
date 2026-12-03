@@ -29,8 +29,13 @@ export function transformWikiLink(
   const resolution = options.resolve(parsed.target, wiki);
   const label = parsed.alias || parsed.target;
 
-  if (resolution) {
+  if (resolution && "href" in resolution) {
     context.setField(node, "url", resolution.href);
+    return;
+  }
+
+  if (resolution && "text" in resolution) {
+    context.replaceNode(node, text(resolution.label ?? label));
     return;
   }
 
@@ -67,8 +72,11 @@ export function transformWikiImage(
   const resolution = options.resolve(parsed.target, wiki);
   const label = parsed.alias && !parsed.size ? parsed.alias : parsed.target;
 
-  if (!resolution) {
-    context.replaceNode(node, text(label));
+  if (!resolution || !("href" in resolution)) {
+    context.replaceNode(
+      node,
+      text(resolution && "label" in resolution ? (resolution.label ?? label) : label),
+    );
     return;
   }
 

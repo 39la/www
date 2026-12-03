@@ -6,7 +6,6 @@ interface PreviewEntry {
   path: string;
   title: string;
   summary: string;
-  source: string;
 }
 
 const normalizePath = (path: string): string => path.replace(/\/+$/, "") || "/";
@@ -27,13 +26,13 @@ export const GET: APIRoute = async () => {
       path,
       title: info.title,
       summary: info.summary ?? "",
-      source: info.section,
     });
   }
 
   return new Response(JSON.stringify([...entries.values()]), {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "public, max-age=3600",
     },
   });
 };

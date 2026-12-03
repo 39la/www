@@ -26,7 +26,7 @@
     "@takumi-rs/core": "^2.20.0",
     "astro": "^7.4.5",
     "ignore": "^7.0.16",
-    "marked": "^18.2.0",
+    "satteri": "^0.11.6",
     "takumi-js": "^2.20.0",
     "tinyglobby": "^0.2.17",
     "yaml": "^2.9.1"

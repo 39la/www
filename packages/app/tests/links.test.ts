@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { collectCosenseUrlBlocks } from "@saqula/astro-cosense";
-import { renderCardHtml, renderUrlBlockSync } from "../src/lib/links/card";
-import { matchEmbed, renderEmbedHtml } from "../src/lib/links/embed";
+import { cardMarkup, renderUrlBlockSync } from "../src/lib/links/card";
+import { embedMarkup, matchEmbed } from "../src/lib/links/embed";
+import { renderMarkupHtml } from "../src/lib/links/markup";
 import { linkHandlingPlugins, urlOnlyParagraph } from "../src/lib/links/markdown";
 import { parseCardMetadata } from "../src/lib/links/ogp";
 import { linkAttributes, normalizeUrl } from "../src/lib/links/url";
@@ -134,15 +135,17 @@ describe("matchEmbed", () => {
   });
 });
 
-describe("renderEmbedHtml", () => {
+describe("embedMarkup", () => {
   test("lazy iframe を出し、開くラベルは付けない", () => {
-    const html = renderEmbedHtml({
-      provider: "youtube",
-      href: "https://www.youtube.com/watch?v=abc",
-      src: "https://www.youtube-nocookie.com/embed/abc",
-      title: "YouTube の動画",
-      ratio: "16 / 9",
-    });
+    const html = renderMarkupHtml(
+      embedMarkup({
+        provider: "youtube",
+        href: "https://www.youtube.com/watch?v=abc",
+        src: "https://www.youtube-nocookie.com/embed/abc",
+        title: "YouTube の動画",
+        ratio: "16 / 9",
+      }),
+    );
 
     expect(html).toContain('<figure class="embed" data-provider="youtube"');
     expect(html).toContain('loading="lazy"');
@@ -180,7 +183,7 @@ describe("parseCardMetadata", () => {
 
   test("タイトルが無ければ URL から作る", () => {
     const meta = parseCardMetadata("<html></html>", "https://example.com/posts/hello-world");
-    expect(meta.title).toBe("posts / hello-world");
+    expect(meta.title).toBe("hello world");
   });
 
   test("属性値の中の > でタグを切らない", () => {
@@ -192,14 +195,16 @@ describe("parseCardMetadata", () => {
   });
 });
 
-describe("renderCardHtml", () => {
+describe("cardMarkup", () => {
   test("外部属性を付け、テキストをエスケープする", () => {
-    const html = renderCardHtml({
-      href: "https://example.com/a?b=1&c=2",
-      title: "<script>alert(1)</script>",
-      description: "desc",
-      site: "Example",
-    });
+    const html = renderMarkupHtml(
+      cardMarkup({
+        href: "https://example.com/a?b=1&c=2",
+        title: "<script>alert(1)</script>",
+        description: "desc",
+        site: "Example",
+      })!,
+    );
 
     expect(html).toContain('target="_blank"');
     expect(html).toContain('rel="noopener noreferrer"');

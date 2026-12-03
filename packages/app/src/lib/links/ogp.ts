@@ -1,134 +1,61 @@
 /**
- * 外部リンクカードの OGP 取得とキャッシュ。
+ * 外部リンクカードの OGP 取得。
  *
- * ビルド時にだけネットワークへ出る。取得できなくてもビルドは止めず、
- * URL から作ったタイトルだけのカードにフォールバックする。
- * 結果は `.cache/links/<version>/<hash>.json` に置き、同じ URL は一度しか取りに行かない。
+ * キャッシュは持たない。取得・保存は service.ts が一元管理する。
+ * 取得できなくてもビルドは止めず、URL から作ったカードにフォールバックする。
  */
 
-import { createHash } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import path from "node:path";
-import { matchEmbedCached } from "./embed";
-import { fetchUrl } from "./network";
-import { isSameOrigin, normalizedUrlOf } from "./url";
+import { fetchTextWithCurl, fetchUrl } from "./network";
+import { fallbackTitle } from "./url";
 
-export interface CardMetadata {
-  /** 正規化済みの URL。 */
-  href: string;
-  title: string;
-  description: string;
-  image: string | null;
-  site: string;
-  /** 0 は取得できなかったフォールバック。 */
-  fetchedAt: number;
-}
-
-interface ParsedMetadata {
+export interface ParsedMetadata {
   title: string;
   description: string;
   image: string | null;
   site: string;
 }
 
-const CACHE_VERSION = "v1";
-const CACHE_ROOT = path.join(process.cwd(), ".cache", "links", CACHE_VERSION);
-const CACHE_TTL = 30 * 24 * 60 * 60 * 1000;
 const MAX_BODY_BYTES = 512 * 1024;
 const FETCH_TIMEOUT = 8_000;
-const CONCURRENCY = 8;
+const FETCH_HEADERS = {
+  accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+  "accept-language": "ja,en;q=0.8",
+  "user-agent":
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+};
 
-/** `LINK_CARDS=off` でネットワークに出ず、URL だけのカードにする。 */
-const DISABLED = process.env.LINK_CARDS === "off";
+/** OGP を取得する。challenge / 非 HTML / 失敗は null。 */
+export async function fetchCardMetadata(key: string): Promise<ParsedMetadata | null> {
+  try {
+    const response = await fetchUrl(key, {
+      redirect: "follow",
+      signal: AbortSignal.timeout(FETCH_TIMEOUT),
+      headers: FETCH_HEADERS,
+    });
 
-const memory = new Map<string, CardMetadata>();
-const misses = new Map<string, { metadata: CardMetadata; at: number }>();
-const pending = new Map<string, Promise<CardMetadata>>();
+    if (!response.ok) return null;
 
-/** 取得に失敗した URL を、この時間だけ再試行しない。dev で毎リクエスト叩かないため。 */
-const MISS_TTL = 10 * 60 * 1000;
+    const contentType = response.headers.get("content-type") ?? "";
+    if (contentType && !/html/i.test(contentType)) return null;
 
-let active = 0;
-const queue: (() => void)[] = [];
+    let html = await readBody(response);
+    if (!html) return null;
 
-/** サイト外 URL の OGP を返す。取得できなければ URL から作った値。 */
-export async function getCardMetadata(href: string, siteUrl: string): Promise<CardMetadata> {
-  const url = normalizedUrlOf(href, siteUrl);
-  if (!url || isSameOrigin(url, siteUrl)) return fallbackMetadata(url?.href ?? href);
-
-  const key = url.href;
-  const cached = memory.get(key);
-  if (cached) return cached;
-
-  const miss = misses.get(key);
-  if (miss && Date.now() - miss.at < MISS_TTL) return miss.metadata;
-
-  const running = pending.get(key);
-  if (running) return running;
-
-  const task = (async (): Promise<CardMetadata> => {
-    const disk = await readCache(key);
-    if (disk && !isStale(disk)) {
-      memory.set(key, disk);
-      return disk;
+    let finalUrl = response.url || key;
+    if (isChallengeHtml(html)) {
+      const retried = await fetchTextWithCurl(key, {
+        headers: FETCH_HEADERS,
+        timeoutMs: FETCH_TIMEOUT,
+      });
+      if (!retried || isChallengeHtml(retried)) return null;
+      html = retried;
+      finalUrl = key;
     }
 
-    if (DISABLED) {
-      // オフラインでも、キャッシュがあればそれを使う。古くてもネットワークには出ない。
-      if (disk) {
-        memory.set(key, disk);
-        return disk;
-      }
-
-      const fallback = fallbackMetadata(key);
-      misses.set(key, { metadata: fallback, at: Date.now() });
-      return fallback;
-    }
-
-    const fetched = await fetchMetadata(key);
-    if (fetched) {
-      await writeCache(key, fetched);
-      memory.set(key, fetched);
-      return fetched;
-    }
-
-    if (disk) {
-      memory.set(key, disk);
-      return disk;
-    }
-
-    const fallback = fallbackMetadata(key);
-    misses.set(key, { metadata: fallback, at: Date.now() });
-    return fallback;
-  })()
-    .catch(() => fallbackMetadata(key))
-    .finally(() => pending.delete(key));
-
-  pending.set(key, task);
-  return task;
-}
-
-/** すでに取得済みのメタデータ。Cosense の同期レンダリング用。 */
-export function getCachedCardMetadata(href: string, siteUrl: string): CardMetadata | undefined {
-  const url = normalizedUrlOf(href, siteUrl);
-  if (!url) return undefined;
-  return memory.get(url.href) ?? misses.get(url.href)?.metadata;
-}
-
-/** ページ内の URL をまとめて取得する。埋め込み対象は OGP が不要なので飛ばす。 */
-export async function prefetchCardMetadata(
-  hrefs: readonly string[],
-  siteUrl: string,
-): Promise<void> {
-  const keys = new Set<string>();
-  for (const href of hrefs) {
-    const url = normalizedUrlOf(href, siteUrl);
-    if (!url || isSameOrigin(url, siteUrl)) continue;
-    if (matchEmbedCached(url.href, siteUrl)) continue;
-    keys.add(url.href);
+    return parseCardMetadata(html, finalUrl);
+  } catch {
+    return null;
   }
-
-  await Promise.all([...keys].map((key) => getCardMetadata(key, siteUrl)));
 }
 
 /** HTML から OGP を抜く。テストできるように取得とは分けている。 */
@@ -146,12 +73,17 @@ export function parseCardMetadata(html: string, finalUrl: string): ParsedMetadat
   const host = url?.host ?? finalUrl;
 
   const rawTitle = clean(pick(meta, "og:title", "twitter:title") ?? titleTag(html));
-  const title = rawTitle && !isChallengeTitle(rawTitle) ? rawTitle : url ? titleFromUrl(url) : host;
+  const candidateTitle = rawTitle && !isChallengeTitle(rawTitle) ? rawTitle : "";
+  const title = /^https?:\/\//iu.test(candidateTitle)
+    ? url
+      ? fallbackTitle(url)
+      : host
+    : candidateTitle || (url ? fallbackTitle(url) : host);
   const description = limit(
     clean(pick(meta, "og:description", "twitter:description", "description")),
     400,
   );
-  const image = resolveImage(
+  const resolvedImage = resolveImage(
     pick(
       meta,
       "og:image:secure_url",
@@ -162,62 +94,11 @@ export function parseCardMetadata(html: string, finalUrl: string): ParsedMetadat
     ),
     finalUrl,
   );
-  const site = clean(pick(meta, "og:site_name")) || host;
+  const image = resolvedImage && resolvedImage !== finalUrl ? resolvedImage : null;
+  const rawSite = clean(pick(meta, "og:site_name")) || host;
+  const site = /^https?:\/\//iu.test(rawSite) ? host : rawSite;
 
   return { title: limit(title, 200), description, image, site };
-}
-
-function fetchMetadata(key: string): Promise<CardMetadata | null> {
-  return withLimit(async () => {
-    try {
-      const response = await fetchUrl(key, {
-        redirect: "follow",
-        signal: AbortSignal.timeout(FETCH_TIMEOUT),
-        headers: {
-          accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
-          "accept-language": "ja,en;q=0.8",
-          "user-agent":
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
-        },
-      });
-
-      if (!response.ok) return null;
-
-      const contentType = response.headers.get("content-type") ?? "";
-      if (contentType && !/html/i.test(contentType)) return null;
-
-      const html = await readBody(response);
-      if (!html) return null;
-
-      const parsed = parseCardMetadata(html, response.url || key);
-      return { href: key, ...parsed, fetchedAt: Date.now() };
-    } catch {
-      return null;
-    }
-  });
-}
-
-function fallbackMetadata(key: string): CardMetadata {
-  const url = safeUrl(key);
-  return {
-    href: key,
-    title: url ? titleFromUrl(url) : key,
-    description: "",
-    image: null,
-    site: url?.host ?? key,
-    fetchedAt: 0,
-  };
-}
-
-function titleFromUrl(url: URL): string {
-  let pathname = url.pathname;
-  try {
-    pathname = decodeURIComponent(pathname);
-  } catch {
-    // 壊れたパーセントエンコーディングはそのまま使う。
-  }
-
-  return pathname.replace(/^\/+|\/+$/g, "").replaceAll("/", " / ") || url.host;
 }
 
 function clean(value: string | undefined): string {
@@ -228,8 +109,11 @@ function clean(value: string | undefined): string {
     .trim();
 }
 
+const graphemes = new Intl.Segmenter("ja", { granularity: "grapheme" });
+
 function limit(value: string, length: number): string {
-  return value.length > length ? `${value.slice(0, length - 1)}…` : value;
+  const segments = [...graphemes.segment(value)].map((segment) => segment.segment);
+  return segments.length > length ? `${segments.slice(0, length - 1).join("")}…` : value;
 }
 
 function pick(meta: Map<string, string>, ...keys: string[]): string | undefined {
@@ -238,6 +122,12 @@ function pick(meta: Map<string, string>, ...keys: string[]): string | undefined 
     if (value) return value;
   }
   return undefined;
+}
+
+function isChallengeHtml(html: string): boolean {
+  const title = titleTag(html);
+  if (title && isChallengeTitle(clean(title))) return true;
+  return /(?:cf-chl-|challenge-platform|__cf_chl|cf_chl_opt)/i.test(html);
 }
 
 /** Cloudflare などのチャレンジページをタイトルにしない。 */
@@ -305,6 +195,8 @@ const NAMED_ENTITIES: Record<string, string> = {
   ldquo: "“",
   rdquo: "”",
   middot: "·",
+  raquo: "»",
+  laquo: "«",
   times: "×",
   copy: "©",
   reg: "®",
@@ -375,51 +267,4 @@ function decodeHtmlBytes(buffer: Uint8Array, contentType: string | null): string
   } catch {
     return new TextDecoder().decode(buffer);
   }
-}
-
-async function withLimit<T>(task: () => Promise<T>): Promise<T> {
-  if (active >= CONCURRENCY) {
-    await new Promise<void>((resolve) => queue.push(resolve));
-  }
-
-  active += 1;
-  try {
-    return await task();
-  } finally {
-    active -= 1;
-    queue.shift()?.();
-  }
-}
-
-function cacheFile(key: string): string {
-  const hash = createHash("sha256").update(key).digest("hex").slice(0, 32);
-  return path.join(CACHE_ROOT, `${hash}.json`);
-}
-
-async function readCache(key: string): Promise<CardMetadata | undefined> {
-  try {
-    const raw = await readFile(cacheFile(key), "utf8");
-    const value = JSON.parse(raw) as CardMetadata;
-    if (value.href !== key || typeof value.title !== "string") return undefined;
-    return value;
-  } catch {
-    return undefined;
-  }
-}
-
-async function writeCache(key: string, metadata: CardMetadata): Promise<void> {
-  const file = cacheFile(key);
-  const temporary = `${file}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
-
-  try {
-    await mkdir(CACHE_ROOT, { recursive: true });
-    await writeFile(temporary, JSON.stringify(metadata), "utf8");
-    await rename(temporary, file);
-  } catch {
-    // キャッシュに書けなくてもビルドは続ける。
-  }
-}
-
-function isStale(metadata: CardMetadata): boolean {
-  return metadata.fetchedAt > 0 && Date.now() - metadata.fetchedAt > CACHE_TTL;
 }
