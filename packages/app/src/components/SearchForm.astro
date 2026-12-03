@@ -1,12 +1,17 @@
 <search>
   <form action="/" method="get">
+    <label class="sr-only" for="site-search">
+      ページを検索
+    </label>
     <input
+      id="site-search"
       type="search"
       name="q"
       placeholder="ページを検索"
-      aria-label="ページを検索"
       autocomplete="off"
       autocapitalize="none"
+      autocorrect="off"
+      spellcheck="false"
       enterkeyhint="search"
     />
     <button type="submit" aria-label="検索">

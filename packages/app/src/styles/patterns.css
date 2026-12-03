@@ -15,6 +15,7 @@
   --control-bg: var(--surface-muted);
   --control-hover-bg: var(--surface-muted);
   --control-hover-border: transparent;
+  --control-text-size: max(1rem, 1em);
 
   --label-color: var(--muted);
   --label-size: var(--font-size-label);
@@ -103,6 +104,11 @@ body > header {
   border: var(--control-border, 1px solid transparent);
   background-color: var(--control-bg, var(--surface-muted));
   color: var(--control-color, var(--ink));
+}
+
+:where(input, select, textarea) {
+  font: inherit;
+  font-size: var(--control-text-size);
 }
 
 /* カードグリッド。`.card-grid` を構造フックとして使う。 */
