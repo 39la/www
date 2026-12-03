@@ -61,6 +61,15 @@
       font-size: var(--font-size-xs);
       font-variant-numeric: tabular-nums;
     }
+
+    & > .card-grid > li {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 10rem;
+
+      @media (max-width: 44rem) {
+        contain-intrinsic-size: auto 8rem;
+      }
+    }
   }
 
   /* ランダム順は並べ替えが終わるまで一覧を見せない。属性はページの inline script が
