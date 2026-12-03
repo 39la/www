@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import subsetFont from "subset-font";
+import subsetFont, { type SubsetFontOptions } from "subset-font";
 import { glob } from "tinyglobby";
 import { listContentFiles } from "../src/lib/content/files";
 import { getSite } from "../src/lib/site/config";
@@ -434,13 +434,9 @@ async function generateFamily(plan: FamilyPlan, groups: Group[]): Promise<Face[]
       const options = {
         targetFormat: "woff2",
         ...(source.axes ? { variationAxes: source.axes } : {}),
-      };
+      } satisfies SubsetFontOptions;
       const subset = Buffer.from(
-        await subsetFont(
-          buffer,
-          String.fromCodePoint(...group.codepoints),
-          options as Parameters<typeof subsetFont>[2],
-        ),
+        await subsetFont(buffer, String.fromCodePoint(...group.codepoints), options),
       );
       const file = `${plan.slug}-${source.label}-${group.name}.${sha256(subset).slice(0, 8)}.woff2`;
 

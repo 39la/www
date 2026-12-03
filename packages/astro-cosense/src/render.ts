@@ -602,7 +602,9 @@ function renderVideo(
 }
 
 function largeDecoration(content: string, large: boolean | undefined): string {
-  return large ? `<span class="deco-*"><strong class="level-3">${content}</strong></span>` : content;
+  return large
+    ? `<span class="deco-*"><strong class="level-3">${content}</strong></span>`
+    : content;
 }
 
 function renderAudio(src: string, label: string | undefined): string {

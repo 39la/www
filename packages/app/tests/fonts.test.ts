@@ -7,7 +7,7 @@ import {
   toUnicodeRange,
   type FamilyPlan,
   type Page,
-} from "../scripts/fonts.ts";
+} from "../scripts/fonts";
 
 function page(id: string, body: number[], display = body): Page {
   return { id, body: new Set(body), display: new Set(display) };
