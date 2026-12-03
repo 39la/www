@@ -7,7 +7,7 @@ import { contentSourceDirs, getOutDir, getSite } from "./src/lib/site/config.ts"
 import { siteMarkers } from "./src/lib/site/visibility.ts";
 import { clientScripts } from "./src/lib/client/integration.ts";
 import { devPreview } from "./src/lib/dev/preview/integration.ts";
-import { media } from "./src/lib/media/integration.ts";
+import { media } from "./src/lib/media/index.ts";
 import { satteri } from "@astrojs/markdown-satteri";
 import { visibilityMdastPlugin } from "@saqula/content/satteri";
 import { satteriDialects, satteriDialectsHast } from "@saqula/satteri-dialects";
@@ -16,7 +16,7 @@ import { staticJsxAnchorsPlugin } from "./src/lib/links/mdx-anchors.ts";
 import { createCatalogResolver } from "./src/lib/content/catalog-manifest.ts";
 import { ensureFilesystemCatalog } from "./src/lib/content/catalog-files.ts";
 import { isTypedRef } from "./src/lib/content/catalog.ts";
-import { createContentImageIndex } from "./src/lib/links/images.ts";
+import { createContentImageIndex } from "./src/lib/media/store.ts";
 import { softBreakMdastPlugin } from "./src/lib/markdown/softbreak.ts";
 import { codeBlockA11yPlugin } from "./src/lib/markdown/code-blocks.ts";
 

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { detectImageType } from "../packages/app/src/lib/media/type";
+import { detectImageType } from "../packages/app/src/lib/media/store";
 
 const contentDir = path.join(process.cwd(), "content");
 const mediaDir = path.join(contentDir, "_media");
