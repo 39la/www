@@ -1,7 +1,3 @@
-@view-transition {
-  navigation: auto;
-}
-
 body > header {
   view-transition-name: topbar;
 }
@@ -10,8 +6,28 @@ main {
   view-transition-name: content;
 }
 
-::view-transition-group(*) {
-  animation: none;
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-group(*) {
+    animation: none;
+  }
+
+  ::view-transition-old(content) {
+    animation: 180ms ease both fade-out;
+  }
+
+  ::view-transition-new(content) {
+    animation: 220ms ease both fade-in;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
 }
 
 @keyframes fade-out {
@@ -20,16 +36,8 @@ main {
   }
 }
 
-::view-transition-old(content) {
-  animation: 180ms ease both fade-out;
-}
-
 @keyframes fade-in {
   from {
     opacity: 0;
   }
-}
-
-::view-transition-new(content) {
-  animation: 220ms ease both fade-in;
 }
