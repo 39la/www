@@ -19,9 +19,7 @@ const PIPELINE_VERSION = "v5";
 
 export type GlyphSet = "body" | "display";
 
-interface VariationAxes {
-  [axis: string]: { min: number; max: number; default: number };
-}
+type VariationAxes = Record<string, { min: number; max: number; default: number }>;
 
 interface FontSource {
   label: string;
@@ -54,21 +52,9 @@ export interface Group {
   codepoints: number[];
 }
 
-interface Face {
-  group: Group;
-  file: string;
-  weight: string;
-}
-
-interface FamilyState {
-  hash: string;
-  faces: Face[];
-}
-
-interface Manifest {
-  version: string;
-  families: Record<string, FamilyState>;
-}
+type Face = { group: Group; file: string; weight: string };
+type FamilyState = { hash: string; faces: Face[] };
+type Manifest = { version: string; families: Record<string, FamilyState> };
 
 const CORE_RANGES: [number, number][] = [
   [0x20, 0x7e],
@@ -85,6 +71,19 @@ const EXTRA_RANGES: [number, number][] = [
   [0x2100, 0x27bf],
 ];
 
+const googleFont =
+  (dir: string) =>
+  (label: string, weight: string, file: string, axes?: VariationAxes): FontSource => ({
+    label,
+    weight,
+    file,
+    url: `https://raw.githubusercontent.com/google/fonts/main/ofl/${dir}/${encodeURI(file)}`,
+    axes,
+  });
+
+const minchoSource = googleFont("shipporiminchob1");
+const displaySource = googleFont("mplus1");
+
 const FAMILIES: FamilyPlan[] = [
   {
     key: "mincho",
@@ -96,18 +95,8 @@ const FAMILIES: FamilyPlan[] = [
     extraCommon: [],
     licenses: ["OFL.txt"],
     sources: [
-      {
-        label: "400",
-        weight: "400",
-        file: "ShipporiMinchoB1-Regular.ttf",
-        url: "https://raw.githubusercontent.com/google/fonts/main/ofl/shipporiminchob1/ShipporiMinchoB1-Regular.ttf",
-      },
-      {
-        label: "700",
-        weight: "700",
-        file: "ShipporiMinchoB1-Bold.ttf",
-        url: "https://raw.githubusercontent.com/google/fonts/main/ofl/shipporiminchob1/ShipporiMinchoB1-Bold.ttf",
-      },
+      minchoSource("400", "400", "ShipporiMinchoB1-Regular.ttf"),
+      minchoSource("700", "700", "ShipporiMinchoB1-Bold.ttf"),
     ],
   },
   {
@@ -120,13 +109,9 @@ const FAMILIES: FamilyPlan[] = [
     extraCommon: [0x00a9, 0x2197],
     licenses: ["OFL-MPLUS1.txt"],
     sources: [
-      {
-        label: "400-700",
-        weight: "400 700",
-        file: "MPLUS1[wght].ttf",
-        url: "https://raw.githubusercontent.com/google/fonts/main/ofl/mplus1/MPLUS1%5Bwght%5D.ttf",
-        axes: { wght: { min: 400, max: 700, default: 700 } },
-      },
+      displaySource("400-700", "400 700", "MPLUS1[wght].ttf", {
+        wght: { min: 400, max: 700, default: 700 },
+      }),
     ],
   },
 ];
@@ -157,32 +142,41 @@ function addCore(target: Set<number>): void {
   }
 }
 
+function codepointsOf(text: string): Set<number> {
+  const codepoints = new Set<number>();
+  for (const ch of text) {
+    const cp = ch.codePointAt(0);
+    if (cp !== undefined) codepoints.add(cp);
+  }
+  return codepoints;
+}
+
 export function collectDisplayText(text: string, file: string, display: Set<number>): void {
   const add = (value: string): void => {
-    for (const ch of value) {
-      const cp = ch.codePointAt(0);
-      if (cp !== undefined) display.add(cp);
-    }
+    for (const cp of codepointsOf(value)) display.add(cp);
+  };
+  const addMatches = (pattern: RegExp): void => {
+    for (const match of text.matchAll(pattern)) add(match[1]!);
   };
 
   add(path.basename(file).replace(/\.(?:md|mdx|csn|ln)$/i, ""));
 
   const frontmatter = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
   const title = frontmatter?.[1].match(/^title:\s*["']?(.+?)["']?\s*$/m);
-  if (title) add(title[1]);
+  if (title) add(title[1]!);
 
-  for (const match of text.matchAll(/^#{1,6}\s+(.+)$/gm)) add(match[1]);
+  addMatches(/^#{1,6}\s+(.+)$/gm);
+  addMatches(/^:::\s*(\S+)/gm);
+  addMatches(/^\s*\[\*{1,6}\s+([^\]]+)\]/gm);
   for (const match of text.matchAll(/^>\s*\[!([^\]]+)\]\s*(.*)$/gm)) {
-    add(match[1]);
-    add(match[2]);
+    if (match[1]) add(match[1]);
+    add(match[2]!);
   }
-  for (const match of text.matchAll(/^:::\s*(\S+)/gm)) add(match[1]);
-  for (const match of text.matchAll(/^\s*\[\*{1,6}\s+([^\]]+)\]/gm)) add(match[1]);
 
   const lines = text.split(/\r?\n/);
   for (let index = 0; index < lines.length - 1; index++) {
-    const row = lines[index];
-    const rule = lines[index + 1];
+    const row = lines[index]!;
+    const rule = lines[index + 1]!;
     if (
       /^\s*\|.*\|\s*$/.test(row) &&
       /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(rule)
@@ -214,9 +208,8 @@ async function collectUiChars(): Promise<Set<number>> {
       .replace(/\/\*[\s\S]*?\*\//g, " ")
       .replace(/<!--[\s\S]*?-->/g, " ")
       .replace(/\/\/[^\n]*/g, " ");
-    for (const ch of source) {
-      const cp = ch.codePointAt(0);
-      if (cp !== undefined && cp > 0x7f) chars.add(cp);
+    for (const cp of codepointsOf(source)) {
+      if (cp > 0x7f) chars.add(cp);
     }
   }
 
@@ -228,25 +221,20 @@ async function collect(): Promise<{ pages: Page[]; uiChars: Set<number>; files: 
 
   for (const file of await listContentFiles(["markdown", "cosense", "link"])) {
     const text = await readFile(file.absolutePath, "utf8");
-    const body = new Set<number>();
-    for (const ch of text) {
-      const cp = ch.codePointAt(0);
-      if (cp !== undefined) body.add(cp);
-    }
-
     const display = new Set<number>();
     collectDisplayText(text, file.absolutePath, display);
-    pages.push({ id: `${file.sourceName}/${file.relativePath}`, body, display });
+    pages.push({
+      id: `${file.sourceName}/${file.relativePath}`,
+      body: codepointsOf(text),
+      display,
+    });
   }
 
   pages.sort((a, b) => a.id.localeCompare(b.id));
 
   const uiChars = await collectUiChars();
   const site = getSite();
-  for (const ch of `${site.name} ${site.description ?? ""}`) {
-    const cp = ch.codePointAt(0);
-    if (cp !== undefined) uiChars.add(cp);
-  }
+  for (const cp of codepointsOf(`${site.name} ${site.description ?? ""}`)) uiChars.add(cp);
 
   return { pages, uiChars, files: pages.length };
 }
@@ -265,15 +253,13 @@ export function bucketize(
   count: number,
 ): Group[] {
   const ordered = [...pages].sort((a, b) => a.id.localeCompare(b.id));
-  const buckets: Set<number>[] = Array.from({ length: count }, () => new Set());
-  const byDf = [...rest].sort((a, b) => (df.get(b) ?? 0) - (df.get(a) ?? 0) || a - b);
+  const buckets = Array.from({ length: count }, () => new Set<number>());
   const bucketOf = new Map(ordered.map((page) => [page.id, pageBucket(page.id, count)]));
 
-  for (const cp of byDf) {
+  for (const cp of [...rest].sort((a, b) => (df.get(b) ?? 0) - (df.get(a) ?? 0) || a - b)) {
     const votes = new Map<number, number>();
     for (const page of ordered) {
-      const chars = glyphs === "body" ? page.body : page.display;
-      if (!chars.has(cp)) continue;
+      if (!(glyphs === "body" ? page.body : page.display).has(cp)) continue;
       const bucket = bucketOf.get(page.id)!;
       votes.set(bucket, (votes.get(bucket) ?? 0) + 1);
     }
@@ -281,17 +267,17 @@ export function bucketize(
     let best = 0;
     let bestVotes = -1;
     for (const [bucket, value] of votes) {
-      const smaller = buckets[bucket].size < buckets[best].size;
+      const size = buckets[bucket]!.size;
+      const bestSize = buckets[best]!.size;
       if (
         value > bestVotes ||
-        (value === bestVotes &&
-          (smaller || (buckets[bucket].size === buckets[best].size && bucket < best)))
+        (value === bestVotes && (size < bestSize || (size === bestSize && bucket < best)))
       ) {
         best = bucket;
         bestVotes = value;
       }
     }
-    buckets[best].add(cp);
+    buckets[best]!.add(cp);
   }
 
   return buckets
@@ -302,30 +288,22 @@ export function bucketize(
     .filter((group) => group.codepoints.length > 0);
 }
 
-export function planFamily(
-  plan: FamilyPlan,
-  pages: Page[],
-  uiChars: Set<number>,
-  siteChars: Set<number>,
-): Group[] {
+export function planFamily(plan: FamilyPlan, pages: Page[], uiChars: Set<number>): Group[] {
   const ordered = [...pages].sort((a, b) => a.id.localeCompare(b.id));
   const df = new Map<number, number>();
 
   for (const page of ordered) {
-    const chars = plan.glyphs === "body" ? page.body : page.display;
-    for (const cp of chars) df.set(cp, (df.get(cp) ?? 0) + 1);
+    for (const cp of plan.glyphs === "body" ? page.body : page.display) {
+      df.set(cp, (df.get(cp) ?? 0) + 1);
+    }
   }
 
   const common = new Set<number>();
   const rest = new Set<number>();
   addCore(common);
   for (const cp of plan.extraCommon) common.add(cp);
-  if (plan.glyphs === "display") {
-    for (const cp of siteChars) common.add(cp);
-  }
 
   const eligible = plan.glyphs === "body" ? isCjk : () => true;
-
   for (const cp of df.keys()) {
     if (isCore(cp)) common.add(cp);
     else if ((df.get(cp) ?? 0) >= plan.commonMinPages) common.add(cp);
@@ -343,29 +321,20 @@ export function planFamily(
 }
 
 export function toUnicodeRange(codepoints: number[]): string {
-  if (codepoints.length === 0) return "";
-
   const sorted = [...codepoints].sort((a, b) => a - b);
+  if (sorted.length === 0) return "";
+
   const hex = (cp: number): string => cp.toString(16).toUpperCase().padStart(4, "0");
-  const runs: string[] = [];
-  let start = sorted[0];
-  let prev = start;
-
-  const push = (): void => {
-    runs.push(start === prev ? `U+${hex(start)}` : `U+${hex(start)}-${hex(prev)}`);
-  };
-
-  for (const cp of sorted.slice(1)) {
-    if (cp === prev + 1) {
-      prev = cp;
-      continue;
-    }
-    push();
-    start = cp;
-    prev = cp;
+  const runs: [number, number][] = [];
+  for (const cp of sorted) {
+    const last = runs.at(-1);
+    if (last && cp === last[1] + 1) last[1] = cp;
+    else runs.push([cp, cp]);
   }
-  push();
-  return runs.join(", ");
+
+  return runs
+    .map(([from, to]) => (from === to ? `U+${hex(from)}` : `U+${hex(from)}-${hex(to)}`))
+    .join(", ");
 }
 
 async function ensureSource(file: string, url: string): Promise<string> {
@@ -383,17 +352,19 @@ async function ensureSource(file: string, url: string): Promise<string> {
 }
 
 function familyHash(plan: FamilyPlan, groups: Group[]): string {
+  const { key, family, slug, glyphs, buckets, commonMinPages, extraCommon, sources } = plan;
+
   return sha256(
     JSON.stringify({
       version: PIPELINE_VERSION,
-      key: plan.key,
-      family: plan.family,
-      slug: plan.slug,
-      glyphs: plan.glyphs,
-      buckets: plan.buckets,
-      commonMinPages: plan.commonMinPages,
-      extraCommon: plan.extraCommon,
-      sources: plan.sources,
+      key,
+      family,
+      slug,
+      glyphs,
+      buckets,
+      commonMinPages,
+      extraCommon,
+      sources,
       groups,
     }),
   ).slice(0, 16);
@@ -469,20 +440,13 @@ export async function generate(check = false): Promise<boolean> {
   process.chdir(packageDir);
 
   const { pages, uiChars, files } = await collect();
-  const site = getSite();
-  const siteChars = new Set<number>();
-  for (const ch of `${site.name} ${site.description ?? ""}`) {
-    const cp = ch.codePointAt(0);
-    if (cp !== undefined) siteChars.add(cp);
-  }
-
   const manifest = await readManifest();
   const outputs: { plan: FamilyPlan; faces: Face[] }[] = [];
   const states: Record<string, FamilyState> = {};
   let stale = !existsSync(cssPath);
 
   for (const plan of FAMILIES) {
-    const groups = planFamily(plan, pages, uiChars, siteChars);
+    const groups = planFamily(plan, pages, uiChars);
     const hash = familyHash(plan, groups);
     const previous = manifest.families[plan.key];
 

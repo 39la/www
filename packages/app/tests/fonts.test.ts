@@ -85,7 +85,7 @@ describe("planFamily", () => {
   ];
 
   test("よく出る字は common、残りは buckets", () => {
-    const groups = planFamily(plan, pages, new Set(), new Set());
+    const groups = planFamily(plan, pages, new Set());
     const common = groups.find((group) => group.name === "common")!;
 
     expect(common.codepoints).toContain(0x41);
@@ -99,14 +99,14 @@ describe("planFamily", () => {
   });
 
   test("common と buckets は重複しない", () => {
-    const groups = planFamily(plan, pages, new Set(), new Set());
+    const groups = planFamily(plan, pages, new Set());
     const all = codepointsOf(groups);
     expect(new Set(all).size).toBe(all.length);
   });
 
   test("ページの順序が変わっても同じ結果", () => {
-    const a = planFamily(plan, pages, new Set(), new Set());
-    const b = planFamily(plan, [...pages].reverse(), new Set(), new Set());
+    const a = planFamily(plan, pages, new Set());
+    const b = planFamily(plan, [...pages].reverse(), new Set());
     expect(a).toEqual(b);
   });
 });
@@ -131,7 +131,7 @@ describe("planFamily (display)", () => {
   ];
 
   test("非CJKもbucketに入り、UI文字はcommon", () => {
-    const groups = planFamily(plan, pages, new Set([0x3053]), new Set());
+    const groups = planFamily(plan, pages, new Set([0x3053]));
     const common = groups.find((group) => group.name === "common")!;
     const buckets = groups.filter((group) => group.name !== "common");
 
