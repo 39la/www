@@ -169,7 +169,33 @@ describe("rewriteHtmlImages", () => {
     expect(result.html).toContain('height="225"');
     expect(result.html).toContain('data-original="/media/abc.png"');
     expect(result.html).toContain('data-source="https://example.com/abc.png"');
+    expect(result.html).toContain('<a data-viewer href="/media/abc.png"><picture>');
+    expect(result.html).toContain("</picture></a>");
     expect([...result.used]).toContain("/media/abc.png");
+  });
+
+  test("変種が無いローカル画像も原本リンクで包む", async () => {
+    const withOriginal = async (src: string) =>
+      src === "/media/abc.png" ? { src: "/media/abc.png", original: "/media/abc.png" } : { src };
+
+    const result = await rewriteHtmlImages('<img src="/media/abc.png" alt="">', withOriginal);
+
+    expect(result.html).toBe(
+      '<a data-viewer href="/media/abc.png"><img src="/media/abc.png" alt="" data-original="/media/abc.png" loading="lazy" decoding="async"></a>',
+    );
+  });
+
+  test("リンクの中の画像は包まない", async () => {
+    const withOriginal = async (src: string) =>
+      src === "/media/abc.png" ? { src: "/media/abc.png", original: "/media/abc.png" } : { src };
+
+    const result = await rewriteHtmlImages(
+      '<p><a href="https://example.com"><img src="/media/abc.png" alt=""></a></p>',
+      withOriginal,
+    );
+
+    expect(result.html).not.toContain("data-viewer");
+    expect(result.html).toContain('<a href="https://example.com">');
   });
 
   test("カード画像にはカード用の sizes を使う", async () => {

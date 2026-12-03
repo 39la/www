@@ -7,7 +7,7 @@ function ensureDialog(): HTMLDialogElement {
 
   const element = document.createElement("dialog");
   element.className = "image-viewer";
-  element.setAttribute("aria-label", "画像を拡大");
+  element.setAttribute("closedby", "any");
 
   const image = document.createElement("img");
   image.decoding = "async";
@@ -22,12 +22,31 @@ function ensureDialog(): HTMLDialogElement {
   close.type = "button";
   close.className = "image-viewer-close";
   close.textContent = "閉じる";
+  close.autofocus = true;
   close.addEventListener("click", () => element.close());
 
   element.append(image, caption, close);
-  element.addEventListener("click", (event) => {
-    if (event.target === element) element.close();
-  });
+
+  if (!("closedBy" in HTMLDialogElement.prototype)) {
+    const outside = (event: PointerEvent): boolean => {
+      const rect = element.getBoundingClientRect();
+      return (
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom
+      );
+    };
+
+    let pressedOutside = false;
+    element.addEventListener("pointerdown", (event) => {
+      pressedOutside = outside(event);
+    });
+    element.addEventListener("pointerup", (event) => {
+      if (pressedOutside && outside(event)) element.close();
+    });
+  }
+
   element.addEventListener("close", () => {
     image.removeAttribute("src");
     caption.textContent = "";
@@ -51,6 +70,8 @@ function openViewer(image: HTMLImageElement): void {
   const caption = figure?.querySelector("figcaption")?.textContent?.trim();
   const label = caption || image.alt;
 
+  element.setAttribute("aria-label", label ? `画像: ${label}` : "画像を拡大");
+
   dialogCaption.replaceChildren();
   if (label) dialogCaption.append(label);
 
@@ -73,10 +94,11 @@ function openViewer(image: HTMLImageElement): void {
 document.addEventListener("click", (event) => {
   if (!(event.target instanceof Element)) return;
 
-  const image = event.target.closest<HTMLImageElement>("img[data-original]");
-  if (!image) return;
+  const trigger = event.target.closest<HTMLAnchorElement>("a[data-viewer]");
+  if (!trigger) return;
 
-  if (image.closest("a[href]") && !event.altKey) return;
+  const image = trigger.querySelector<HTMLImageElement>("img[data-original]");
+  if (!image) return;
 
   event.preventDefault();
   openViewer(image);

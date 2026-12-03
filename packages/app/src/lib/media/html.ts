@@ -95,8 +95,10 @@ export async function rewriteHtmlImages(
   let index = 0;
   const used = new Set<string>();
   const rewritten = masked.value.replace(IMG_TAG, () => {
+    const match = matches[index];
     const tag = tags[index]!;
     const isFirst = index === firstContent;
+    const linked = insideLink(masked.value, match?.index ?? -1);
     index += 1;
 
     const src = imageSource(tag);
@@ -117,7 +119,7 @@ export async function rewriteHtmlImages(
     collectSrcset(result.srcset, used);
     for (const source of result.sources ?? []) collectSrcset(source.srcset, used);
 
-    return pictureMarkup(tag, result, isFirst);
+    return pictureMarkup(tag, result, isFirst, linked);
   });
 
   return { html: masked.restore(rewritten), used };
@@ -193,7 +195,12 @@ function collectSrcset(srcset: string | undefined, used: Set<string>): void {
 }
 
 /** src を差し替え、寸法と srcset を足す。変種があれば `picture` で包む。 */
-function pictureMarkup(tag: string, image: ResolvedImage, isFirst: boolean): string {
+function pictureMarkup(
+  tag: string,
+  image: ResolvedImage,
+  isFirst: boolean,
+  linked: boolean,
+): string {
   const sizes = sizesForTag(tag);
   let next = tag.replace(SRC_ATTRIBUTE, `src="${escapeAttribute(image.src)}"`);
 
@@ -209,16 +216,21 @@ function pictureMarkup(tag: string, image: ResolvedImage, isFirst: boolean): str
   }
   next = applyLoading(insertAttributes(next, attributes), isFirst);
 
-  if (!image.sources?.length) return next;
+  let markup = next;
+  if (image.sources?.length) {
+    const sources = image.sources
+      .map(
+        (source) =>
+          `<source type="${source.type}" srcset="${escapeAttribute(source.srcset)}" sizes="${sizes}">`,
+      )
+      .join("");
 
-  const sources = image.sources
-    .map(
-      (source) =>
-        `<source type="${source.type}" srcset="${escapeAttribute(source.srcset)}" sizes="${sizes}">`,
-    )
-    .join("");
+    markup = `<picture>${sources}${next}</picture>`;
+  }
 
-  return `<picture>${sources}${next}</picture>`;
+  if (!image.original || linked) return markup;
+
+  return `<a data-viewer href="${escapeAttribute(image.original)}">${markup}</a>`;
 }
 
 function sizesForTag(tag: string): string {
@@ -281,6 +293,20 @@ function firstContentImage(matches: readonly RegExpMatchArray[], html: string): 
     const index = match.index ?? -1;
     return index > start && (end < 0 || index < end);
   });
+}
+
+function insideLink(html: string, index: number): boolean {
+  if (index < 0) return false;
+
+  const links = /<a\b[^>]*>|<\/a>/gi;
+  let depth = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = links.exec(html)) !== null && match.index < index) {
+    depth = Math.max(0, depth + (match[0].startsWith("</") ? -1 : 1));
+  }
+
+  return depth > 0;
 }
 
 /** 既にある属性は触らず、閉じタグの直前に足す。 */
