@@ -45,6 +45,13 @@ const IMAGE_FALLBACK_SCRIPT = `addEventListener("error", (event) => { const targ
     {client.enabled && client.imageFallback && (
       <script is:inline set:html={IMAGE_FALLBACK_SCRIPT} />
     )}
+    <link rel="expect" href="#main" blocking="render" />
+    <script
+      type="speculationrules"
+      set:html={JSON.stringify({
+        prefetch: [{ where: { href_matches: "/*" }, eagerness: "conservative" }],
+      })}
+    />
   </head>
   <body>
     <Topbar />
