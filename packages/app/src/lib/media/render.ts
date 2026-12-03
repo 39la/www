@@ -56,22 +56,18 @@ export interface VariantSet {
 const pending = new Map<string, Promise<VariantSet | null>>();
 const execFileAsync = promisify(execFile);
 
-let jxlChecked: boolean | undefined;
-let jxlAvailable = false;
+let jxlProbe: Promise<boolean> | undefined;
 
 /** `cjxl` があるか。1 回だけ調べる。 */
-async function hasJxl(): Promise<boolean> {
-  if (jxlChecked !== undefined) return jxlAvailable;
-
-  jxlChecked = true;
-  try {
-    await execFileAsync("cjxl", ["--version"], { timeout: 10_000 });
-    jxlAvailable = true;
-  } catch {
-    jxlAvailable = false;
-    console.warn("[media] cjxl が無いため JXL 変種は生成しません");
-  }
-  return jxlAvailable;
+function hasJxl(): Promise<boolean> {
+  jxlProbe ??= execFileAsync("cjxl", ["--version"], { timeout: 10_000 }).then(
+    () => true,
+    () => {
+      console.warn("[media] cjxl が無いため JXL 変種は生成しません");
+      return false;
+    },
+  );
+  return jxlProbe;
 }
 
 /** 元画像のローカルパス（`/media/...`）を、全変種の集合にする。 */
