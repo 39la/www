@@ -1,3 +1,4 @@
+import type { APIRoute } from "astro";
 import { pageDates } from "../content/dates";
 import { getPublishedPages, pageViewModel, type PageEntry } from "../content/pages";
 import { absoluteUrl, SITE_AUTHOR, SITE_DESCRIPTION, SITE_LANGUAGE, SITE_NAME } from "../site";
@@ -8,16 +9,10 @@ export type FeedKind = "rss" | "atom" | "json";
 
 const FEED_LIMIT = 50;
 
-const FEED_FILES: Record<FeedKind, string> = {
-  rss: "feed.xml",
-  atom: "atom.xml",
-  json: "feed.json",
-};
-
-const FEED_TYPES: Record<FeedKind, string> = {
-  rss: "application/rss+xml",
-  atom: "application/atom+xml",
-  json: "application/feed+json",
+const FEEDS: Record<FeedKind, { file: string; type: string }> = {
+  rss: { file: "feed.xml", type: "application/rss+xml" },
+  atom: { file: "atom.xml", type: "application/atom+xml" },
+  json: { file: "feed.json", type: "application/feed+json" },
 };
 
 interface FeedItem {
@@ -38,11 +33,11 @@ interface Feed {
 }
 
 export function feedPath(kind: FeedKind): string {
-  return `/${FEED_FILES[kind]}`;
+  return `/${FEEDS[kind].file}`;
 }
 
 export function feedContentType(kind: FeedKind): string {
-  return `${FEED_TYPES[kind]}; charset=utf-8`;
+  return `${FEEDS[kind].type}; charset=utf-8`;
 }
 
 /**
@@ -95,7 +90,7 @@ export function renderRss(feed: Feed): string {
     `    <link>${escapeXml(feed.homeUrl)}</link>`,
     `    <description>${escapeXml(feed.description)}</description>`,
     `    <language>${SITE_LANGUAGE}</language>`,
-    `    <atom:link href="${escapeXml(feedUrl("rss"))}" rel="self" type="${FEED_TYPES.rss}"/>`,
+    `    <atom:link href="${escapeXml(feedUrl("rss"))}" rel="self" type="${FEEDS.rss.type}"/>`,
     ...feed.items.map(renderRssItem),
     "  </channel>",
     "</rss>",
@@ -129,7 +124,7 @@ export function renderAtom(feed: Feed): string {
     `  <title>${escapeXml(feed.title)}</title>`,
     `  <subtitle>${escapeXml(feed.description)}</subtitle>`,
     `  <updated>${updated}</updated>`,
-    `  <link rel="self" type="${FEED_TYPES.atom}" href="${escapeXml(feedUrl("atom"))}"/>`,
+    `  <link rel="self" type="${FEEDS.atom.type}" href="${escapeXml(feedUrl("atom"))}"/>`,
     `  <link rel="alternate" type="text/html" href="${escapeXml(feed.homeUrl)}"/>`,
     `  <author><name>${escapeXml(SITE_AUTHOR)}</name></author>`,
     ...feed.items.map(renderAtomEntry),
@@ -179,4 +174,15 @@ export function renderJsonFeed(feed: Feed): string {
 
 function feedUrl(kind: FeedKind): string {
   return absoluteUrl(feedPath(kind));
+}
+
+/** `/feed.xml` などのエンドポイント。 */
+export function feedEndpoint(kind: FeedKind, renderFeed: (feed: Feed) => string): APIRoute {
+  return async () => {
+    const feed = await getFeed();
+
+    return new Response(renderFeed(feed), {
+      headers: { "Content-Type": feedContentType(kind) },
+    });
+  };
 }

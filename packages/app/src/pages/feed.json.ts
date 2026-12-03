@@ -1,10 +1,3 @@
-import type { APIRoute } from "astro";
-import { feedContentType, getFeed, renderJsonFeed } from "../lib/output/feed";
+import { feedEndpoint, renderJsonFeed } from "../lib/output/feed";
 
-export const GET: APIRoute = async () => {
-  const feed = await getFeed();
-
-  return new Response(renderJsonFeed(feed), {
-    headers: { "Content-Type": feedContentType("json") },
-  });
-};
+export const GET = feedEndpoint("json", renderJsonFeed);
