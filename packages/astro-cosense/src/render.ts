@@ -576,9 +576,7 @@ function renderImage(
 
   const image = `<img src="${escapeHtml(safe)}" alt="" loading="lazy" decoding="async" />`;
   const href = link ? safeHref(link) : null;
-  const content = large
-    ? `<span class="deco-*"><strong class="level-3">${image}</strong></span>`
-    : image;
+  const content = largeDecoration(image, large);
 
   return href
     ? `<a href="${escapeHtml(href)}"${linkAttrs(href, options, { rel: "noreferrer" })}>${content}</a>`
@@ -594,13 +592,17 @@ function renderVideo(
   const safe = safeSrc(src);
   if (!safe) return "";
 
-  const size = large ? ' class="is-large"' : "";
-  const video = `<video src="${escapeHtml(safe)}" controls preload="metadata"${size}></video>`;
+  const video = `<video src="${escapeHtml(safe)}" controls preload="metadata"></video>`;
   const href = link ? safeHref(link) : null;
+  const content = largeDecoration(video, large);
 
   return href
-    ? `<a href="${escapeHtml(href)}"${linkAttrs(href, options, { rel: "noreferrer" })}>${video}</a>`
-    : video;
+    ? `<a href="${escapeHtml(href)}"${linkAttrs(href, options, { rel: "noreferrer" })}>${content}</a>`
+    : content;
+}
+
+function largeDecoration(content: string, large: boolean | undefined): string {
+  return large ? `<span class="deco-*"><strong class="level-3">${content}</strong></span>` : content;
 }
 
 function renderAudio(src: string, label: string | undefined): string {

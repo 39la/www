@@ -11,14 +11,9 @@
     color: var(--muted);
   }
 
-  /* 本文のメディア。`[[...]]` の大きい画像・動画は幅いっぱい。 */
   article :is(img, video) {
     max-inline-size: 100%;
     block-size: auto;
-  }
-
-  article video.is-large {
-    inline-size: 100%;
   }
 
   /* アイコン `[user.icon]`。行の高さに揃える。 */

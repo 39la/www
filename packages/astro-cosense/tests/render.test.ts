@@ -183,6 +183,13 @@ describe("renderCosense のアイコンと画像", () => {
     expect(html).not.toContain('class="is-large"');
   });
 
+  test("[[...]] は動画でも deco-* / level-3 になる", () => {
+    const { html } = renderCosense("タイトル\n[[https://example.com/a.mp4]]\n");
+
+    expect(html).toContain('<span class="deco-*"><strong class="level-3"><video');
+    expect(html).not.toContain('class="is-large"');
+  });
+
   test("[:/...] はサイトに置いた画像になる", () => {
     const { html } = renderCosense("タイトル\n[:/images/a.png]\n");
 
