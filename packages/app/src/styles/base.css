@@ -445,25 +445,6 @@ article {
 }
 
 /* ============================================================
- * モーション
- * ============================================================ */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-  }
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none;
-  }
-}
-
-/* ============================================================
  * 印刷
  *
  * base は components より先のレイヤーなので、components が持つ
