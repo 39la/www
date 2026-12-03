@@ -23,7 +23,7 @@
       min-height: 7.5rem;
     }
 
-    &:has(.page-thumb) {
+    &:has(.page-thumb img) {
       > a {
         position: relative;
         z-index: 1;
@@ -57,7 +57,7 @@
     }
 
     /* 関連ページの見出しセル。カードと同じグリッドに、見出しだけを置く。 */
-    &:has(> h3) {
+    &:has(> h2) {
       display: flex;
       align-items: center;
       justify-content: center;
@@ -66,7 +66,7 @@
       text-align: center;
       background: var(--base);
 
-      h3 {
+      h2 {
         --label-color: var(--primary);
         --label-spacing: 0.06em;
         --label-leading: 1.4;
@@ -98,7 +98,7 @@
         font-variant-numeric: tabular-nums;
       }
 
-      &:has(h3 a:focus-visible) {
+      &:has(h2 a:focus-visible) {
         outline: var(--focus-ring-width) solid var(--focus-ring-color);
         outline-offset: var(--focus-ring-offset);
       }
@@ -106,7 +106,7 @@
       &.box:hover {
         background: var(--primary);
 
-        h3 {
+        h2 {
           --label-color: var(--on-primary);
         }
 
@@ -125,7 +125,7 @@
     min-width: 0;
   }
 
-  .page-thumb {
+  .page-thumb:has(img) {
     display: block;
     position: absolute;
     inset: 0;

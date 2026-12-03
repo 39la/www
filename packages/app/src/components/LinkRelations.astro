@@ -37,14 +37,14 @@ const sections = [
       <section class={`relation-${section.key}`} aria-labelledby={`link-relations-${section.key}`}>
         <ul class="card-grid">
           <li class={section.hub ? "box" : undefined}>
-            <h3 id={`link-relations-${section.key}`} class="label">
+            <h2 id={`link-relations-${section.key}`} class="label">
               {section.hub ? (
                 <a href={pageInfo(section.hub).path}>{section.title}</a>
               ) : (
                 section.title
               )}
               <span class="label">{section.entries.length}</span>
-            </h3>
+            </h2>
           </li>
           {section.entries.map((entry) => (
             <PageCard page={entry} />

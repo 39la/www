@@ -14,11 +14,11 @@
   }
 
   /* ページからのリンク／へのリンクの見出しは、向きが分かるように反転する。 */
-  aside .relation-outgoing li:has(> h3),
-  aside .relation-incoming li:has(> h3) {
+  aside .relation-outgoing li:has(> h2),
+  aside .relation-incoming li:has(> h2) {
     background: var(--primary);
 
-    h3,
+    h2,
     span {
       color: var(--on-primary);
     }
