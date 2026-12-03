@@ -8,7 +8,7 @@
 | 見出し・UI | M PLUS 1（variable 400–700）    | `h1`–`h6` / `.text-title` / `.label` / 目次 / `th` / トップバー / 検索 / フッターの著作表示 |
 | コード     | システム等幅                    | `code` / `pre` / `kbd` / 外部URL / 日付 / 件数 / フッターのリンク                           |
 
-トークンは `base.css` の `--font-serif` / `--font-sans` / `--font-mono`。トップ（`main.index`）だけは `html:has(main.index)` で OS の書体に切り替え、Webフォントを1つも取得しない。
+`base.css` は OS の書体（`--font-system-serif` / `--font-system-sans`）を既定にし、`--font-serif` / `--font-sans` はその別名にする。サイト固有の書体は `typography.css` がトークンを上書きして差し込む。トップ（`main.index`）は `typography.css` の `html:has(main.index)` で OS の書体に戻し、Webフォントを1つも取得しない。
 
 ## パイプライン
 

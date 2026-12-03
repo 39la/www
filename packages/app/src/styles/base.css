@@ -26,12 +26,13 @@
   --link: LinkText;
   --danger: LinkText;
 
-  --font-serif:
-    "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP",
-    serif;
-  --font-sans:
-    "M PLUS 1", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP",
-    "Helvetica Neue", Arial, sans-serif;
+  --font-system-serif:
+    "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
+  --font-system-sans:
+    "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", "Helvetica Neue",
+    Arial, sans-serif;
+  --font-serif: var(--font-system-serif);
+  --font-sans: var(--font-system-sans);
   --font-mono:
     "SFMono-Regular", "Cascadia Mono", Consolas, "Liberation Mono", Menlo, ui-monospace, monospace;
 
