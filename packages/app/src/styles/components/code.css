@@ -69,15 +69,23 @@
   }
 
   pre {
-    scrollbar-width: thin;
-    scrollbar-color: var(--line) transparent;
+    --scrollbar-thumb: var(--muted);
+    --scrollbar-track: transparent;
 
-    &::-webkit-scrollbar {
-      height: 8px;
-    }
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 
-    &::-webkit-scrollbar-thumb {
-      background: var(--line);
+    @supports not (scrollbar-color: auto) {
+      &::-webkit-scrollbar {
+        height: 12px;
+      }
+
+      &::-webkit-scrollbar-thumb {
+        background: var(--scrollbar-thumb);
+      }
+
+      &::-webkit-scrollbar-track {
+        background: var(--scrollbar-track);
+      }
     }
 
     @media (max-width: 44rem) {

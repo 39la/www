@@ -13,14 +13,12 @@
   }
 
   .card-grid > li {
-    aspect-ratio: var(--card-aspect);
-    overflow: hidden;
+    min-block-size: 11rem;
     border-block-end: 1px solid var(--box-border-color);
     border-inline-end: 1px solid var(--box-border-color);
 
     @media (max-width: 44rem) {
-      aspect-ratio: auto;
-      min-height: 7.5rem;
+      min-block-size: 7.5rem;
     }
 
     &:has(.page-thumb img) {
