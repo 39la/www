@@ -11,7 +11,7 @@
     "build": "vp run -F @saqula/app build",
     "fonts:lab": "vp run -F @saqula/app fonts:lab",
     "preview": "vp run -F @saqula/app preview",
-    "deploy:private": "bun run build && cf workers versions create ./packages/app/dist --preview-alias staging",
+    "deploy": "bun run build && cf workers versions create ./packages/app/dist",
     "check": "bunx vp check && bunx tsrs --noEmit --fast",
     "check:astro": "vp run -F @saqula/app check:astro",
     "typecheck": "vp run -F @saqula/app sync && vp check --no-fmt --no-lint",
