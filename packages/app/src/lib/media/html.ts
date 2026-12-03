@@ -193,6 +193,9 @@ function pictureMarkup(
   let next = tag.replace(SRC_ATTRIBUTE, `src="${escapeAttribute(image.src)}"`);
 
   const attributes = dimensionAttributes(tag, image);
+  if (!image.src.startsWith("/media/") && (!image.width || !image.height)) {
+    attributes.push("data-ratio-unknown");
+  }
   if (image.srcset) {
     attributes.push(`srcset="${escapeAttribute(image.srcset)}"`, `sizes="${sizes}"`);
   }
