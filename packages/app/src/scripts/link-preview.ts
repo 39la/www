@@ -1,3 +1,5 @@
+import { trimSlashes } from "../lib/routing/slug";
+
 interface PreviewEntry {
   path: string;
   title: string;
@@ -8,7 +10,7 @@ const DATA_URL = `${import.meta.env.BASE_URL}link-previews.json`;
 const PREVIEW_ID = "link-preview";
 const HIDE_DELAY = 120;
 
-const normalizePath = (path: string): string => path.replace(/\/+$/, "") || "/";
+const normalizePath = (path: string): string => trimSlashes(path) || "/";
 
 function init(): void {
   const titleNode = document.createElement("strong");

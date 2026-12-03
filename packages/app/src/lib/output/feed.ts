@@ -1,12 +1,12 @@
-import { getPublishedPages, pageDates, pageInfo, type PageEntry } from "../content/pages";
+import { pageDates } from "../content/dates";
+import { getPublishedPages, pageViewModel, type PageEntry } from "../content/pages";
 import { absoluteUrl, SITE_AUTHOR, SITE_DESCRIPTION, SITE_LANGUAGE, SITE_NAME } from "../site";
 import { escapeXml } from "./xml";
 
 /** フィードの種類。 */
 export type FeedKind = "rss" | "atom" | "json";
 
-/** 1 フィードに載せる最大件数。 */
-export const FEED_LIMIT = 50;
+const FEED_LIMIT = 50;
 
 const FEED_FILES: Record<FeedKind, string> = {
   rss: "feed.xml",
@@ -20,7 +20,7 @@ const FEED_TYPES: Record<FeedKind, string> = {
   json: "application/feed+json",
 };
 
-export interface FeedItem {
+interface FeedItem {
   /** 変化しない識別子。URL をそのまま使う。 */
   id: string;
   url: string;
@@ -30,7 +30,7 @@ export interface FeedItem {
   updated: string;
 }
 
-export interface Feed {
+interface Feed {
   title: string;
   description: string;
   homeUrl: string;
@@ -73,11 +73,13 @@ async function toItem(entry: PageEntry): Promise<FeedItem | undefined> {
   const dates = await pageDates(entry);
   if (!dates.updated) return undefined;
 
+  const view = pageViewModel(entry);
+
   return {
-    id: pageInfo(entry).url,
-    url: pageInfo(entry).url,
-    title: pageInfo(entry).title,
-    summary: pageInfo(entry).summary ?? "",
+    id: view.url,
+    url: view.url,
+    title: view.title,
+    summary: view.summary,
     created: dates.created,
     updated: dates.updated,
   };

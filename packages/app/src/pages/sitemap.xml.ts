@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
-import { getIndexablePages, pageDates, pageInfo, sortPagesByTitle } from "../lib/content/pages";
+import { pageDates } from "../lib/content/dates";
+import { getIndexablePages, pageInfo, sortPagesByTitle } from "../lib/content/pages";
 import { escapeXml } from "../lib/output/xml";
 import { absoluteUrl } from "../lib/site";
 

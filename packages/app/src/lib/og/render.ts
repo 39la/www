@@ -7,7 +7,7 @@ import { Renderer } from "@takumi-rs/core";
 import { render, setGlyphCacheMaxBytes } from "takumi-js";
 import { OG_THEME } from "./theme";
 import { OG_IMAGE } from "./image";
-import { pageInfo, type PageEntry } from "../content/pages";
+import { pageViewModel, type PageEntry } from "../content/pages";
 import { SITE_HOST, SITE_LANGUAGE, SITE_NAME } from "../site";
 
 const FONT_FAMILY = "Noto Sans JP";
@@ -186,7 +186,7 @@ function parseUnicodeRange(spec: string): [number, number][] {
  * 右は紙の空白だけ。文字は題とドメイン、色は紙と青の 2 色。
  */
 export function ogHtml(entry: PageEntry): string {
-  return ogMarkup(pageInfo(entry).title);
+  return ogMarkup(pageViewModel(entry).title);
 }
 
 /** サイト共通の OG。トップ・404・oEmbed が使う。 */

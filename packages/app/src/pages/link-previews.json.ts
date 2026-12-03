@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
-import { getContentPages, pageInfo } from "../lib/content/pages";
+import { getPublishedPages, pageViewModel } from "../lib/content/pages";
+import { trimSlashes } from "../lib/routing/slug";
 import { SITE_URL } from "../lib/site";
 
 interface PreviewEntry {
@@ -8,24 +9,21 @@ interface PreviewEntry {
   summary: string;
 }
 
-const normalizePath = (path: string): string => path.replace(/\/+$/, "") || "/";
+const normalizePath = (path: string): string => trimSlashes(path) || "/";
 
 export const GET: APIRoute = async () => {
-  const pages = await getContentPages();
+  const pages = await getPublishedPages();
   const entries = new Map<string, PreviewEntry>();
 
   for (const page of pages) {
-    const info = pageInfo(page);
+    const view = pageViewModel(page);
+    if (view.visibility.links !== "resolve") continue;
 
-    // 赤リンク（links: "missing"）やテキスト化するページは、リンクとして
-    // 扱わないと決めている。プレビューだけ情報を出すのは筋が通らない。
-    if (info.visibility.links !== "resolve") continue;
-
-    const path = normalizePath(new URL(info.path, SITE_URL).pathname);
+    const path = normalizePath(new URL(view.path, SITE_URL).pathname);
     entries.set(path, {
       path,
-      title: info.title,
-      summary: info.summary ?? "",
+      title: view.title,
+      summary: view.summary,
     });
   }
 

@@ -1,4 +1,4 @@
-import { pageInfo, type PageEntry } from "../content/pages";
+import { pageInfo, pageViewModel, type PageEntry } from "../content/pages";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "../site";
 import { isPublished } from "../site/visibility";
 
@@ -6,7 +6,7 @@ export function groupPagesBySection(pages: PageEntry[]): [string, PageEntry[]][]
   const groups = new Map<string, PageEntry[]>();
 
   for (const page of pages) {
-    const section = pageInfo(page).section;
+    const section = pageViewModel(page).section;
     const group = groups.get(section) ?? [];
     group.push(page);
     groups.set(section, group);
@@ -20,21 +20,23 @@ export function llmsHeader(): string {
 }
 
 export function llmsEntry(entry: PageEntry): string {
-  const title = escapeMarkdownText(pageInfo(entry).title);
-  const summary = plainText(pageInfo(entry).summary);
+  const view = pageViewModel(entry);
+  const title = escapeMarkdownText(view.title);
+  const summary = plainText(view.summary);
   const suffix = summary ? `: ${summary}` : "";
 
-  return `- [${title}](<${pageInfo(entry).url}>)${suffix}`;
+  return `- [${title}](<${view.url}>)${suffix}`;
 }
 
 export function llmsFullEntry(entry: PageEntry): string {
-  const raw = isPublished(pageInfo(entry).visibility) ? pageInfo(entry).sourceUrl : undefined;
+  const view = pageViewModel(entry);
+  const raw = isPublished(view.visibility) ? view.sourceUrl : undefined;
 
   return [
-    `Title: ${pageInfo(entry).title}`,
-    `URL: ${pageInfo(entry).url}`,
+    `Title: ${view.title}`,
+    `URL: ${view.url}`,
     ...(raw ? [`Raw: ${raw}`] : []),
-    `Section: ${pageInfo(entry).section}`,
+    `Section: ${view.section}`,
     "",
     pageInfo(entry).visibleBody.trim(),
   ].join("\n");

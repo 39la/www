@@ -7,13 +7,12 @@ import { getRelatedLinks, linkAttributes, prefetchLinks, renderUrlBlockSync } fr
 import {
   getPageCatalog,
   isCosensePage,
-  pageDates,
   pageInfo,
   type ContentPageEntry,
 } from "../lib/content/pages";
 import { articleDescriptor } from "../lib/site/page-descriptor";
 import { SITE_URL } from "../lib/site";
-import { getCosenseProject } from "../lib/site/config";
+import { getContent } from "../lib/site/config";
 
 interface Props {
   entry: ContentPageEntry;
@@ -39,7 +38,7 @@ await prefetchLinks(urlBlocks, SITE_URL);
 
 if (isCosensePage(entry)) {
   const rendered = renderCosense(body, {
-    project: getCosenseProject(),
+    project: getContent().cosenseProject,
     resolveLink: (title): LinkResolution | undefined => {
       const resolution = catalog.resolve(title, "cosense");
       if (!resolution || resolution.kind === "missing") return undefined;
@@ -61,7 +60,7 @@ if (isCosensePage(entry)) {
 
 const descriptor = await articleDescriptor(entry);
 const related = await getRelatedLinks(entry);
-const dates = await pageDates(entry);
+const dates = descriptor.dates;
 const { title, titleFromBody } = pageInfo(entry);
 const sources = entry.data.sources ?? [];
 ---

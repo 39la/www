@@ -1,27 +1,24 @@
 ---
-import { pageInfo, type PageEntry } from "../lib/content/pages";
+import { pageViewModel, type PageEntry } from "../lib/content/pages";
 
 interface Props {
   page: PageEntry;
 }
 
 const { page } = Astro.props;
-const info = pageInfo(page);
-const title = info.title;
-const summary = info.summary;
-const thumbnail = info.thumbnail;
+const view = pageViewModel(page);
 ---
 
 <li class="box">
-  <a href={info.path} aria-label={title}>
-    {thumbnail && (
+  <a href={view.path} aria-label={view.title}>
+    {view.thumbnail && (
       <span class="page-thumb" aria-hidden="true">
-        <img src={thumbnail} alt="" decoding="async" referrerpolicy="no-referrer" />
+        <img src={view.thumbnail} alt="" decoding="async" referrerpolicy="no-referrer" />
       </span>
     )}
     <span class="page-card-body">
-      <span class="page-title text-title line-clamp">{title}</span>
-      {summary && <span class="page-summary text-small line-clamp">{summary}</span>}
+      <span class="page-title text-title line-clamp">{view.title}</span>
+      {view.summary && <span class="page-summary text-small line-clamp">{view.summary}</span>}
     </span>
   </a>
 </li>

@@ -79,10 +79,8 @@ interface MetadataInput {
 
 /** Layout の props から head に出すメタデータを組み立てる。 */
 export function resolvePageMetadata(input: MetadataInput): PageMetadata {
-  const absolute = (path: string) => new URL(path, SITE_URL).href;
-
-  const canonical = input.canonicalPath ? absolute(input.canonicalPath) : undefined;
-  const image = absolute(input.ogImage ?? OG_FALLBACK_PATH);
+  const canonical = input.canonicalPath ? absoluteUrl(input.canonicalPath) : undefined;
+  const image = absoluteUrl(input.ogImage ?? OG_FALLBACK_PATH);
 
   return {
     title: input.title === SITE_NAME ? input.title : `${input.title} | ${SITE_NAME}`,

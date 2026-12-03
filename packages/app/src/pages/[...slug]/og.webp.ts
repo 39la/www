@@ -2,7 +2,7 @@ import path from "node:path";
 import type { APIRoute, GetStaticPaths } from "astro";
 import { getOutDir } from "../../lib/site/config";
 import { ensureOgImage, OG_IMAGE, writeOgImages } from "../../lib/og";
-import { getContentPages, isLinkPage, pageInfo, type PageEntry } from "../../lib/content/pages";
+import { getPublishedPages, pageInfo, type PageEntry } from "../../lib/content/pages";
 
 let batch: Promise<void> | undefined;
 
@@ -19,7 +19,7 @@ async function ensureOgImages(pages: readonly PageEntry[]): Promise<void> {
 }
 
 export const getStaticPaths = (async () => {
-  const pages = (await getContentPages()).filter((entry) => !isLinkPage(entry));
+  const pages = await getPublishedPages();
 
   // 本番ビルドでは1ページ1ルートを作らず、ここで一括生成して
   // 各ページのディレクトリに直接書き出す。dev はオンデマンドに描画する。

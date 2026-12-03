@@ -1,4 +1,4 @@
-import { pageInfo, type PageEntry } from "../content/pages";
+import { pageViewModel, type PageEntry } from "../content/pages";
 import { pageOgPath } from "../og";
 import { absoluteUrl } from "../site";
 import { oembedBase, type OembedResponse } from "./oembed";
@@ -7,7 +7,7 @@ import { oembedBase, type OembedResponse } from "./oembed";
 export function pageOembed(entry: PageEntry): OembedResponse {
   return {
     ...oembedBase(),
-    title: pageInfo(entry).title,
+    title: pageViewModel(entry).title,
     thumbnail_url: absoluteUrl(pageOgPath(entry)),
   };
 }

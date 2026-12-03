@@ -1,4 +1,5 @@
 import { absoluteUrl, SITE_AUTHOR, SITE_NAME } from "../site";
+import { trimSlashes } from "../routing/slug";
 import { OG_FALLBACK_PATH, OG_IMAGE } from "../og/image";
 
 /**
@@ -25,7 +26,7 @@ export interface OembedResponse {
 
 /** `/foo/` → `/oembed/foo.json`、`/` → `/oembed.json`。 */
 export function oembedPath(pagePath: string): string {
-  const trimmed = pagePath.replace(/^\/+|\/+$/g, "");
+  const trimmed = trimSlashes(pagePath);
   return trimmed ? `/oembed/${trimmed}.json` : "/oembed.json";
 }
 

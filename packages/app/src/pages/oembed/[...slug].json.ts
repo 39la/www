@@ -1,13 +1,14 @@
 import type { APIRoute, GetStaticPaths } from "astro";
-import { getContentPages, pageInfo, type PageEntry } from "../../lib/content/pages";
+import { getPublishedPages, pageInfo, type PageEntry } from "../../lib/content/pages";
+import { trimSlashes } from "../../lib/routing/slug";
 import { oembedResponse } from "../../lib/output/oembed";
 import { pageOembed } from "../../lib/output/oembed-page";
 
 export const getStaticPaths = (async () => {
-  const pages = await getContentPages();
+  const pages = await getPublishedPages();
 
   return pages.map((entry) => ({
-    params: { slug: pageInfo(entry).path.replace(/^\/+|\/+$/g, "") },
+    params: { slug: trimSlashes(pageInfo(entry).path) },
     props: { entry },
   }));
 }) satisfies GetStaticPaths;

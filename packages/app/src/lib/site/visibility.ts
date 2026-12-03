@@ -22,16 +22,6 @@ export function resolvePageVisibility(
 /** 区間マーカーの定義。サイト設定の読み口をここに寄せる。 */
 export const siteMarkers = getContent().visibility.markers;
 
-/**
- * ページとして配信する対象。
- *
- * production では build、dev の all プレビューでは pageInfo が既定値
- * （build: true）を返すので、どちらもこの述語だけで足りる。
- */
-export function isRoutable(visibility: Visibility): boolean {
-  return visibility.build;
-}
-
 /** トップ一覧・サイト内検索に出すページ。 */
 export function isListed(visibility: Visibility): boolean {
   return visibility.build && visibility.index;

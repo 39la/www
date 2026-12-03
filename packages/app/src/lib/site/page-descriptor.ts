@@ -1,12 +1,11 @@
-import type { PageDates } from "../content/dates";
+import { pageDates, type PageDates } from "../content/dates";
 import {
-  pageDates,
   pageInfo,
   type ContentPageEntry,
   type LinkPageEntry,
   type PageEntry,
 } from "../content/pages";
-import { sectionLabel } from "../content/sections";
+import { sectionLabel } from "../content/naming";
 import { buildJsonLd } from "../output/jsonld";
 import { homeDiscordEmbed } from "../output/discord";
 import { oembedPath } from "../output/oembed";
@@ -21,76 +20,54 @@ export interface PageDescriptor {
   jsonLd?: Record<string, unknown>;
   /** Discord の Component Embed。トップだけ。 */
   discordEmbed?: Record<string, unknown>;
+  dates?: PageDates;
 }
 
 export async function articleDescriptor(entry: ContentPageEntry): Promise<PageDescriptor> {
-  const title = pageInfo(entry).title;
-  const visibility = pageInfo(entry).visibility;
-  const format = pageInfo(entry).format;
-  const source = pageInfo(entry).source;
-  const section = source ? sectionLabel(source) : undefined;
-  const isSlashPage = source === "slashpages";
-  const fallbackSection = isSlashPage ? undefined : section;
-  const fallback = fallbackSection
-    ? `「${title}」は ${SITE_NAME} の ${fallbackSection} ページです。`
-    : `「${title}」は ${SITE_NAME} のページです。`;
-  const description = pageInfo(entry).summary ?? fallback;
+  const info = pageInfo(entry);
+  const isSlashPage = info.source === "slashpages";
+  const section = isSlashPage || !info.source ? undefined : sectionLabel(info.source);
+  const fallback = section
+    ? `「${info.title}」は ${SITE_NAME} の ${section} ページです。`
+    : `「${info.title}」は ${SITE_NAME} のページです。`;
   const dates = await pageDates(entry);
-  const sources = entry.data.sources;
 
   const metadata = resolvePageMetadata({
-    title,
-    description,
-    canonicalPath: pageInfo(entry).path,
-    noindex: visibility.noindex,
+    title: info.title,
+    description: info.summary ?? fallback,
+    canonicalPath: info.path,
+    noindex: info.visibility.noindex,
     ogType: isSlashPage ? "website" : "article",
     ogImage: pageOgPath(entry),
-    ogImageAlt: `${SITE_NAME} — ${title}`,
-    source: isSlashPage ? undefined : section,
-    rawHref: isPublished(visibility) ? pageInfo(entry).sourcePath : undefined,
-    rawType: format === "cosense" ? "text/plain" : "text/markdown",
-    sources,
+    ogImageAlt: `${SITE_NAME} — ${info.title}`,
+    source: section,
+    rawHref: isPublished(info.visibility) ? info.sourcePath : undefined,
+    rawType: info.format === "cosense" ? "text/plain" : "text/markdown",
+    sources: entry.data.sources,
     publishedTime: dates.created,
     modifiedTime: dates.updated,
-    oembed: absoluteUrl(oembedPath(pageInfo(entry).path)),
+    oembed: absoluteUrl(oembedPath(info.path)),
   });
 
-  const jsonLd = buildJsonLdIfIndexable(metadata, {
-    title,
-    description,
-    dates,
-    section: isSlashPage ? undefined : section,
-    image: metadata.openGraph?.image,
-    sources,
-  });
-
-  return {
-    metadata,
-    jsonLd,
-  };
+  return { metadata, jsonLd: buildJsonLd(metadata), dates };
 }
 
 /**
- * `.ln`（リンクページ）の記述。
- *
- * 見出しはページ自身の名前で、移動先は本文のリンクとして出る。
- * 本文が無いので Article の JSON-LD も OG 画像も出さず、canonical も
- * 持たせず `noindex` にする。ページそのものではなく、移動先への案内だから。
+ * `.ln`（リンクページ）の記述。本文が無いので Article の JSON-LD も OG 画像も出さず、
+ * canonical も持たせず `noindex` にする。
  */
 export function linkDescriptor(entry: LinkPageEntry, target: PageEntry): PageDescriptor {
   const info = pageInfo(entry);
   const targetInfo = pageInfo(target);
 
-  const metadata = resolvePageMetadata({
-    title: info.title,
-    description: `「${targetInfo.title}」への案内ページです。`,
-    noindex: true,
-    ogType: "website",
-    ogImageAlt: `${SITE_NAME} — ${info.title}`,
-  });
-
   return {
-    metadata,
+    metadata: resolvePageMetadata({
+      title: info.title,
+      description: `「${targetInfo.title}」への案内ページです。`,
+      noindex: true,
+      ogType: "website",
+      ogImageAlt: `${SITE_NAME} — ${info.title}`,
+    }),
   };
 }
 
@@ -107,12 +84,7 @@ interface IndexDescriptorOptions {
   discordEmbed?: boolean;
 }
 
-/**
- * トップとその並び順違いの一覧ページの記述。
- *
- * 同じページ集合を別の順序で見せるだけなので、canonical はそれぞれの URL に置く。
- * ランダム順だけは再現性が無いので `noindex` にする。
- */
+/** トップとその並び順違いの一覧ページの記述。 */
 export function indexDescriptor(options: IndexDescriptorOptions = {}): PageDescriptor {
   const path = options.path ?? "/";
   const title = options.title ?? SITE_NAME;
@@ -131,10 +103,7 @@ export function indexDescriptor(options: IndexDescriptorOptions = {}): PageDescr
   return {
     metadata,
     discordEmbed: options.discordEmbed ? homeDiscordEmbed() : undefined,
-    jsonLd: buildJsonLdIfIndexable(metadata, {
-      title,
-      description,
-    }),
+    jsonLd: buildJsonLd(metadata),
   };
 }
 
@@ -148,29 +117,4 @@ export function notFoundDescriptor(): PageDescriptor {
       ogImageAlt: SITE_NAME,
     }),
   };
-}
-
-function buildJsonLdIfIndexable(
-  metadata: PageMetadata,
-  input: {
-    title: string;
-    description: string;
-    dates?: PageDates;
-    section?: string;
-    image?: string;
-    sources?: string[];
-  },
-): Record<string, unknown> | undefined {
-  if (!metadata.canonical || metadata.noindex) return undefined;
-
-  return buildJsonLd({
-    title: input.title,
-    description: input.description,
-    url: metadata.canonical,
-    kind: metadata.openGraph?.type ?? "website",
-    dates: input.dates,
-    section: input.section,
-    image: input.image,
-    sources: input.sources,
-  });
 }

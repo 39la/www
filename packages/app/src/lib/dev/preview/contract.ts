@@ -8,12 +8,6 @@
 /** 2 つのプレビュー。 */
 export type PreviewMode = "all" | "visibility";
 
-/**
- * `all`: `.contentignore` を通ったコンテンツを、visibility を適用せずすべて見せる。
- * `visibility`: 本番ビルドと同じ条件で visibility を適用する。
- */
-export const PREVIEW_MODES: readonly PreviewMode[] = ["all", "visibility"];
-
 /** `<html>` に付ける属性。CSS と dev toolbar が現在のモードを読む。 */
 export const PREVIEW_ATTRIBUTE = "data-preview-mode";
 

@@ -1,4 +1,4 @@
-import { pageInfo, type PageEntry } from "../content/pages";
+import { pageViewModel, type PageEntry } from "../content/pages";
 import { OG_IMAGE } from "./image";
 import { ogHtml, ogNameForHtml } from "./render";
 
@@ -24,5 +24,5 @@ export function pageOgName(entry: PageEntry): string {
  * サイト共通の `/og.webp` は canonical を持たないページ（404 など）用。
  */
 export function pageOgPath(entry: PageEntry): string {
-  return `${pageInfo(entry).path}og.${OG_IMAGE.extension}`;
+  return `${pageViewModel(entry).path}og.${OG_IMAGE.extension}`;
 }

@@ -1,24 +1,26 @@
 import { describe, expect, test } from "bun:test";
+import { resolvePageMetadata } from "../src/lib/site";
 import { buildJsonLd } from "../src/lib/output/jsonld";
 
-const url = "https://saqu.la/test/";
-
-function graph(value: Record<string, unknown>): Record<string, unknown>[] {
-  return value["@graph"] as Record<string, unknown>[];
+function graph(value: Record<string, unknown> | undefined): Record<string, unknown>[] {
+  return (value?.["@graph"] as Record<string, unknown>[]) ?? [];
 }
 
 describe("buildJsonLd", () => {
   test("Article の mainEntityOfPage が graph 内の WebPage を指す", () => {
-    const nodes = graph(
-      buildJsonLd({
-        title: "テスト",
-        description: "説明",
-        url,
-        kind: "article",
-        dates: { created: "2026-01-01T00:00:00.000Z", updated: "2026-01-02T00:00:00.000Z" },
-        section: "Scraps",
-      }),
-    );
+    const metadata = resolvePageMetadata({
+      title: "テスト",
+      description: "説明",
+      canonicalPath: "/test/",
+      noindex: false,
+      ogType: "article",
+      ogImageAlt: "alt",
+      source: "Scraps",
+      publishedTime: "2026-01-01T00:00:00.000Z",
+      modifiedTime: "2026-01-02T00:00:00.000Z",
+    });
+    const nodes = graph(buildJsonLd(metadata));
+    const url = metadata.canonical;
 
     const webPage = nodes.find((node) => node["@type"] === "WebPage");
     const article = nodes.find((node) => node["@type"] === "Article");
@@ -30,15 +32,16 @@ describe("buildJsonLd", () => {
   });
 
   test("WebSite に言語、記事に日付が入る", () => {
-    const nodes = graph(
-      buildJsonLd({
-        title: "テスト",
-        description: "説明",
-        url,
-        kind: "article",
-        dates: { created: "2026-01-01T00:00:00.000Z" },
-      }),
-    );
+    const metadata = resolvePageMetadata({
+      title: "テスト",
+      description: "説明",
+      canonicalPath: "/test/",
+      noindex: false,
+      ogType: "article",
+      ogImageAlt: "alt",
+      publishedTime: "2026-01-01T00:00:00.000Z",
+    });
+    const nodes = graph(buildJsonLd(metadata));
 
     expect(nodes.find((node) => node["@type"] === "WebSite")?.inLanguage).toBe("ja");
     expect(nodes.find((node) => node["@type"] === "Article")?.datePublished).toBe(
@@ -47,9 +50,15 @@ describe("buildJsonLd", () => {
   });
 
   test("website は WebPage を 1 つだけ出す", () => {
-    const nodes = graph(
-      buildJsonLd({ title: "トップ", description: "説明", url, kind: "website" }),
-    );
+    const metadata = resolvePageMetadata({
+      title: "トップ",
+      description: "説明",
+      canonicalPath: "/",
+      noindex: false,
+      ogType: "website",
+      ogImageAlt: "alt",
+    });
+    const nodes = graph(buildJsonLd(metadata));
 
     expect(nodes.filter((node) => node["@type"] === "WebPage")).toHaveLength(1);
     expect(nodes.some((node) => node["@type"] === "Article")).toBe(false);
@@ -60,10 +69,44 @@ describe("buildJsonLd", () => {
       "https://zenn.dev/saqula/articles/example",
       "https://qiita.com/saqula/items/example",
     ];
-    const nodes = graph(
-      buildJsonLd({ title: "テスト", description: "説明", url, kind: "article", sources }),
-    );
+    const metadata = resolvePageMetadata({
+      title: "テスト",
+      description: "説明",
+      canonicalPath: "/test/",
+      noindex: false,
+      ogType: "article",
+      ogImageAlt: "alt",
+      sources,
+    });
+    const nodes = graph(buildJsonLd(metadata));
 
     expect(nodes.find((node) => node["@type"] === "Article")?.citation).toEqual(sources);
+  });
+
+  test("canonical が無いページと noindex のページは JSON-LD を出さない", () => {
+    expect(
+      buildJsonLd(
+        resolvePageMetadata({
+          title: "404",
+          description: "なし",
+          noindex: true,
+          ogType: "website",
+          ogImageAlt: "alt",
+        }),
+      ),
+    ).toBeUndefined();
+
+    expect(
+      buildJsonLd(
+        resolvePageMetadata({
+          title: "ランダム",
+          description: "説明",
+          canonicalPath: "/random/",
+          noindex: true,
+          ogType: "website",
+          ogImageAlt: "alt",
+        }),
+      ),
+    ).toBeUndefined();
   });
 });

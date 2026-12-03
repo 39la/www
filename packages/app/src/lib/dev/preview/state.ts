@@ -40,8 +40,3 @@ export function currentPreviewMode(): PreviewMode {
 export function setPreviewMode(mode: PreviewMode): void {
   (globalThis as PreviewGlobal)[MODE_KEY] = mode;
 }
-
-/** `.contentignore` だけを尊重し、visibility を無視するモードか。 */
-export function isAllPreview(): boolean {
-  return previewMode() === "all";
-}

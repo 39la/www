@@ -3,7 +3,8 @@ import path from "node:path";
 import { ensureOgImage, pruneOgCache } from "./cache";
 import { pageOgName } from "./index";
 import { OG_IMAGE } from "./image";
-import { isLinkPage, pageInfo, type PageEntry } from "../content/pages";
+import { isLinkPage, pageViewModel, type PageEntry } from "../content/pages";
+import { trimSlashes } from "../routing/slug";
 
 /** 書き込みも含めたワーカー数。renderOgImage 側の同時実行上限と揃える。 */
 const BATCH_CONCURRENCY = 8;
@@ -31,7 +32,7 @@ export async function writeOgImages(entries: readonly PageEntry[], outDir: strin
     return {
       entry,
       name,
-      file: path.join(outDir, pageInfo(entry).path.replace(/^\/+/, ""), `og.${OG_IMAGE.extension}`),
+      file: path.join(outDir, trimSlashes(pageViewModel(entry).path), `og.${OG_IMAGE.extension}`),
     };
   });
 
