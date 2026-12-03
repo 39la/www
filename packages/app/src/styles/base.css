@@ -478,7 +478,6 @@ article {
 
   body > header,
   body > footer,
-  body > a[href="#main"],
   aside {
     display: none !important;
   }

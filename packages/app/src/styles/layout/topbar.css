@@ -1,8 +1,7 @@
-/* トップバーの中身。ブランド、検索、スキップリンク。 */
+/* トップバーの中身。ブランドと検索。 */
 @layer components {
   :root {
     --z-topbar: 30;
-    --z-skip-link: 100;
   }
 
   body > header {
@@ -22,8 +21,12 @@
       white-space: nowrap;
     }
 
-    & > form {
+    & > search {
       margin-inline-start: auto;
+
+      @media (max-width: 44rem) {
+        flex: 1 1 100%;
+      }
     }
 
     & form {
@@ -32,6 +35,7 @@
       align-items: center;
       gap: var(--space-1);
       padding: 0.15rem 0.2rem 0.15rem 0.7rem;
+      width: 100%;
 
       &:hover {
         border-color: var(--control-hover-border);
@@ -88,25 +92,6 @@
         width: 1.05rem;
         height: 1.05rem;
       }
-
-      @media (max-width: 44rem) {
-        flex: 1 1 100%;
-      }
-    }
-  }
-
-  body > a[href="#main"] {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-start: 0;
-    z-index: var(--z-skip-link);
-    padding: var(--space-2) var(--space-3);
-    background: var(--primary);
-    color: var(--on-primary);
-    transform: translateY(-120%);
-
-    &:focus {
-      transform: none;
     }
   }
 }

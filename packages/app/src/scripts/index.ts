@@ -15,7 +15,7 @@ import { shuffle } from "../lib/shuffle";
 
 const main = document.querySelector<HTMLElement>("main.index");
 const list = main?.querySelector<HTMLUListElement>(":scope > ul") ?? null;
-const form = document.querySelector<HTMLFormElement>('form[role="search"]');
+const form = document.querySelector<HTMLFormElement>("search form");
 const input = form?.querySelector<HTMLInputElement>('input[type="search"]') ?? null;
 const status = main?.querySelector<HTMLElement>(":scope > .index-status") ?? null;
 const navLinks = Array.from(main?.querySelectorAll<HTMLAnchorElement>(":scope > nav a") ?? []);

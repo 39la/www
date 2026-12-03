@@ -11,12 +11,22 @@ const { metadata } = Astro.props;
 const { openGraph, raw } = metadata;
 ---
 
+<title>{metadata.title}</title>
 <meta name="description" content={metadata.description} />
 {metadata.noindex && <meta name="robots" content="noindex" />}
 {metadata.canonical && <link rel="canonical" href={metadata.canonical} />}
 {metadata.sources?.map((href) => (
   <link rel="related" href={href} />
 ))}
+{raw && <link rel="alternate" type={raw.type} href={raw.href} title="Source" />}
+{metadata.oembed && (
+  <link
+    rel="alternate"
+    type="application/json+oembed"
+    href={`${metadata.oembed}?url=${encodeURIComponent(metadata.canonical ?? "")}`}
+    title={`${metadata.title} — oEmbed`}
+  />
+)}
 {openGraph && (
   <Fragment>
     <meta property="og:type" content={openGraph.type} />
@@ -49,13 +59,3 @@ const { openGraph, raw } = metadata;
     <meta name="twitter:image:alt" content={openGraph.imageAlt} />
   </Fragment>
 )}
-{raw && <link rel="alternate" type={raw.type} href={raw.href} title="Source" />}
-{metadata.oembed && (
-  <link
-    rel="alternate"
-    type="application/json+oembed"
-    href={`${metadata.oembed}?url=${encodeURIComponent(metadata.canonical ?? "")}`}
-    title={`${metadata.title} — oEmbed`}
-  />
-)}
-<title>{metadata.title}</title>

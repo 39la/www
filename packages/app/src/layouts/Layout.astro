@@ -1,8 +1,10 @@
 ---
 import "../styles/index.css";
+import PageMeta from "../components/PageMeta.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import SiteHead from "../components/SiteHead.astro";
 import Topbar from "../components/Topbar.astro";
+import { serializeJsonLd } from "../lib/output/jsonld";
 import { SITE_LANGUAGE } from "../lib/site";
 import { getClient } from "../lib/site/config";
 import type { PageDescriptor } from "../lib/site/page-descriptor";
@@ -16,6 +18,8 @@ const client = getClient();
 
 // Discord は最後の theme-color をアクセントに使うので、cobalt の primary 1色に固定。
 const THEME_COLOR = "#1463E4";
+
+const IMAGE_FALLBACK_SCRIPT = `addEventListener("error", (event) => { const target = event.target; if (target instanceof HTMLImageElement) target.remove(); }, true)`;
 ---
 
 <!doctype html>
@@ -23,8 +27,13 @@ const THEME_COLOR = "#1463E4";
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content={THEME_COLOR} />
-    <SiteHead metadata={descriptor.metadata} jsonLd={descriptor.jsonLd} />
+    <PageMeta metadata={descriptor.metadata} />
+    <SiteHead />
+    {descriptor.jsonLd && (
+      <script type="application/ld+json" set:html={serializeJsonLd(descriptor.jsonLd)} />
+    )}
     {descriptor.discordEmbed && (
       <script
         id="discord:component-embed"
@@ -33,21 +42,11 @@ const THEME_COLOR = "#1463E4";
         set:html={JSON.stringify(descriptor.discordEmbed).replace(/</g, "\\u003c")}
       />
     )}
-    {client.enabled && client.imageFallback && <script is:inline>
-      // 取得できなかった画像は場所ごと消す。サムネイルの有無は CSS の :has が見る。
-      // ビルド時にローカル化できなかった画像の、最後の受け皿。
-      addEventListener(
-        "error",
-        (event) => {
-          const target = event.target;
-          if (target instanceof HTMLImageElement) target.remove();
-        },
-        true,
-      );
-    </script>}
+    {client.enabled && client.imageFallback && (
+      <script is:inline set:html={IMAGE_FALLBACK_SCRIPT} />
+    )}
   </head>
   <body>
-    <a href="#main">本文へ</a>
     <Topbar />
     <slot />
     <SiteFooter />
