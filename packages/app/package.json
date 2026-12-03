@@ -7,11 +7,12 @@
     "dev": "bun scripts/fonts.ts && astro dev",
     "build": "bun scripts/fonts.ts && astro build",
     "preview": "astro preview",
-    "check:astro": "astro check",
+    "check:astro": "bun scripts/fonts.ts && astro check",
     "test": "bun test",
     "sync": "astro sync",
     "fonts": "bun scripts/fonts.ts",
-    "fonts:lab": "bun scripts/font-lab.ts"
+    "fonts:lab": "bun scripts/font-lab.ts",
+    "fonts:check": "bun scripts/fonts.ts --check"
   },
   "dependencies": {
     "@astrojs/markdown-satteri": "^0.4.7",

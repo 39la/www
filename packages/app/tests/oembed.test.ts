@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { oembedPath, siteOembed } from "../src/lib/output/oembed";
+import { OG_FALLBACK_PATH, OG_IMAGE } from "../src/lib/og/image";
+import { absoluteUrl, SITE_AUTHOR, SITE_NAME } from "../src/lib/site";
 
 describe("oembedPath", () => {
   test("トップは /oembed.json", () => {
@@ -22,12 +24,14 @@ describe("siteOembed", () => {
 
     expect(data.version).toBe("1.0");
     expect(data.type).toBe("link");
-    expect(data.provider_name).toBe("saqula");
-    expect(data.provider_url).toBe("https://saqu.la/");
-    expect(data.author_url).toBe("https://saqu.la/about/");
-    expect(data.thumbnail_url).toBe("https://saqu.la/og.webp");
-    expect(data.thumbnail_width).toBe(1200);
-    expect(data.thumbnail_height).toBe(630);
+    expect(data.provider_name).toBe(SITE_NAME);
+    expect(data.provider_url).toBe(absoluteUrl("/"));
+    expect(data.author_name).toBe(SITE_AUTHOR);
+    expect(data.author_url).toBe(absoluteUrl("/about/"));
+    expect(data.title).toBe(SITE_NAME);
+    expect(data.thumbnail_url).toBe(absoluteUrl(OG_FALLBACK_PATH));
+    expect(data.thumbnail_width).toBe(OG_IMAGE.width);
+    expect(data.thumbnail_height).toBe(OG_IMAGE.height);
     expect(data.cache_age).toBe(86400);
   });
 });

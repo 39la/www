@@ -1,5 +1,13 @@
 /* ページシェル。幅は frame.css が持ち、中は flex / grid で配る。 */
 @layer components {
+  html:has(main.index) {
+    --font-serif:
+      "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
+    --font-sans:
+      "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", "Helvetica Neue",
+      Arial, sans-serif;
+  }
+
   body {
     display: flex;
     flex-direction: column;

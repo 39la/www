@@ -89,24 +89,6 @@
   --duration: 0.2s;
 }
 
-:root[data-theme="light"] {
-  color-scheme: light;
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-}
-
-/* トップは一覧の走査が主役なので、Webフォントを参照しない OS の書体で組む。
-   family 名をスタックから外すことで、@font-face のダウンロードも走らせない。 */
-html:has(main.index) {
-  --font-serif:
-    "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
-  --font-sans:
-    "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", "Helvetica Neue",
-    Arial, sans-serif;
-}
-
 /* ============================================================
  * 要素
  * ============================================================ */

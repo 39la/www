@@ -1,4 +1,3 @@
-/* フッター。左 2 列にリンク、右 2 列をまたいで著作表示を置く。リンクは等幅。 */
 @layer components {
   body > footer {
     width: 100%;
@@ -36,7 +35,6 @@
       }
     }
 
-    /* 外部リンクは別タブで開くので矢印を添える。読み上げには含めない。 */
     nav[aria-label="外部リンク"] a::after {
       content: "↗" / "";
       margin-inline-start: 0.35em;

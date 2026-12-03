@@ -1,8 +1,7 @@
-import { existsSync, promises as fs } from "node:fs";
+import { promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Loader } from "astro/loaders";
-import { glob as globFiles } from "tinyglobby";
 import {
   getContent,
   resolveContentPath,
@@ -11,20 +10,14 @@ import {
 } from "../site/config";
 import { recordConflict } from "../routing/conflicts";
 import { cosenseTitle } from "@saqula/astro-cosense";
-import { createIgnoreRules } from "./ignore";
 import { parseLinkTarget } from "./link";
 import { resolvePageVisibility } from "../site/visibility";
+import { listContentFiles } from "./files";
 import { visibilityInputSchema } from "@saqula/astro-visibility/zod";
 import type { VisibilityInput } from "@saqula/astro-visibility";
 import { parse as parseYaml } from "yaml";
 
 const SYNC_DEBOUNCE_MS = 100;
-
-const DEFAULT_INCLUDE: Record<ContentFormat, string[]> = {
-  markdown: ["**/*.{md,mdx}"],
-  cosense: ["**/*.csn"],
-  link: ["**/*.ln"],
-};
 
 const EXTENSION_BY_FORMAT: Record<ContentFormat, RegExp> = {
   markdown: /\.(?:md|mdx)$/i,
@@ -80,76 +73,36 @@ export function createContentLoader(format: ContentFormat): Loader {
 
       async function collect(): Promise<LoadedFile[]> {
         const files: LoadedFile[] = [];
-        const seenFiles = new Map<string, string>();
-
-        for (const source of sources) {
-          if (!existsSync(source.absoluteDir)) {
-            throw new Error(
-              [
-                `コンテンツディレクトリがありません: ${source.name} (${source.absoluteDir})`,
-                "site.config.json の dir を確認してください。",
-              ].join("\n"),
-            );
-          }
-
-          const rules = await createIgnoreRules(
-            source.absoluteDir,
-            source.ignoreFiles,
-            source.ignore,
-            (file) => logger.warn(`ignore ファイルがありません: ${source.name}/${file}`),
-          );
-
-          let matches: string[];
-          try {
-            matches = await globFiles(source.include ?? DEFAULT_INCLUDE[format], {
-              cwd: source.absoluteDir,
-              absolute: true,
-              onlyFiles: true,
-              dot: true,
-              followSymbolicLinks: false,
-              caseSensitiveMatch: false,
-              ignore: rules.globIgnore,
+        const found = await listContentFiles([format], {
+          onMissingIgnore: (sourceName, file) => {
+            logger.warn(`ignore ファイルがありません: ${sourceName}/${file}`);
+          },
+          onDuplicate: (_absolutePath, relativePath, previousSource, sourceName) => {
+            recordConflict({
+              kind: "shared-file",
+              subject: relativePath,
+              reason: `同じファイルが複数の source から読まれています（${previousSource} と ${sourceName}）`,
+              hint: "site.config.json の include / ignore を見直してください。",
             });
-          } catch (error) {
-            throw new Error(`コンテンツを走査できません: ${source.name} (${source.absoluteDir})`, {
-              cause: error,
-            });
-          }
+          },
+        });
 
-          for (const match of matches) {
-            const filePath = path.resolve(match);
-            const relativePath = toPosix(path.relative(source.absoluteDir, filePath));
+        for (const file of found) {
+          if (!EXTENSION_BY_FORMAT[format].test(file.relativePath)) continue;
 
-            if (!EXTENSION_BY_FORMAT[format].test(relativePath)) continue;
-            if (rules.ignores(relativePath)) continue;
+          const stem = file.relativePath.replace(/\.[^.]+$/, "");
+          if (!stem) continue;
 
-            const alreadySeen = seenFiles.get(filePath);
-            if (alreadySeen) {
-              recordConflict({
-                kind: "shared-file",
-                subject: relativePath,
-                reason: `同じファイルが複数の source から読まれています（${alreadySeen} と ${source.name}）`,
-                hint: "site.config.json の include / ignore を見直してください。",
-              });
-              continue;
-            }
-            seenFiles.set(filePath, source.name);
-
-            const stem = relativePath.replace(/\.[^.]+$/, "");
-            if (!stem) continue;
-
-            const slash = stem.indexOf("/");
-            files.push({
-              // source 名を前置して、別 source の同名ファイルと衝突させない。
-              id: `${source.name}/${stem}`,
-              filePath,
-              sitePath: toPosix(path.relative(projectRoot, filePath)),
-              sourceName: source.name,
-              relativePath,
-              section: slash === -1 ? "" : stem.slice(0, slash),
-              titleFallback: stem.slice(stem.lastIndexOf("/") + 1),
-            });
-          }
+          const slash = stem.indexOf("/");
+          files.push({
+            id: `${file.sourceName}/${stem}`,
+            filePath: file.absolutePath,
+            sitePath: toPosix(path.relative(projectRoot, file.absolutePath)),
+            sourceName: file.sourceName,
+            relativePath: file.relativePath,
+            section: slash === -1 ? "" : stem.slice(0, slash),
+            titleFallback: stem.slice(stem.lastIndexOf("/") + 1),
+          });
         }
 
         return files.sort((a, b) => a.filePath.localeCompare(b.filePath));
@@ -272,8 +225,8 @@ export function createContentLoader(format: ContentFormat): Loader {
 }
 
 function resolveSources(format: ContentFormat): ResolvedSource[] {
-  return getContent().sources
-    .filter((source) => !source.formats || source.formats.includes(format))
+  return getContent()
+    .sources.filter((source) => !source.formats || source.formats.includes(format))
     .map((source) => ({
       ...source,
       absoluteDir: resolveContentPath(source.dir),

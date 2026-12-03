@@ -93,7 +93,6 @@
     }
   }
 
-  /* 外部リンクの URL はコードの書体で見せる。リンクカードと画像リンクは除く。 */
   article a[href^="http"]:not(.link-card, :has(> img, > picture)) {
     font-family: var(--font-mono);
   }

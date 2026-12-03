@@ -5,6 +5,14 @@
 @import url("./catppuccin.css");
 @import url("./cobalt.css");
 
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 :root {
   --surface: color-mix(in oklab, var(--base), var(--ink) 4%);
   --surface-muted: color-mix(in oklab, var(--base), var(--ink) 8%);
