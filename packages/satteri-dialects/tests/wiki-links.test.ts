@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { render } from "./render";
+import { render, renderMdx } from "./render";
 import type { SatteriDialectsOptions } from "../src";
 
 type WikiOptions = NonNullable<Exclude<SatteriDialectsOptions["wikiLinks"], false>>;
@@ -94,5 +94,13 @@ describe("[[wikilinks]]", () => {
 
     expect(html).toContain('<img src="/img.png"');
     expect(html).toContain('width="300"');
+    expect(html).not.toContain('alt="300"');
+  });
+
+  test("添付画像は MDX でも解決する", async () => {
+    const code = await renderMdx("![[img.png|300]]", options);
+
+    expect(code).toContain('src: "/img.png"');
+    expect(code).toContain('width: "300"');
   });
 });

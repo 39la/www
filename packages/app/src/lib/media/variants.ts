@@ -20,6 +20,7 @@ type Metadata = Awaited<ReturnType<ReturnType<typeof sharp>["metadata"]>>;
 
 const ROOT = path.join(process.cwd(), ".cache", "media");
 const MIN_WIDTH = 400;
+const MAX_HEIGHT = 6000;
 const WIDTHS = [400, 800, 1600] as const;
 
 /** 幅ごとの設定。`fallback` は `img` が使う。 */
@@ -113,16 +114,21 @@ async function ensureVariantsNow(pathname: string): Promise<VariantSet | null> {
     : FORMAT_ORDER.filter((format) => format !== "jxl");
 
   const variants: Variant[] = [];
+  const seen = new Set<number>();
 
   for (const targetWidth of targets) {
+    const actualWidth = cappedWidth(targetWidth, width, height);
+    if (seen.has(actualWidth)) continue;
+    seen.add(actualWidth);
+
     const resized = await sharp(bytes)
       .rotate()
-      .resize({ width: targetWidth, withoutEnlargement: true })
+      .resize({ width: actualWidth, withoutEnlargement: true })
       .png()
       .toBuffer();
 
     for (const format of formats) {
-      const variant = await encodeVariant(resized, pathname, targetWidth, format);
+      const variant = await encodeVariant(resized, pathname, actualWidth, format);
       if (variant) variants.push(variant);
     }
   }
@@ -147,6 +153,13 @@ function variantWidths(sourceWidth: number): number[] {
   widths.push(Math.min(sourceWidth, 1600));
 
   return [...new Set(widths)].sort((a, b) => a - b);
+}
+
+function cappedWidth(targetWidth: number, sourceWidth: number, sourceHeight: number): number {
+  const targetHeight = (sourceHeight * targetWidth) / sourceWidth;
+  if (targetHeight <= MAX_HEIGHT) return targetWidth;
+
+  return Math.max(1, Math.floor((sourceWidth * MAX_HEIGHT) / sourceHeight));
 }
 
 async function encodeVariant(

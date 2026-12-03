@@ -98,8 +98,12 @@ describe("rewriteHtmlImages", () => {
 
     const result = await rewriteHtmlImages(html, resolve);
 
-    expect(result.html).toContain('<img src="/media/aaaa.png" alt="">');
-    expect(result.html).toContain('<img src="https://safe.example/b.png" alt="">');
+    expect(result.html).toContain(
+      '<img src="/media/aaaa.png" alt="" loading="lazy" decoding="async">',
+    );
+    expect(result.html).toContain(
+      '<img src="https://safe.example/b.png" alt="" loading="lazy" decoding="async">',
+    );
     expect(result.html).not.toContain("dead.png");
     expect([...result.used]).toEqual(["/media/aaaa.png"]);
   });
@@ -134,6 +138,7 @@ describe("rewriteHtmlImages", () => {
     expect(result.html).toContain('<picture><source type="image/jxl"');
     expect(result.html).toContain('width="800" height="600"');
     expect(result.html).toContain('src="/media/abc-800q82.webp"');
+    expect(result.html).toContain('sizes="(min-width: 44rem) 44rem, 100vw"');
     expect([...result.used].sort()).toEqual([
       "/media/abc-400q82.webp",
       "/media/abc-800q70.jxl",
@@ -141,11 +146,72 @@ describe("rewriteHtmlImages", () => {
     ]);
   });
 
+  test("作者の width に合わせて height を比率で足す", async () => {
+    const withVariants = async (src: string) =>
+      src === "/media/abc.png"
+        ? {
+            src: "/media/abc-800q82.webp",
+            width: 1600,
+            height: 1200,
+            srcset: "/media/abc-800q82.webp 800w",
+            original: "/media/abc.png",
+            source: "https://example.com/abc.png",
+            sources: [{ type: "image/webp", srcset: "/media/abc-800q82.webp 800w" }],
+          }
+        : { src };
+
+    const result = await rewriteHtmlImages(
+      '<article><img src="/media/abc.png" width="300" alt=""></article>',
+      withVariants,
+    );
+
+    expect(result.html).toContain('width="300"');
+    expect(result.html).toContain('height="225"');
+    expect(result.html).toContain('data-original="/media/abc.png"');
+    expect(result.html).toContain('data-source="https://example.com/abc.png"');
+    expect([...result.used]).toContain("/media/abc.png");
+  });
+
+  test("カード画像にはカード用の sizes を使う", async () => {
+    const withVariants = async (src: string) =>
+      src === "/media/abc.png"
+        ? {
+            src: "/media/abc-400q82.webp",
+            width: 400,
+            height: 300,
+            srcset: "/media/abc-400q82.webp 400w",
+            sources: [{ type: "image/webp", srcset: "/media/abc-400q82.webp 400w" }],
+          }
+        : { src };
+
+    const result = await rewriteHtmlImages(
+      '<img class="link-card-image" src="/media/abc.png" alt="">',
+      withVariants,
+    );
+
+    expect(result.html).toContain('sizes="(min-width: 44rem) 7rem, 5rem"');
+    expect(result.html).toContain('<source type="image/webp"');
+  });
+
+  test("最初の本文画像は eager、以降は lazy にする", async () => {
+    const resolve = async (src: string) => ({ src });
+
+    const result = await rewriteHtmlImages(
+      '<article><img src="/media/a.png"><img src="/media/b.png"></article>',
+      resolve,
+    );
+
+    expect(result.html).toContain(
+      '<img src="/media/a.png" loading="eager" fetchpriority="high" decoding="async">',
+    );
+    expect(result.html).toContain('<img src="/media/b.png" loading="lazy" decoding="async">');
+  });
+
   test("シングルクォートの src も置き換える", async () => {
     const html = "<img src='https://blocked.example/a.png?x=1&amp;y=2'>";
 
     const result = await rewriteHtmlImages(html, resolve);
 
-    expect(result.html).toBe('<img src="/media/aaaa.png">');
+    expect(result.html).toBe('<img src="/media/aaaa.png" loading="lazy" decoding="async">');
   });
 });

@@ -1,0 +1,90 @@
+@layer components {
+  dialog.image-viewer {
+    position: fixed;
+    inset: 0;
+    width: fit-content;
+    max-width: none;
+    max-height: none;
+    margin: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: Canvas;
+    transition:
+      opacity 0.2s var(--ease),
+      overlay 0.2s allow-discrete,
+      display 0.2s allow-discrete;
+
+    &::backdrop {
+      background: color-mix(in srgb, CanvasText 82%, transparent);
+      backdrop-filter: blur(4px);
+    }
+
+    &:not([open]) {
+      opacity: 0;
+    }
+
+    img {
+      display: block;
+      width: auto;
+      height: auto;
+      max-width: min(100vw - 2rem, 100%);
+      max-height: calc(100dvh - 6rem);
+      margin: auto;
+    }
+
+    .image-viewer-caption {
+      max-width: min(100vw - 2rem, 44rem);
+      margin-block-start: var(--space-2);
+      font-size: 80%;
+      text-align: center;
+      text-wrap: balance;
+
+      &:empty {
+        display: none;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: underline;
+      }
+    }
+
+    .image-viewer-close {
+      position: absolute;
+      inset-block-start: calc(var(--space-2) * -1);
+      inset-inline-end: calc(var(--space-2) * -1);
+      padding: 0.4em 0.9em;
+      border: 1px solid currentColor;
+      border-radius: 999px;
+      background: Canvas;
+      color: CanvasText;
+      font-family: var(--font-sans);
+      font-size: var(--font-size-xs);
+    }
+  }
+
+  @starting-style {
+    dialog.image-viewer[open] {
+      opacity: 0;
+    }
+  }
+
+  body:has(dialog.image-viewer[open]) {
+    overflow: hidden;
+  }
+
+  article img[data-original] {
+    cursor: zoom-in;
+  }
+
+  article a > img[data-original] {
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    dialog.image-viewer {
+      transition: none;
+    }
+  }
+}

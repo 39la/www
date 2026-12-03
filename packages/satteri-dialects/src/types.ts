@@ -65,6 +65,8 @@ export interface WikiLinkContext {
   heading: string | null;
   block: string | null;
   alias: string | null;
+  fileURL?: URL;
+  isEmbed?: boolean;
 }
 
 export interface WikiLinksOptions {
@@ -79,6 +81,18 @@ export interface WikiLinksOptions {
   missing?: "link" | "text";
   /** `missing: "link"` の遷移先。省略時は `/?q=<target>`。 */
   searchHref?: (target: string) => string;
+}
+
+export interface FigureOptions {
+  /**
+   * Zenn の画像キャプション（画像の直後の行の `*caption*`）を
+   * `figure > figcaption` にする。既定で有効。
+   */
+  zenn?: boolean;
+}
+
+export interface LocalImagesOptions {
+  resolve(url: string, fileURL: URL | undefined): string | undefined;
 }
 
 export interface FootnoteOptions {
@@ -96,6 +110,10 @@ export interface SatteriDialectsOptions {
   callouts?: boolean | CalloutOptions;
   /** `[[...]]` / `![[...]]`。false または未指定で無効。 */
   wikiLinks?: WikiLinksOptions | false;
+  /** 相対 URL の画像を、サイト内の画像 URL に解決する。 */
+  localImages?: LocalImagesOptions;
+  /** 画像キャプション。false で無効。 */
+  figures?: boolean | FigureOptions;
   /** `^[text]` のインライン脚注。false で無効。 */
   footnotes?: boolean | FootnoteOptions;
 }

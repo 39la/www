@@ -13,6 +13,7 @@ const SCRIPTS = {
   tocScrollSpy: "/src/scripts/toc",
   embedResize: "/src/scripts/embed-resize",
   pageList: "/src/scripts/index",
+  imageViewer: "/src/scripts/image-viewer",
 } as const satisfies Record<Exclude<keyof ClientSettings, "enabled" | "imageFallback">, string>;
 
 type ScriptedFeature = keyof typeof SCRIPTS;

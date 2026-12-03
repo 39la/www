@@ -574,13 +574,15 @@ function renderImage(
   const safe = safeSrc(src);
   if (!safe) return "";
 
-  const size = large ? ' class="is-large"' : "";
-  const image = `<img src="${escapeHtml(safe)}" alt="" loading="lazy" decoding="async"${size} />`;
+  const image = `<img src="${escapeHtml(safe)}" alt="" loading="lazy" decoding="async" />`;
   const href = link ? safeHref(link) : null;
+  const content = large
+    ? `<span class="deco-*"><strong class="level-3">${image}</strong></span>`
+    : image;
 
   return href
-    ? `<a href="${escapeHtml(href)}"${linkAttrs(href, options, { rel: "noreferrer" })}>${image}</a>`
-    : image;
+    ? `<a href="${escapeHtml(href)}"${linkAttrs(href, options, { rel: "noreferrer" })}>${content}</a>`
+    : content;
 }
 
 function renderVideo(

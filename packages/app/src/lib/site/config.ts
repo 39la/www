@@ -189,6 +189,7 @@ const clientSettingsSchema = z
     pageList: z.boolean().default(true),
     /** 読み込みに失敗した画像を消す。 */
     imageFallback: z.boolean().default(true),
+    imageViewer: z.boolean().default(true),
   })
   .strict();
 

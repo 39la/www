@@ -12,6 +12,8 @@
  * `astro:build:done` から同じ関数を通す。
  */
 
+import { stat } from "node:fs/promises";
+import path from "node:path";
 import { hostBlocksImages } from "./policy";
 import { ensureMedia } from "./store";
 import { mapLimit } from "./limit";
@@ -21,7 +23,10 @@ import { isPublicImageUrl, remoteImageUrl } from "./url";
 const IMG_TAG = /<img\b[^>]*>/gi;
 const SRC_ATTRIBUTE = /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
 const PROTECTED = /<!--[\s\S]*?-->|<(script|style|template|textarea)\b[\s\S]*?<\/\1>/gi;
-const SIZES = "(min-width: 44rem) 44rem, 100vw";
+const ARTICLE_SIZES = "(min-width: 44rem) 44rem, 100vw";
+const CARD_SIZES = "(min-width: 44rem) 7rem, 5rem";
+const MEDIA_ROOT = path.join(process.cwd(), ".cache", "media");
+const ORIGINAL_MAX_BYTES = 2 * 1024 * 1024;
 
 const MIME: Record<VariantFormat, string> = {
   jxl: "image/jxl",
@@ -46,6 +51,8 @@ export interface ResolvedImage {
   sources?: ImageSourceSet[];
   /** `img` 自身が使う srcset（fallback 形式）。 */
   srcset?: string;
+  original?: string;
+  source?: string;
 }
 
 export interface ImageRewrite {
@@ -65,7 +72,8 @@ export async function rewriteHtmlImages(
   if (!html.includes("<img")) return { html, used: new Set() };
 
   const masked = maskProtected(html);
-  const tags = [...masked.value.matchAll(IMG_TAG)].map((match) => match[0]);
+  const matches = [...masked.value.matchAll(IMG_TAG)];
+  const tags = matches.map((match) => match[0]);
   if (tags.length === 0) return { html, used: new Set() };
 
   const sources = tags
@@ -83,29 +91,33 @@ export async function rewriteHtmlImages(
     }
   });
 
+  const firstContent = firstContentImage(matches, masked.value);
   let index = 0;
   const used = new Set<string>();
   const rewritten = masked.value.replace(IMG_TAG, () => {
     const tag = tags[index]!;
+    const isFirst = index === firstContent;
     index += 1;
 
     const src = imageSource(tag);
-    if (!src) return tag;
+    if (!src) return applyLoading(tag, isFirst);
 
     const result = resolved.get(src);
-    if (result === undefined) return tag;
+    if (result === undefined) return applyLoading(tag, isFirst);
     if (result === null) return "";
     if (typeof result === "string") {
-      if (result === src) return tag;
+      const next =
+        result === src ? tag : tag.replace(SRC_ATTRIBUTE, `src="${escapeAttribute(result)}"`);
       if (result.startsWith("/media/")) used.add(result);
-      return tag.replace(SRC_ATTRIBUTE, `src="${escapeAttribute(result)}"`);
+      return applyLoading(next, isFirst);
     }
 
     if (result.src.startsWith("/media/")) used.add(result.src);
+    if (result.original?.startsWith("/media/")) used.add(result.original);
     collectSrcset(result.srcset, used);
     for (const source of result.sources ?? []) collectSrcset(source.srcset, used);
 
-    return pictureMarkup(tag, result);
+    return pictureMarkup(tag, result, isFirst);
   });
 
   return { html: masked.restore(rewritten), used };
@@ -126,14 +138,17 @@ export async function localizeImage(src: string): Promise<ResolvedImage | null> 
   const blocked = await hostBlocksImages(url.host, url.href).catch(() => false);
   if (!blocked) return { src };
 
-  return withVariants(await ensureMedia(url.href));
+  return withVariants(await ensureMedia(url.href), url.href);
 }
 
-async function withVariants(pathname: string | null): Promise<ResolvedImage | null> {
+async function withVariants(
+  pathname: string | null,
+  remoteSource?: string,
+): Promise<ResolvedImage | null> {
   if (!pathname) return null;
 
   const set = await ensureVariants(pathname);
-  if (!set) return { src: pathname };
+  if (!set) return { src: pathname, original: pathname };
 
   const srcset = (format: VariantFormat): string =>
     set.variants
@@ -153,7 +168,20 @@ async function withVariants(pathname: string | null): Promise<ResolvedImage | nu
     height: Math.round(set.height * scale),
     srcset: srcset(set.fallback.format),
     sources: formats.map((format) => ({ type: MIME[format], srcset: srcset(format) })),
+    original: await originalPath(pathname, set.fallback.path),
+    source: remoteSource,
   };
+}
+
+async function originalPath(pathname: string, fallback: string): Promise<string> {
+  try {
+    const info = await stat(path.join(MEDIA_ROOT, path.basename(pathname)));
+    if (info.size <= ORIGINAL_MAX_BYTES) return pathname;
+  } catch {
+    return fallback;
+  }
+
+  return fallback;
 }
 
 function collectSrcset(srcset: string | undefined, used: Set<string>): void {
@@ -165,28 +193,94 @@ function collectSrcset(srcset: string | undefined, used: Set<string>): void {
 }
 
 /** src を差し替え、寸法と srcset を足す。変種があれば `picture` で包む。 */
-function pictureMarkup(tag: string, image: ResolvedImage): string {
+function pictureMarkup(tag: string, image: ResolvedImage, isFirst: boolean): string {
+  const sizes = sizesForTag(tag);
   let next = tag.replace(SRC_ATTRIBUTE, `src="${escapeAttribute(image.src)}"`);
 
-  const attributes: string[] = [];
-  if (image.width && image.height) {
-    attributes.push(`width="${image.width}"`, `height="${image.height}"`);
-  }
+  const attributes = dimensionAttributes(tag, image);
   if (image.srcset) {
-    attributes.push(`srcset="${escapeAttribute(image.srcset)}"`, `sizes="${SIZES}"`);
+    attributes.push(`srcset="${escapeAttribute(image.srcset)}"`, `sizes="${sizes}"`);
   }
-  next = insertAttributes(next, attributes);
+  if (image.original) {
+    attributes.push(`data-original="${escapeAttribute(image.original)}"`);
+  }
+  if (image.source && image.source !== image.original) {
+    attributes.push(`data-source="${escapeAttribute(image.source)}"`);
+  }
+  next = applyLoading(insertAttributes(next, attributes), isFirst);
 
   if (!image.sources?.length) return next;
 
   const sources = image.sources
     .map(
       (source) =>
-        `<source type="${source.type}" srcset="${escapeAttribute(source.srcset)}" sizes="${SIZES}">`,
+        `<source type="${source.type}" srcset="${escapeAttribute(source.srcset)}" sizes="${sizes}">`,
     )
     .join("");
 
   return `<picture>${sources}${next}</picture>`;
+}
+
+function sizesForTag(tag: string): string {
+  const sizes = attributeValue(tag, "sizes");
+  if (sizes) return sizes;
+
+  const width = numericAttribute(tag, "width");
+  if (width) return `${width}px`;
+
+  const classes = attributeValue(tag, "class")?.split(/\s+/) ?? [];
+  return classes.includes("link-card-image") ? CARD_SIZES : ARTICLE_SIZES;
+}
+
+function dimensionAttributes(tag: string, image: ResolvedImage): string[] {
+  if (!image.width || !image.height) return [];
+
+  const currentWidth = numericAttribute(tag, "width");
+  const currentHeight = numericAttribute(tag, "height");
+  const attributes: string[] = [];
+
+  if (!currentWidth && !currentHeight) {
+    attributes.push(`width="${image.width}"`, `height="${image.height}"`);
+    return attributes;
+  }
+
+  if (currentWidth && !currentHeight) {
+    attributes.push(`height="${Math.round((currentWidth * image.height) / image.width)}"`);
+  } else if (currentHeight && !currentWidth) {
+    attributes.push(`width="${Math.round((currentHeight * image.width) / image.height)}"`);
+  }
+
+  return attributes;
+}
+
+function applyLoading(tag: string, isFirst: boolean): string {
+  let next = tag;
+
+  if (isFirst) {
+    next = setAttribute(next, "loading", "eager");
+    next = setAttribute(next, "fetchpriority", "high");
+  } else if (!hasAttribute(next, "loading")) {
+    next = insertAttributes(next, ['loading="lazy"']);
+  }
+
+  if (!hasAttribute(next, "decoding")) {
+    next = insertAttributes(next, ['decoding="async"']);
+  }
+
+  return next;
+}
+
+function firstContentImage(matches: readonly RegExpMatchArray[], html: string): number {
+  const article = /<article\b[^>]*>/i.exec(html);
+  if (!article) return -1;
+
+  const start = article.index ?? 0;
+  const end = html.indexOf("</article>", start);
+
+  return matches.findIndex((match) => {
+    const index = match.index ?? -1;
+    return index > start && (end < 0 || index < end);
+  });
 }
 
 /** 既にある属性は触らず、閉じタグの直前に足す。 */
@@ -201,6 +295,28 @@ function insertAttributes(tag: string, attributes: string[]): string {
   });
 
   return missing.length === 0 ? tag : `${body} ${missing.join(" ")}${closing}`;
+}
+
+function hasAttribute(tag: string, name: string): boolean {
+  return new RegExp(`\\s${name}(?=[\\s=>/])`, "i").test(tag);
+}
+
+function setAttribute(tag: string, name: string, value: string): string {
+  const pattern = new RegExp(`\\s${name}\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s>]+)`, "i");
+
+  if (pattern.test(tag)) return tag.replace(pattern, ` ${name}="${value}"`);
+
+  return insertAttributes(tag, [`${name}="${value}"`]);
+}
+
+function attributeValue(tag: string, name: string): string | undefined {
+  const match = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i").exec(tag);
+  return match?.[1] ?? match?.[2];
+}
+
+function numericAttribute(tag: string, name: string): number | undefined {
+  const value = attributeValue(tag, name)?.trim();
+  return value && /^\d+$/.test(value) ? Number(value) : undefined;
 }
 
 interface MaskedHtml {

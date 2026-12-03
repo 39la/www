@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { APIRoute, GetStaticPaths } from "astro";
 import { getOutDir } from "../../lib/site/config";
-import { ensureOgImage, OG_IMAGE, pageOgName, writeOgImages } from "../../lib/og";
+import { ensureOgImage, OG_IMAGE, writeOgImages } from "../../lib/og";
 import { getContentPages, isLinkPage, pageInfo, type PageEntry } from "../../lib/content/pages";
 
 let batch: Promise<void> | undefined;

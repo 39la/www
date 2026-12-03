@@ -74,7 +74,8 @@
     "tocScrollSpy": true,
     "embedResize": true,
     "pageList": true,
-    "imageFallback": true
+    "imageFallback": true,
+    "imageViewer": true
   },
   "build": {
     "outDir": "dist"

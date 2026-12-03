@@ -20,6 +20,8 @@
 @import "./components/toc.css";
 @import "./components/relations.css";
 @import "./components/code.css";
+@import "./components/figures.css";
+@import "./components/image-viewer.css";
 @import "./components/footnote.css";
 @import "./components/cosense.css";
 @import "./components/dialects.css";

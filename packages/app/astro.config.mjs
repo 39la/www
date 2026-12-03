@@ -10,9 +10,12 @@ import { devPreview } from "./src/lib/dev/preview/integration.ts";
 import { media } from "./src/lib/media/integration.ts";
 import { satteri } from "@astrojs/markdown-satteri";
 import { visibilityMdastPlugin } from "@saqula/astro-visibility/satteri";
-import { satteriDialects } from "@saqula/satteri-dialects";
+import { satteriDialects, satteriDialectsHast } from "@saqula/satteri-dialects";
 import { linkHandlingPlugins } from "./src/lib/links/markdown.ts";
 import { createWikiTargetIndex } from "./src/lib/links/wiki-targets.ts";
+import { createAttachmentIndex } from "./src/lib/links/attachments.ts";
+import { resolveContentImage } from "./src/lib/links/local-images.ts";
+import { ingestLocalImage } from "./src/lib/media/local.ts";
 import { softBreakMdastPlugin } from "./src/lib/markdown/softbreak.ts";
 
 const projectRoot = fileURLToPath(new URL(".", import.meta.url));
@@ -20,6 +23,7 @@ const projectRoot = fileURLToPath(new URL(".", import.meta.url));
 // Obsidian の [[...]] を解決するためのファイル名索引。
 // content の追加・改名は config の再評価まで反映されない（dev では再起動）。
 const wikiTargets = createWikiTargetIndex();
+const attachments = createAttachmentIndex();
 
 // dev では非表示区間を「削除」ではなく「属性付きで残す」。切り替え UI が
 // CSS で出し分けるため。ビルドでは必ず削除する。
@@ -71,15 +75,28 @@ export default defineConfig({
           // `^[...]` のインライン脚注（Obsidian / Zenn）。
           footnotes: true,
           wikiLinks: {
-            resolve(target) {
+            resolve(target, context) {
+              const attachment = context.isEmbed
+                ? attachments.resolve(target, context.fileURL)
+                : undefined;
+              if (attachment) {
+                const href = ingestLocalImage(attachment);
+                return href ? { href, kind: "attachment" } : undefined;
+              }
+
               const href = wikiTargets.resolve(target);
               return href ? { href, kind: "note" } : undefined;
+            },
+          },
+          localImages: {
+            resolve(url, fileURL) {
+              return resolveContentImage(url, fileURL);
             },
           },
         }),
         softBreakMdastPlugin(),
       ],
-      hastPlugins: linkHandlingPlugins(siteUrl),
+      hastPlugins: [...linkHandlingPlugins(siteUrl), satteriDialectsHast()],
     }),
     shikiConfig: { theme: "css-variables" },
   },

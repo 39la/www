@@ -17,7 +17,7 @@
     block-size: auto;
   }
 
-  article :is(img, video).is-large {
+  article video.is-large {
     inline-size: 100%;
   }
 

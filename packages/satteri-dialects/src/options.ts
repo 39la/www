@@ -21,6 +21,10 @@ export interface ResolvedWikiLinksOptions {
   searchHref: (target: string) => string;
 }
 
+export interface ResolvedFigureOptions {
+  zenn: boolean;
+}
+
 export const DEFAULT_CALLOUT_TITLES: Record<CalloutKind, string> = {
   note: "Note",
   tip: "Tip",
@@ -60,6 +64,15 @@ export function resolveInlineFootnotes(input: SatteriDialectsOptions["footnotes"
 
   const options = input === true || input === undefined ? {} : input;
   return options.inline ?? true;
+}
+
+export function resolveFigureOptions(
+  input: SatteriDialectsOptions["figures"],
+): ResolvedFigureOptions | null {
+  if (input === false) return null;
+
+  const options = input === true || input === undefined ? {} : input;
+  return { zenn: options.zenn ?? true };
 }
 
 export function resolveWikiLinksOptions(

@@ -9,6 +9,7 @@ const allOn: ClientSettings = {
   embedResize: true,
   pageList: true,
   imageFallback: true,
+  imageViewer: true,
 };
 
 test("有効な機能のスクリプトだけを返す", () => {
@@ -17,11 +18,13 @@ test("有効な機能のスクリプトだけを返す", () => {
     "/src/scripts/toc",
     "/src/scripts/embed-resize",
     "/src/scripts/index",
+    "/src/scripts/image-viewer",
   ]);
 
   expect(clientScriptPaths({ ...allOn, linkPreview: false, pageList: false })).toEqual([
     "/src/scripts/toc",
     "/src/scripts/embed-resize",
+    "/src/scripts/image-viewer",
   ]);
 });
 

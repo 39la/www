@@ -63,7 +63,7 @@ export function createWikiTargetIndex(): WikiTargetIndex {
   };
 }
 
-function createIgnoreMatcher(directory: string, source: ContentSource): Ignore {
+export function createIgnoreMatcher(directory: string, source: ContentSource): Ignore {
   const matcher = ignore();
   const files = source.ignoreFiles?.length ? source.ignoreFiles : [".contentignore"];
 

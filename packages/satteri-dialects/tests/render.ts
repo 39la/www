@@ -1,5 +1,5 @@
 import { markdownToHtml, mdxToJs } from "satteri";
-import { satteriDialects, type SatteriDialectsOptions } from "../src";
+import { satteriDialects, satteriDialectsHast, type SatteriDialectsOptions } from "../src";
 
 export async function render(
   markdown: string,
@@ -8,12 +8,13 @@ export async function render(
   const result = await markdownToHtml(markdown, {
     features: { directive: true, wikilinks: true },
     mdastPlugins: [satteriDialects(options)],
+    hastPlugins: [satteriDialectsHast(options)],
   });
 
   return result.html;
 }
 
-/** MDX の出力。要素を作らずに済む変換だけが動く。 */
+/** MDX の出力。 */
 export async function renderMdx(
   markdown: string,
   options: SatteriDialectsOptions = {},
@@ -21,6 +22,7 @@ export async function renderMdx(
   const result = await mdxToJs(markdown, {
     features: { directive: true, wikilinks: true },
     mdastPlugins: [satteriDialects(options)],
+    hastPlugins: [satteriDialectsHast(options)],
   });
 
   return result.code;

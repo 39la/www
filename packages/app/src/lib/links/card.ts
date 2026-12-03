@@ -128,6 +128,7 @@ export function cardMarkup(card: CardView): MarkupElement | null {
         loading: "lazy",
         decoding: "async",
         referrerpolicy: "no-referrer",
+        sizes: "(min-width: 44rem) 7rem, 5rem",
       }),
     );
   }

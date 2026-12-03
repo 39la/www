@@ -176,10 +176,11 @@ describe("renderCosense のアイコンと画像", () => {
     expect(html).toContain('<span class="icon">@saqula</span>');
   });
 
-  test("[[...]] は大きい画像になる", () => {
+  test("[[...]] は deco-* / level-3 の画像になる", () => {
     const { html } = renderCosense("タイトル\n[[https://example.com/a.png]]\n");
 
-    expect(html).toContain('class="is-large"');
+    expect(html).toContain('<span class="deco-*"><strong class="level-3"><img');
+    expect(html).not.toContain('class="is-large"');
   });
 
   test("[:/...] はサイトに置いた画像になる", () => {

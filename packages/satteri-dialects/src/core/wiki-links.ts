@@ -17,6 +17,7 @@ export function transformWikiLink(
   node: Link,
   context: MdastVisitorContext,
   options: ResolvedWikiLinksOptions,
+  fileURL?: URL,
 ): void {
   const inner = wikiInner(node, context, "[[");
   if (inner === undefined) return;
@@ -24,7 +25,7 @@ export function transformWikiLink(
   const parsed = parseInner(inner, false);
   if (!parsed) return;
 
-  const wiki = toContext(parsed.target, parsed.heading, parsed.block, parsed.alias);
+  const wiki = toContext(parsed.target, parsed.heading, parsed.block, parsed.alias, fileURL, false);
   const resolution = options.resolve(parsed.target, wiki);
   const label = parsed.alias || parsed.target;
 
@@ -54,6 +55,7 @@ export function transformWikiImage(
   node: Image,
   context: MdastVisitorContext,
   options: ResolvedWikiLinksOptions,
+  fileURL?: URL,
 ): void {
   const inner = wikiInner(node, context, "![[");
   if (inner === undefined) return;
@@ -61,7 +63,7 @@ export function transformWikiImage(
   const parsed = parseInner(inner, true);
   if (!parsed) return;
 
-  const wiki = toContext(parsed.target, parsed.heading, parsed.block, parsed.alias);
+  const wiki = toContext(parsed.target, parsed.heading, parsed.block, parsed.alias, fileURL, true);
   const resolution = options.resolve(parsed.target, wiki);
   const label = parsed.alias && !parsed.size ? parsed.alias : parsed.target;
 
@@ -81,10 +83,7 @@ export function transformWikiImage(
   }
 
   context.setField(node, "url", resolution.href);
-
-  if (parsed.alias && !parsed.size) {
-    context.setField(node, "alt", parsed.alias);
-  }
+  context.setField(node, "alt", parsed.alias && !parsed.size ? parsed.alias : "");
 
   if (parsed.size) {
     const data = nodeData(node);
@@ -117,8 +116,10 @@ function toContext(
   heading: string | null,
   block: string | null,
   alias: string | null,
+  fileURL: URL | undefined,
+  isEmbed: boolean,
 ): WikiLinkContext {
-  return { target, heading, block, alias };
+  return { target, heading, block, alias, fileURL, isEmbed };
 }
 
 function typedLabel(target: string): string {

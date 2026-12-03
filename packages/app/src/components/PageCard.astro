@@ -16,7 +16,14 @@ const thumbnail = info.thumbnail;
   <a href={info.path} aria-label={title}>
     {thumbnail && (
       <span class="page-thumb" aria-hidden="true">
-        <img src={thumbnail} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
+        <img
+          src={thumbnail}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          referrerpolicy="no-referrer"
+          sizes="(min-width: 44rem) 11rem, 50vw"
+        />
       </span>
     )}
     <span class="page-card-body">
