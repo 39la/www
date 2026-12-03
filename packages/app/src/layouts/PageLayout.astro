@@ -2,6 +2,7 @@
 import Layout from "./Layout.astro";
 import LinkRelations from "../components/LinkRelations.astro";
 import PageDates from "../components/PageDates.astro";
+import PageSources from "../components/PageSources.astro";
 import TableOfContents from "../components/TableOfContents.astro";
 import type { RelatedLinks } from "../lib/links";
 import type { PageDates as PageDatesInfo } from "../lib/content/dates";
@@ -15,10 +16,12 @@ interface Props {
   title: string;
   titleFromBody: boolean;
   dates: PageDatesInfo;
+  sources: string[];
 }
 
-const { descriptor, related, headings, title, titleFromBody, dates } = Astro.props;
+const { descriptor, related, headings, title, titleFromBody, dates, sources } = Astro.props;
 const hasDates = Boolean(dates.created || dates.updated);
+const hasSources = sources.length > 0;
 const tocHeadings = headings.filter(
   (heading) => (heading.depth === 2 || heading.depth === 3) && heading.slug !== "footnote-label",
 );
@@ -32,7 +35,7 @@ const tocHeadings = headings.filter(
       <slot />
     </article>
     <LinkRelations related={related} />
-    {(hasDates || tocHeadings.length > 0) && (
+    {(hasDates || hasSources || tocHeadings.length > 0) && (
       <div class="page-side">
         <button
           type="button"
@@ -43,6 +46,7 @@ const tocHeadings = headings.filter(
         </button>
         <div id="side-popover" popover>
           <PageDates dates={dates} />
+          <PageSources sources={sources} />
           {tocHeadings.length > 0 && <TableOfContents headings={tocHeadings} />}
         </div>
       </div>

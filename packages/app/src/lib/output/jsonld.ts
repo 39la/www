@@ -23,6 +23,8 @@ export interface JsonLdInput {
   section?: string;
   /** OGP 画像のパス。 */
   image?: string;
+  /** 元記事の URL。 */
+  sources?: string[];
 }
 
 const WEBSITE_ID = `${SITE_URL}/#website`;
@@ -100,6 +102,7 @@ function articleNode(input: JsonLdInput): Record<string, unknown> {
 
   if (input.image) node.image = absoluteUrl(input.image);
   if (input.section) node.articleSection = input.section;
+  if (input.sources?.length) node.citation = input.sources;
   if (input.dates?.created) node.datePublished = input.dates.created;
   if (input.dates?.updated) node.dateModified = input.dates.updated;
 

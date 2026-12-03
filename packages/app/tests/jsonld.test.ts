@@ -54,4 +54,16 @@ describe("buildJsonLd", () => {
     expect(nodes.filter((node) => node["@type"] === "WebPage")).toHaveLength(1);
     expect(nodes.some((node) => node["@type"] === "Article")).toBe(false);
   });
+
+  test("元記事は Article の citation に入る", () => {
+    const sources = [
+      "https://zenn.dev/saqula/articles/example",
+      "https://qiita.com/saqula/items/example",
+    ];
+    const nodes = graph(
+      buildJsonLd({ title: "テスト", description: "説明", url, kind: "article", sources }),
+    );
+
+    expect(nodes.find((node) => node["@type"] === "Article")?.citation).toEqual(sources);
+  });
 });

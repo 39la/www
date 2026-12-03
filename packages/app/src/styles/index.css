@@ -17,6 +17,7 @@
 @import "./layout/footer.css";
 @import "./components/cards.css";
 @import "./components/page-dates.css";
+@import "./components/page-sources.css";
 @import "./components/toc.css";
 @import "./components/relations.css";
 @import "./components/code.css";

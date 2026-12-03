@@ -53,6 +53,8 @@ export interface PageMetadata {
   openGraph?: OpenGraph;
   /** 生データを出すページだけ。 */
   raw?: { href: string; type: string };
+  /** 元記事の URL。 */
+  sources?: string[];
   /** Discord などの oEmbed discovery 用 URL。 */
   oembed?: string;
 }
@@ -68,6 +70,7 @@ interface MetadataInput {
   source?: string;
   rawHref?: string;
   rawType?: string;
+  sources?: string[];
   publishedTime?: string;
   modifiedTime?: string;
   /** oEmbed discovery を出す場合のエンドポイント URL。 */
@@ -101,6 +104,7 @@ export function resolvePageMetadata(input: MetadataInput): PageMetadata {
         }
       : undefined,
     raw: input.rawHref && input.rawType ? { href: input.rawHref, type: input.rawType } : undefined,
+    sources: input.ogType === "article" ? input.sources : undefined,
     oembed: canonical ? input.oembed : undefined,
   };
 }

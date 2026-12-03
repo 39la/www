@@ -30,6 +30,7 @@ const pageFields = {
   section: z.string().optional(),
   /** loader が解決したページ可視性。 */
   visibility: visibilityInputSchema.optional(),
+  sources: z.array(z.url()).optional(),
 };
 
 const pages = defineCollection({

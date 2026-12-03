@@ -74,6 +74,7 @@ const descriptor = await articleDescriptor(entry);
 const related = await getRelatedLinks(entry);
 const dates = await pageDates(entry);
 const { title, titleFromBody } = pageInfo(entry);
+const sources = entry.data.sources ?? [];
 ---
 
 <PageLayout
@@ -83,6 +84,7 @@ const { title, titleFromBody } = pageInfo(entry);
   title={title}
   titleFromBody={titleFromBody}
   dates={dates}
+  sources={sources}
 >
   {cosenseHtml && <Fragment set:html={cosenseHtml} />}
   {Content && <Content />}

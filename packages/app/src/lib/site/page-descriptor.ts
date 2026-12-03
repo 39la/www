@@ -1,5 +1,11 @@
 import type { PageDates } from "../content/dates";
-import { pageDates, pageInfo, type LinkPageEntry, type PageEntry } from "../content/pages";
+import {
+  pageDates,
+  pageInfo,
+  type ContentPageEntry,
+  type LinkPageEntry,
+  type PageEntry,
+} from "../content/pages";
 import { sectionLabel } from "../content/sections";
 import { buildJsonLd } from "../output/jsonld";
 import { homeDiscordEmbed } from "../output/discord";
@@ -24,7 +30,7 @@ export interface PageDescriptor {
   };
 }
 
-export async function articleDescriptor(entry: PageEntry): Promise<PageDescriptor> {
+export async function articleDescriptor(entry: ContentPageEntry): Promise<PageDescriptor> {
   const title = pageInfo(entry).title;
   const visibility = pageInfo(entry).visibility;
   const format = pageInfo(entry).format;
@@ -37,6 +43,7 @@ export async function articleDescriptor(entry: PageEntry): Promise<PageDescripto
     : `「${title}」は ${SITE_NAME} のページです。`;
   const description = pageInfo(entry).summary ?? fallback;
   const dates = await pageDates(entry);
+  const sources = entry.data.sources;
 
   const metadata = resolvePageMetadata({
     title,
@@ -49,6 +56,7 @@ export async function articleDescriptor(entry: PageEntry): Promise<PageDescripto
     source: isSlashPage ? undefined : section,
     rawHref: isPublished(visibility) ? pageInfo(entry).sourcePath : undefined,
     rawType: format === "cosense" ? "text/plain" : "text/markdown",
+    sources,
     publishedTime: dates.created,
     modifiedTime: dates.updated,
     oembed: absoluteUrl(oembedPath(pageInfo(entry).path)),
@@ -60,6 +68,7 @@ export async function articleDescriptor(entry: PageEntry): Promise<PageDescripto
     dates,
     section: isSlashPage ? undefined : section,
     image: metadata.openGraph?.image,
+    sources,
   });
 
   return {
@@ -166,6 +175,7 @@ function buildJsonLdIfIndexable(
     dates?: PageDates;
     section?: string;
     image?: string;
+    sources?: string[];
   },
 ): Record<string, unknown> | undefined {
   if (!metadata.canonical || metadata.noindex) return undefined;
@@ -178,5 +188,6 @@ function buildJsonLdIfIndexable(
     dates: input.dates,
     section: input.section,
     image: input.image,
+    sources: input.sources,
   });
 }

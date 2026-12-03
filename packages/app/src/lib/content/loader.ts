@@ -359,6 +359,7 @@ interface CosenseData extends Record<string, unknown> {
   created?: string;
   updated?: string;
   visibility?: VisibilityInput;
+  sources?: string[];
 }
 
 /**
@@ -381,6 +382,7 @@ function describeCosense(
   const created = stringField(frontmatter.created);
   const updated = stringField(frontmatter.updated);
   const visibility = frontmatter.visibility as VisibilityInput | undefined;
+  const sources = frontmatter.sources;
 
   const data: CosenseData = { title };
   if (id) data.id = id;
@@ -390,6 +392,7 @@ function describeCosense(
   if (created) data.created = created;
   if (updated) data.updated = updated;
   if (visibility !== undefined) data.visibility = visibility;
+  if (Array.isArray(sources)) data.sources = sources as string[];
 
   return data;
 }

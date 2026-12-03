@@ -14,6 +14,9 @@ const { openGraph, raw } = metadata;
 <meta name="description" content={metadata.description} />
 {metadata.noindex && <meta name="robots" content="noindex" />}
 {metadata.canonical && <link rel="canonical" href={metadata.canonical} />}
+{metadata.sources?.map((href) => (
+  <link rel="related" href={href} />
+))}
 {openGraph && (
   <Fragment>
     <meta property="og:type" content={openGraph.type} />
