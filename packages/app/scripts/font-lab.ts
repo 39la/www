@@ -12,7 +12,8 @@
  *   JetBrains/JetBrainsMono v2.304 / tonsky/FiraCode 6.2 /
  *   IBM/plex @ibm/plex-mono@2.5.0
  *
- * 生成物は public/font-lab に置く（git 管理外）。
+ * 生成物は .cache/font-lab に置く（git 管理外）。
+ * dev では lib/dev/preview/font-lab.ts が /font-lab/* として配信する。
  * 実行: cd packages/app && bun run fonts:lab
  */
 import { existsSync } from "node:fs";
@@ -25,7 +26,7 @@ import subsetFont from "subset-font";
 const packageDir = fileURLToPath(new URL("..", import.meta.url));
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
 const mdxPath = path.join(repoRoot, "content", "lab", "font-lab.mdx");
-const outDir = path.join(packageDir, "public", "font-lab");
+const outDir = path.join(packageDir, ".cache", "font-lab");
 const cssPath = path.join(outDir, "font-lab.css");
 const srcDir = path.join(repoRoot, ".tmp", "font-src");
 const home = os.homedir();

@@ -1,5 +1,6 @@
 import type { AstroIntegration } from "astro";
 import { PREVIEW_ENDPOINT } from "./contract";
+import { fontLab } from "./font-lab";
 import { previewHeadScript } from "./head-script";
 import { rememberViteServer } from "./route-cache";
 
@@ -24,8 +25,11 @@ export function devPreview(): AstroIntegration {
         addDevToolbarApp,
         injectRoute,
         injectScript,
+        updateConfig,
       }) => {
         if (command !== "dev") return;
+
+        updateConfig({ vite: { plugins: [fontLab()] } });
 
         addMiddleware({
           order: "pre",
