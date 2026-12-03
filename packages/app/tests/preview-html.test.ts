@@ -75,6 +75,52 @@ describe("removeHiddenTocEntries", () => {
     expect(result).toContain('<a href="#hidden">本文中のリンク</a>');
   });
 
+  test("非表示の h2 は子の h3 ごと削除する", () => {
+    const html = [
+      '<nav class="toc" aria-label="目次"><ol>',
+      '<li class="depth-2"><a href="#h2">H2</a><ol>',
+      '<li class="depth-3"><a href="#h3">H3</a></li>',
+      "</ol></li>",
+      '<li class="depth-2"><a href="#next">Next</a></li>',
+      "</ol></nav>",
+    ].join("");
+
+    const result = removeHiddenTocEntries(html, ["h2", "h3"]);
+
+    expect(result).not.toContain('href="#h2"');
+    expect(result).not.toContain('href="#h3"');
+    expect(result).toContain('<a href="#next">Next</a>');
+  });
+
+  test("親が表示で子の h3 だけ非表示なら子だけ削除する", () => {
+    const html = [
+      '<nav class="toc" aria-label="目次"><ol>',
+      '<li class="depth-2"><a href="#h2">H2</a><ol>',
+      '<li class="depth-3"><a href="#h3">H3</a></li>',
+      "</ol></li>",
+      "</ol></nav>",
+    ].join("");
+
+    const result = removeHiddenTocEntries(html, ["h3"]);
+
+    expect(result).toContain('<a href="#h2">H2</a>');
+    expect(result).not.toContain('href="#h3"');
+  });
+
+  test("先頭が h3 でも削除できる", () => {
+    const html = [
+      '<nav class="toc" aria-label="目次"><ol>',
+      '<li class="depth-3"><a href="#lead">Lead</a></li>',
+      '<li class="depth-2"><a href="#h2">H2</a></li>',
+      "</ol></nav>",
+    ].join("");
+
+    const result = removeHiddenTocEntries(html, ["lead"]);
+
+    expect(result).not.toContain('href="#lead"');
+    expect(result).toContain('<a href="#h2">H2</a>');
+  });
+
   test("目次が無ければ何もしない", () => {
     const html = "<article></article>";
     expect(removeHiddenTocEntries(html, ["hidden"])).toBe(html);

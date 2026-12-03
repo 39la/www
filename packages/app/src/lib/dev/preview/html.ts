@@ -92,7 +92,9 @@ export function stripHiddenFragments(html: string): StrippedHtml {
 
 /**
  * 非表示区間の中にあった見出しの目次リンクを削除する。
- * `TableOfContents.astro` が吐く `<li><a href="#id">…</a></li>` だけを対象にする。
+ * `TableOfContents.astro` が吐く `<li><a href="#id">…</a></li>` を対象にする。
+ * 目次は h3 を h2 の `<li>` 内の `<ol>` に入れてネストするので、li の深さを数えて
+ * 1 項目まるごと落とす。
  */
 export function removeHiddenTocEntries(html: string, ids: readonly string[]): string {
   if (ids.length === 0) return html;
@@ -103,24 +105,75 @@ export function removeHiddenTocEntries(html: string, ids: readonly string[]): st
   const end = html.indexOf("</nav>", start);
   if (end === -1) return html;
 
-  let nav = html.slice(start, end);
-  for (const id of ids) {
-    const href = escapeRegExp(`#${id}`);
-    nav = nav.replace(
-      new RegExp(`<li\\b[^>]*>\\s*<a\\b[^>]*\\bhref="${href}"[^>]*>[\\s\\S]*?</a>\\s*</li>`, "g"),
-      "",
-    );
+  const nav = html.slice(start, end);
+  return `${html.slice(0, start)}${filterTocList(nav, new Set(ids))}${html.slice(end)}`;
+}
+
+function filterTocList(list: string, hidden: ReadonlySet<string>): string {
+  const open = list.indexOf("<ol");
+  const openEnd = open === -1 ? -1 : list.indexOf(">", open);
+  const close = open === -1 ? -1 : list.lastIndexOf("</ol>");
+  if (openEnd === -1 || close === -1 || close < openEnd) return list;
+
+  const items = filterTocItems(list.slice(openEnd + 1, close), hidden);
+  return `${list.slice(0, openEnd + 1)}${items}${list.slice(close)}`;
+}
+
+function filterTocItems(items: string, hidden: ReadonlySet<string>): string {
+  let output = "";
+  let cursor = 0;
+
+  while (cursor < items.length) {
+    const open = items.indexOf("<li", cursor);
+    if (open === -1) {
+      output += items.slice(cursor);
+      break;
+    }
+
+    const blockEnd = tocBlockEnd(items, open);
+    if (blockEnd === -1) {
+      output += items.slice(cursor);
+      break;
+    }
+
+    output += items.slice(cursor, open);
+    const block = items.slice(open, blockEnd);
+    if (!hidden.has(tocEntryId(block) ?? "")) output += filterTocList(block, hidden);
+    cursor = blockEnd;
   }
 
-  return `${html.slice(0, start)}${nav}${html.slice(end)}`;
+  return output;
+}
+
+function tocBlockEnd(items: string, open: number): number {
+  let depth = 0;
+  let scan = open + 3;
+
+  while (scan < items.length) {
+    const nextOpen = items.indexOf("<li", scan);
+    const nextClose = items.indexOf("</li>", scan);
+    if (nextClose === -1) return -1;
+
+    if (nextOpen !== -1 && nextOpen < nextClose) {
+      depth += 1;
+      scan = nextOpen + 3;
+      continue;
+    }
+
+    scan = nextClose + 5;
+    if (depth === 0) return scan;
+    depth -= 1;
+  }
+
+  return -1;
+}
+
+function tocEntryId(block: string): string | undefined {
+  return /<a\b[^>]*\bhref="#([^"]*)"/.exec(block)?.[1];
 }
 
 function collectHeadingIds(fragment: string, ids: Set<string>): void {
   for (const match of fragment.matchAll(HEADING_ID)) {
     if (match[1]) ids.add(match[1]);
   }
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
