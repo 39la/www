@@ -11,15 +11,17 @@
     "build": "vp run -F @saqula/app build",
     "fonts:lab": "vp run -F @saqula/app fonts:lab",
     "preview": "vp run -F @saqula/app preview",
-    "deploy": "bun run build && cf workers versions create ./packages/app/dist",
+    "deploy": "bun run build && bun run check:html && cf workers versions create ./packages/app/dist",
     "check": "bun run --parallel check:static check:types",
+    "verify": "bun run check:static && bun run typecheck && bun run test",
     "check:static": "vp check --continue-on-error",
     "check:types": "tsrs -p tsconfig.typecheck.json --noEmit --fast --runExternalCode",
     "typecheck": "vp run -F @saqula/app sync && tsrs -p tsconfig.typecheck.json --noEmit --fast --runExternalCode",
+    "check:html": "bun packages/app/scripts/check-html.ts",
     "lint": "vp lint",
     "format": "vp fmt .",
     "format:check": "vp fmt --check .",
-    "test": "WWW_CONFIG=packages/app/site.config.json bun test",
+    "test": "WWW_CONFIG=site.config.test.json bun test",
     "build:packages": "vp run -F '@saqula/*' -F '!@saqula/app' build",
     "fonts": "vp run -F @saqula/app fonts",
     "fonts:check": "vp run -F @saqula/app fonts:check"
@@ -27,11 +29,14 @@
   "devDependencies": {
     "@astrojs/compiler-rs": "^0.5.2",
     "@astrojs/ts-content-mapper": "^0.2.0",
+    "@projectwallace/css-analyzer": "^10.1.0",
     "@types/bun": "^1.4.5",
     "cf": "^1.0.0-rc.7",
+    "fast-check": "^4.11.0",
     "tsrs": "7.1.0-beta.tsrs4",
     "typescript": "^7.0.0",
-    "vite-plus": "1.8.0"
+    "vite-plus": "1.8.0",
+    "vnu-jar": "^26.11.28"
   },
   "engines": {
     "node": ">=22.23.4"

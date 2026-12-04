@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { FragmentPolicy, VisibilityInput, VisibilityRule } from "@saqula/content";
 import {
   DEFAULT_FORMATS,
@@ -24,6 +25,7 @@ export type {
 } from "./config-schema";
 
 const CONFIG_FILE = "site.config.json";
+const CONFIG_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 let cached: { data: SiteConfigFile; dir: string } | undefined;
 let contentCache: ContentSettings | undefined;
@@ -89,7 +91,7 @@ export function contentFormats(): ContentFormat[] {
 
 /** `~` と相対パスを実パスに直す。 */
 export function resolveContentPath(value: string): string {
-  return resolvePath(value, process.cwd());
+  return resolvePath(value, CONFIG_ROOT);
 }
 
 /** Astro / Vite がファイルを読めるようにするディレクトリ一覧。 */
@@ -106,7 +108,7 @@ function loadConfig(): { data: SiteConfigFile; dir: string } {
   const requested = process.env.WWW_CONFIG;
   const candidates = requested
     ? [resolveContentPath(requested)]
-    : [path.join(process.cwd(), CONFIG_FILE)];
+    : [path.join(CONFIG_ROOT, CONFIG_FILE)];
   const file = candidates.find((candidate) => existsSync(candidate));
 
   if (!file) {
