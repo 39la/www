@@ -1,151 +1,163 @@
-import { collectLinks } from "@cosense-toolbox/parser/utils";
-import { buildPageGraph, type PageGraph } from "./page-graph";
-import { createPageCatalog } from "../content/catalog-build";
-import type { LinkKind } from "../content/catalog";
-import { getPages, isCosensePage, isLinkPage, pageInfo, type PageEntry } from "../content/pages";
-import { getCosensePage } from "@saqula/content/cosense";
-import { extractMarkdownLinks } from "./extract";
-import { isGraph } from "../site/visibility";
-
-const titleCollator = new Intl.Collator("ja");
-
-type LinkGraph = PageGraph<PageEntry>;
-
-export interface TwoHopGroup {
-  /** 2 hop の入口になったページ。ラベルになる。 */
-  hub: PageEntry;
-  entries: readonly PageEntry[];
-}
-
-export interface RelatedLinks {
-  outgoing: readonly PageEntry[];
-  incoming: readonly PageEntry[];
-  /** 直リンクの相手ごとの 2 hop。まとめず、入口ページ単位で持つ。 */
-  twoHop: TwoHopGroup[];
-}
-
-const EMPTY_RELATIONS: RelatedLinks = {
-  outgoing: [],
-  incoming: [],
-  twoHop: [],
-};
-
 /**
- * 直近のスナップショットに対するリンクグラフ。
+ * ページのグラフ。
  *
- * getPages() は version・モードごとに同じ配列を返すので、その identity を
- * キーにすれば足りる。コードを変えたときはモジュールごと作り直されるため、
- * グラフの版を手で持つ必要はない。
+ * このパッケージは「ページ情報からグラフを組む」ところまでを持つ。
+ * 何をページとして扱うか、リンクをどう解決するか（タイトル / パス / 可視性）、
+ * プレビューや関連ページの見せ方は呼び出し側の責務。
  */
-let linkGraphCache: { pages: PageEntry[]; promise: Promise<LinkGraph> } | undefined;
 
-/**
- * 現在のcontentスナップショットに対するリンクグラフ。
- * contentVersion が変わったときだけ作り直す。
- */
-async function getLinkGraph(): Promise<LinkGraph> {
-  const pages = await getPages();
-  if (linkGraphCache?.pages === pages) return linkGraphCache.promise;
-
-  const promise = Promise.resolve(buildLinkGraph(pages));
-  linkGraphCache = { pages, promise };
-  return promise;
+export interface PageGraphInput<T> {
+  /** 一意な ID。リンクはこの ID で張る。 */
+  id: string;
+  /** 元のページ情報。 */
+  entry: T;
+  /** このページから出るリンク（解決済みの ID）。 */
+  links?: readonly string[];
+  /** リンク先として解決してよいか。false なら被リンクを持たない。 */
+  targetable?: boolean;
 }
 
-export async function getRelatedLinks(entry: PageEntry): Promise<RelatedLinks> {
-  // グラフ非対象のページは、グラフを作る必要すらない。
-  if (!isGraph(pageInfo(entry).visibility)) return EMPTY_RELATIONS;
+export type PageGraphIssue =
+  | { kind: "duplicate-page"; id: string }
+  | { kind: "self-link"; source: string }
+  | { kind: "unknown-target"; source: string; target: string }
+  | { kind: "non-targetable-target"; source: string; target: string };
 
-  const graph = await getLinkGraph();
-  const node = graph.nodes.get(linkNodeId(entry));
-  if (!node) return EMPTY_RELATIONS;
+export interface PageGraphOptions<T> {
+  /** `outgoingEntries` / `incomingEntries` / `neighbors` と、対応する ID 配列の並び。同値なら入力順。 */
+  compare?: (a: T, b: T) => number;
+  /** 辺を捨てた理由を受け取る。省略時は通知しない。 */
+  onIssue?: (issue: PageGraphIssue) => void;
+}
 
-  const directIds = new Set(node.neighborIds);
-  const twoHop: TwoHopGroup[] = [];
+export interface PageGraphNode<T> {
+  id: string;
+  entry: T;
+  /** リンク先として解決してよいか。false なら被リンクを持たない。 */
+  targetable: boolean;
+  /** このページから出るリンク先の ID。所属判定用。 */
+  outgoing: ReadonlySet<string>;
+  /** このページへ入るリンク元の ID。所属判定用。 */
+  incoming: ReadonlySet<string>;
+  /** `outgoingEntries` と同じ順・同じ長さの ID。 */
+  outgoingIds: readonly string[];
+  /** `incomingEntries` と同じ順・同じ長さの ID。 */
+  incomingIds: readonly string[];
+  /** `neighbors` と同じ順・同じ長さの ID。 */
+  neighborIds: readonly string[];
+  /** outgoing と incoming の和集合。重複なし。 */
+  neighbors: readonly T[];
+  outgoingEntries: readonly T[];
+  incomingEntries: readonly T[];
+}
 
-  for (const hubId of node.neighborIds) {
-    const hubNode = graph.nodes.get(hubId);
-    if (!hubNode) continue;
+export interface PageGraph<T> {
+  nodes: ReadonlyMap<string, PageGraphNode<T>>;
+}
 
-    // hub の neighbors は無向・重複なし・タイトル順。
-    // グループをまたぐ重複はそのまま残し、グループ内だけ一意にする。
-    const entries: PageEntry[] = [];
-    for (const candidateId of hubNode.neighborIds) {
-      if (candidateId === node.id || directIds.has(candidateId)) continue;
+interface MutableNode<T> extends Omit<PageGraphNode<T>, "outgoing" | "incoming"> {
+  outgoing: Set<string>;
+  incoming: Set<string>;
+}
 
-      const candidate = graph.nodes.get(candidateId)?.entry;
-      if (candidate) entries.push(candidate);
-    }
+/**
+ * ページ情報から有向グラフを組む。
+ *
+ * - 自分自身へのリンク、存在しない ID、`targetable: false` のページへのリンクは捨てる。
+ * - 同じ ID のページが複数あるときは後勝ち。
+ * - `neighbors` などの配列は `compare` で並べる。同値なら入力順。
+ * - 捨てた辺は `onIssue` で通知する（省略時は通知しない）。
+ */
+export function buildPageGraph<T>(
+  pages: readonly PageGraphInput<T>[],
+  options: PageGraphOptions<T> = {},
+): PageGraph<T> {
+  const { compare, onIssue } = options;
 
-    if (entries.length > 0) twoHop.push({ hub: hubNode.entry, entries });
+  // 同じ ID が複数あるときは最後の指定を採用する（辺もそのページのものだけ）。
+  const inputs = new Map<string, PageGraphInput<T>>();
+  for (const page of pages) {
+    if (inputs.has(page.id)) onIssue?.({ kind: "duplicate-page", id: page.id });
+    inputs.set(page.id, page);
   }
 
-  twoHop.sort(
-    (a, b) =>
-      b.entries.length - a.entries.length ||
-      pageInfo(a.hub).title.localeCompare(pageInfo(b.hub).title, "ja"),
+  const nodes = new Map<string, MutableNode<T>>();
+  const order = new Map<string, number>();
+
+  for (const page of inputs.values()) {
+    order.set(page.id, order.size);
+    nodes.set(page.id, {
+      id: page.id,
+      entry: page.entry,
+      targetable: page.targetable ?? true,
+      outgoing: new Set<string>(),
+      incoming: new Set<string>(),
+      outgoingIds: [],
+      incomingIds: [],
+      neighborIds: [],
+      neighbors: [],
+      outgoingEntries: [],
+      incomingEntries: [],
+    });
+  }
+
+  for (const page of inputs.values()) {
+    const source = nodes.get(page.id);
+    if (!source) continue;
+
+    for (const targetId of page.links ?? []) {
+      if (targetId === page.id) {
+        onIssue?.({ kind: "self-link", source: page.id });
+        continue;
+      }
+
+      const target = nodes.get(targetId);
+      if (!target) {
+        onIssue?.({ kind: "unknown-target", source: page.id, target: targetId });
+        continue;
+      }
+
+      if (!target.targetable) {
+        onIssue?.({ kind: "non-targetable-target", source: page.id, target: targetId });
+        continue;
+      }
+
+      source.outgoing.add(targetId);
+      target.incoming.add(source.id);
+    }
+  }
+
+  // 比較順位を1回だけ決める。同値は入力順に落とす。
+  const rank = createRank(nodes, order, compare);
+
+  for (const node of nodes.values()) {
+    node.outgoingIds = sortIds(node.outgoing, rank);
+    node.incomingIds = sortIds(node.incoming, rank);
+    node.outgoingEntries = node.outgoingIds.map((id) => nodes.get(id)!.entry);
+    node.incomingEntries = node.incomingIds.map((id) => nodes.get(id)!.entry);
+
+    const neighborIds = new Set([...node.outgoing, ...node.incoming]);
+    node.neighborIds = sortIds(neighborIds, rank);
+    node.neighbors = node.neighborIds.map((id) => nodes.get(id)!.entry);
+  }
+
+  return { nodes };
+}
+
+function createRank<T>(
+  nodes: ReadonlyMap<string, PageGraphNode<T>>,
+  order: ReadonlyMap<string, number>,
+  compare: ((a: T, b: T) => number) | undefined,
+): ReadonlyMap<string, number> {
+  if (!compare) return order;
+
+  const ranked = [...nodes.keys()].sort(
+    (a, b) => compare(nodes.get(a)!.entry, nodes.get(b)!.entry) || order.get(a)! - order.get(b)!,
   );
 
-  return {
-    outgoing: node.outgoingEntries,
-    incoming: node.incomingEntries,
-    twoHop,
-  };
+  return new Map(ranked.map((id, index) => [id, index]));
 }
 
-function linkNodeId(entry: PageEntry): string {
-  return `${entry.collection}:${entry.filePath ?? entry.id}`;
-}
-
-function buildLinkGraph(pages: PageEntry[]): LinkGraph {
-  // `.ln` は本文を持たない誘導ページなので、グラフのノードにも辺にもしない。
-  const contentPages = pages.filter((page) => !isLinkPage(page));
-  const catalog = createPageCatalog(contentPages);
-  const buildPages = contentPages.filter((page) => pageInfo(page).visibility.build);
-  const graphPages = buildPages.filter((page) => isGraph(pageInfo(page).visibility));
-
-  const inputs = graphPages.map((page) => ({
-    id: linkNodeId(page),
-    entry: page,
-    links: collectTargets(page, catalog).map(linkNodeId),
-  }));
-
-  return buildPageGraph(inputs, {
-    compare: (a, b) => titleCollator.compare(pageInfo(a).title, pageInfo(b).title),
-  });
-}
-
-function collectTargets(
-  source: PageEntry,
-  catalog: ReturnType<typeof createPageCatalog>,
-): PageEntry[] {
-  const body = pageInfo(source).visibleBody;
-  const targets: PageEntry[] = [];
-  const push = (target: string, kind: LinkKind): void => {
-    const resolution = catalog.resolve(target, kind);
-    if (resolution.kind === "page" && !isLinkPage(resolution.page.entry)) {
-      targets.push(resolution.page.entry);
-    }
-  };
-
-  if (isCosensePage(source)) {
-    for (const target of collectLinks(getCosensePage(body))) push(target, "cosense");
-  } else {
-    const format = pageInfo(source).extension === "mdx" ? "mdx" : "markdown";
-    for (const edge of extractMarkdownLinks(body, format).edges) {
-      push(
-        edge.kind === "wiki" ? edge.target : (edge.href ?? edge.target),
-        edge.kind === "wiki" ? "wiki" : "href",
-      );
-    }
-
-    for (const target of source.data.linkTargets ?? []) push(target, "href");
-  }
-
-  const seen = new Set<PageEntry>();
-  return targets.filter((entry) => {
-    if (seen.has(entry)) return false;
-    seen.add(entry);
-    return true;
-  });
+function sortIds(ids: ReadonlySet<string>, rank: ReadonlyMap<string, number>): readonly string[] {
+  return [...ids].sort((a, b) => rank.get(a)! - rank.get(b)!);
 }
