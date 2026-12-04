@@ -1,6 +1,7 @@
 import type { EmbedDefinition } from "./types";
 import { tagAttribute } from "../fetch";
 import { fetchJson } from "../fetch";
+import { isRecord, stringValue } from "../json";
 import { pathSegments, trustedEmbedSrc } from "./shared";
 
 export const speakerDeck: EmbedDefinition = {
@@ -14,8 +15,11 @@ export const speakerDeck: EmbedDefinition = {
 
     const endpoint = new URL("https://speakerdeck.com/oembed.json");
     endpoint.searchParams.set("url", url.href);
-    const data = await fetchJson<{ html?: string; title?: string }>(endpoint);
-    const iframe = data?.html ? /<iframe\b[^>]*>/i.exec(data.html)?.[0] : undefined;
+    const data = await fetchJson(endpoint);
+    const record = isRecord(data) ? data : undefined;
+    const html = stringValue(record?.html);
+    const title = stringValue(record?.title);
+    const iframe = html ? /<iframe\b[^>]*>/i.exec(html)?.[0] : undefined;
     if (!iframe) return null;
 
     const src = tagAttribute(iframe, "src");
@@ -34,7 +38,7 @@ export const speakerDeck: EmbedDefinition = {
 
     return {
       src: source,
-      title: data?.title?.trim() || "Speaker Deck のスライド",
+      title: title?.trim() || "Speaker Deck のスライド",
       ratio: sized ? `${width} / ${height}` : "4 / 3",
     };
   },

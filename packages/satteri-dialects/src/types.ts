@@ -122,7 +122,7 @@ export interface SatteriDialectsOptions {
   /** `[[...]]` / `![[...]]`。false または未指定で無効。 */
   wikiLinks?: WikiLinksOptions | false;
   /** 相対 URL の画像を、サイト内の画像 URL に解決する。 */
-  localImages?: LocalImagesOptions;
+  localImages?: LocalImagesOptions | false;
   /** 画像キャプション。false で無効。 */
   figures?: boolean | FigureOptions;
   /** `^[text]` のインライン脚注。false で無効。 */

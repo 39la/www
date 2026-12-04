@@ -11,7 +11,7 @@ import { normalizeKey } from "./key";
 import { trimSlashes } from "./slug";
 
 /** 検証に使う `.ln` 1 つ分の最小情報。 */
-interface LinkRef {
+export interface LinkRef {
   /** エラー表示に使うファイルのパス。 */
   source: string;
   /** `.ln` 自身の slug。 */
@@ -47,7 +47,7 @@ export function parseLinkTarget(source: string, sitePath: string): string {
     );
   }
 
-  const raw = lines[0]!;
+  const [raw] = lines;
 
   if (/^\[\[?[^\]]*\]\]?$/.test(raw)) {
     throw new Error(`.ln にブラケットは書きません。slug だけを書いてください: ${sitePath}`);
@@ -70,7 +70,7 @@ export function parseLinkTarget(source: string, sitePath: string): string {
 }
 
 /** 解決先のパスを返す。見つからなければ undefined。 */
-type LinkResolver = (target: string) => string | undefined;
+export type LinkResolver = (target: string) => string | undefined;
 
 /**
  * 移動先が実在するか、自分自身を指していないかを調べる。

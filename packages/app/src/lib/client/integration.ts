@@ -18,11 +18,16 @@ const SCRIPTS = {
 
 type ScriptedFeature = keyof typeof SCRIPTS;
 
+function isScriptedFeature(value: string): value is ScriptedFeature {
+  return Object.hasOwn(SCRIPTS, value);
+}
+
 /** 注入するスクリプト。無効な機能のものは含めない。 */
 export function clientScriptPaths(client: ClientSettings): string[] {
   if (!client.enabled) return [];
 
-  return (Object.keys(SCRIPTS) as ScriptedFeature[])
+  return Object.keys(SCRIPTS)
+    .filter(isScriptedFeature)
     .filter((feature) => client[feature])
     .map((feature) => SCRIPTS[feature]);
 }

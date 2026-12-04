@@ -7,7 +7,7 @@ import { element, paragraph, text, type Node } from "./nodes";
 const MARKER = /^[ \t]*\[!([A-Za-z][\w-]*)\]([-+]?)[ \t]?/u;
 
 /** GitHub の 5 種。大文字で書かれたときだけ GitHub alerts として扱う。 */
-const GITHUB_ALERTS: Record<string, CalloutKind> = {
+const GITHUB_ALERTS: Record<string, CalloutKind | undefined> = {
   NOTE: "note",
   TIP: "tip",
   IMPORTANT: "important",
@@ -16,7 +16,7 @@ const GITHUB_ALERTS: Record<string, CalloutKind> = {
 };
 
 /** Obsidian の組込タイプと alias。小文字・大文字混在はこちら。 */
-const OBSIDIAN_CALLOUTS: Record<string, CalloutKind> = {
+const OBSIDIAN_CALLOUTS: Record<string, CalloutKind | undefined> = {
   note: "note",
   abstract: "abstract",
   summary: "abstract",
@@ -126,7 +126,7 @@ export function transformCallout(
     context.replaceNode(
       node,
       element("details", properties, [
-        element("summary", { className: "callout-title" }, titleChildren as Node[]),
+        element("summary", { className: "callout-title" }, titleChildren),
         ...contentElement,
       ]),
     );
@@ -135,7 +135,7 @@ export function transformCallout(
   }
 
   const children = options.showTitle
-    ? [element("p", { className: "callout-title" }, titleChildren as Node[]), ...contentElement]
+    ? [element("p", { className: "callout-title" }, titleChildren), ...contentElement]
     : contentElement;
 
   context.replaceNode(node, element("aside", { className: classes }, children));
@@ -150,7 +150,9 @@ function splitTitleAndBody(inline: PhrasingContent[]): {
 
   if (index === -1) return { title: inline, body: [] };
 
-  const split = inline[index] as PhrasingContent & { value: string };
+  const split = inline[index];
+  if (!split || split.type !== "text") return { title: inline, body: [] };
+
   const newline = split.value.indexOf("\n");
   const before = split.value.slice(0, newline);
   const after = split.value.slice(newline + 1);

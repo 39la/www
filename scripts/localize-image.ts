@@ -29,10 +29,13 @@ async function backup(file: string): Promise<void> {
 
 async function cachedBytes(url: string): Promise<Uint8Array | undefined> {
   try {
-    const index = JSON.parse(
+    const index: unknown = JSON.parse(
       await readFile(path.join(process.cwd(), "packages/app/.cache/media/index.json"), "utf8"),
-    ) as { sources?: Record<string, { path?: string }> };
-    const cached = index.sources?.[url]?.path;
+    );
+    if (!isRecord(index) || !isRecord(index.sources)) return undefined;
+
+    const source = index.sources[url];
+    const cached = isRecord(source) && typeof source.path === "string" ? source.path : undefined;
     if (!cached) return undefined;
     return new Uint8Array(
       await readFile(path.join(process.cwd(), "packages/app/.cache/media", path.basename(cached))),
@@ -40,6 +43,10 @@ async function cachedBytes(url: string): Promise<Uint8Array | undefined> {
   } catch {
     return undefined;
   }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 async function localize(url: string): Promise<{ name: string; files: string[] }> {

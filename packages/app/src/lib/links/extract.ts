@@ -1,38 +1,28 @@
 import { mdxToMdast, markdownToMdast } from "satteri";
+import type { MdastNode, MdastTarget, MdxJsxFlowElement, MdxJsxTextElement } from "satteri";
+import { isRecord } from "./json";
 import { sameUrl } from "./url";
 
-type LinkEdgeKind = "wiki" | "markdown" | "cosense";
+export type LinkEdge =
+  | { kind: "wiki"; target: string; label?: string }
+  | { kind: "markdown"; target: string; href: string; label?: string };
 
-interface LinkEdge {
-  kind: LinkEdgeKind;
-  /** wiki / cosense の target、または href。 */
-  target: string;
-  /** 通常のリンクの href。wiki では undefined。 */
-  href?: string;
-  label?: string;
-}
-
-interface LinkIssue {
+export interface LinkIssue {
   kind: "dynamic-jsx" | "raw-html";
   target: string;
 }
 
-interface ExtractedLinks {
+export interface ExtractedLinks {
   edges: LinkEdge[];
   /** URL だけの段落。prefetch 用に出現順で持つ。 */
   urlBlocks: string[][];
   issues: LinkIssue[];
 }
 
-interface MdNode {
-  type: string;
-  url?: string;
-  value?: string;
-  name?: string;
-  attributes?: { name?: string; value?: unknown }[];
-  children?: MdNode[];
-  position?: { start?: { offset?: number } };
-}
+type LinkNode = Extract<MdastNode, { type: "link" }>;
+type HtmlNode = Extract<MdastNode, { type: "html" }>;
+type ParagraphNode = Extract<MdastNode, { type: "paragraph" }>;
+type JsxNode = MdxJsxFlowElement | MdxJsxTextElement;
 
 interface WalkContext {
   source: string;
@@ -57,7 +47,7 @@ export function extractMarkdownLinks(source: string, format: "markdown" | "mdx")
       : markdownToMdast(source, { features: { wikilinks: true, directive: true } });
 
   walk(
-    tree as unknown as MdNode,
+    tree,
     undefined,
     {
       source,
@@ -73,31 +63,28 @@ export function extractMarkdownLinks(source: string, format: "markdown" | "mdx")
 }
 
 function walk(
-  node: MdNode,
-  parent: MdNode | undefined,
+  node: MdastTarget,
+  parent: MdastTarget | undefined,
   context: WalkContext,
   skipUrlBlocks: boolean,
 ): void {
   const nextSkip =
     skipUrlBlocks || node.type === "blockquote" || node.type === "footnoteDefinition";
 
-  if (node.type === "link") {
+  if (isLinkNode(node)) {
     collectLink(node, parent, context, nextSkip);
-  } else if (node.type === "html") {
+  } else if (isHtmlNode(node)) {
     collectRawHtml(node, context);
-  } else if (
-    (node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement") &&
-    node.name === "a"
-  ) {
+  } else if (isJsxAnchor(node)) {
     collectJsxAnchor(node, parent, context);
   }
 
-  for (const child of node.children ?? []) walk(child, node, context, nextSkip);
+  for (const child of childrenOf(node)) walk(child, node, context, nextSkip);
 }
 
 function collectLink(
-  node: MdNode,
-  parent: MdNode | undefined,
+  node: LinkNode,
+  parent: MdastTarget | undefined,
   context: WalkContext,
   skipUrlBlocks: boolean,
 ): void {
@@ -105,19 +92,22 @@ function collectLink(
   if (!href) return;
 
   const isWiki = isWikiLink(node, context.source);
-  context.edges.push({
-    kind: isWiki ? "wiki" : "markdown",
-    target: href,
-    ...(isWiki ? {} : { href }),
-    label: textOf(node),
-  });
+  if (isWiki) {
+    context.edges.push({ kind: "wiki", target: href, label: textOf(node) });
+  } else {
+    context.edges.push({ kind: "markdown", target: href, href, label: textOf(node) });
+  }
 
-  if (!isWiki && !skipUrlBlocks && isHttpUrl(href) && parent?.type === "paragraph") {
+  if (!isWiki && !skipUrlBlocks && isHttpUrl(href) && isParagraph(parent)) {
     collectUrlBlock(parent, context);
   }
 }
 
-function collectJsxAnchor(node: MdNode, parent: MdNode | undefined, context: WalkContext): void {
+function collectJsxAnchor(
+  node: JsxNode,
+  parent: MdastTarget | undefined,
+  context: WalkContext,
+): void {
   const href = attributeValue(node, "href");
   const label = textOf(node);
 
@@ -128,12 +118,12 @@ function collectJsxAnchor(node: MdNode, parent: MdNode | undefined, context: Wal
 
   context.edges.push({ kind: "markdown", target: href, href, label });
 
-  if (isHttpUrl(href) && parent?.type === "paragraph") {
+  if (isHttpUrl(href) && isParagraph(parent)) {
     collectUrlBlock(parent, context);
   }
 }
 
-function collectRawHtml(node: MdNode, context: WalkContext): void {
+function collectRawHtml(node: HtmlNode, context: WalkContext): void {
   if (!node.value || !/<a\b/i.test(node.value)) return;
 
   for (const match of node.value.matchAll(/<a\b[^>]*\bhref\s*=\s*["']([^"']+)["']/giu)) {
@@ -142,18 +132,18 @@ function collectRawHtml(node: MdNode, context: WalkContext): void {
   }
 }
 
-function collectUrlBlock(paragraph: MdNode, context: WalkContext): void {
-  const key = String(paragraph.position?.start?.offset ?? "");
+function collectUrlBlock(paragraph: ParagraphNode, context: WalkContext): void {
+  const key = String(paragraph.position?.start.offset ?? "");
   if (context.urlBlockKeys.has(key)) return;
 
   const hrefs: string[] = [];
 
-  for (const child of paragraph.children ?? []) {
+  for (const child of paragraph.children) {
     if (child.type === "text") {
-      if (child.value?.trim()) return;
+      if (child.value.trim()) return;
       continue;
     }
-    if (child.type === "break" || child.type === "br") continue;
+    if (child.type === "break") continue;
 
     if (child.type === "link") {
       const href = child.url;
@@ -162,7 +152,7 @@ function collectUrlBlock(paragraph: MdNode, context: WalkContext): void {
       continue;
     }
 
-    if (child.type === "mdxJsxTextElement" && child.name === "a") {
+    if (isJsxAnchor(child)) {
       const href = attributeValue(child, "href");
       if (typeof href !== "string" || !isHttpUrl(href) || !sameUrl(textOf(child).trim(), href)) {
         return;
@@ -184,16 +174,48 @@ function isHttpUrl(value: string): boolean {
   return /^https?:\/\//iu.test(value.trim()) || value.trim().startsWith("//");
 }
 
-function isWikiLink(node: MdNode, source: string): boolean {
-  const offset = node.position?.start?.offset;
+function isWikiLink(node: LinkNode, source: string): boolean {
+  const offset = node.position?.start.offset;
   return typeof offset === "number" && source.startsWith("[[", offset);
 }
 
-function attributeValue(node: MdNode, name: string): unknown {
-  return node.attributes?.find((attribute) => attribute.name === name)?.value;
+function attributeValue(node: JsxNode, name: string): unknown {
+  return node.attributes?.find(
+    (attribute) => attribute.type === "mdxJsxAttribute" && attribute.name === name,
+  )?.value;
 }
 
-function textOf(node: MdNode): string {
-  if (typeof node.value === "string") return node.value;
-  return (node.children ?? []).map(textOf).join("");
+function textOf(node: MdastTarget): string {
+  if ("value" in node && typeof node.value === "string") return node.value;
+  return childrenOf(node).map(textOf).join("");
+}
+
+function childrenOf(node: MdastTarget): readonly MdastTarget[] {
+  return "children" in node && Array.isArray(node.children)
+    ? node.children.filter(isMdastTarget)
+    : [];
+}
+
+function isMdastTarget(value: unknown): value is MdastTarget {
+  return isRecord(value) && typeof value.type === "string";
+}
+
+function isLinkNode(node: MdastTarget): node is LinkNode {
+  return node.type === "link" && "url" in node;
+}
+
+function isHtmlNode(node: MdastTarget): node is HtmlNode {
+  return node.type === "html" && "value" in node;
+}
+
+function isParagraph(node: MdastTarget | undefined): node is ParagraphNode {
+  return node?.type === "paragraph" && "children" in node;
+}
+
+function isJsxAnchor(node: MdastTarget): node is JsxNode {
+  return (
+    (node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement") &&
+    "name" in node &&
+    node.name === "a"
+  );
 }

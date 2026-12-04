@@ -14,8 +14,10 @@ describe("detectPageConflicts", () => {
     });
 
     expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]?.kind).toBe("system-path");
-    expect(conflicts[0]?.drop).toBe("robots.txt.md");
+    const conflict = conflicts[0];
+    expect(conflict?.kind).toBe("system-path");
+    if (conflict?.kind !== "system-path") return;
+    expect(conflict.drop).toBe("robots.txt.md");
   });
 
   test("衝突がなければ空", () => {

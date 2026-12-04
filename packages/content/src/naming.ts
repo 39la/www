@@ -18,7 +18,9 @@ export function markdownTitle(body: string): string | undefined {
     const match = HEADING_RE.exec(line);
     if (!match) continue;
 
-    const text = match[1]!.replace(CLOSING_HASHES_RE, "").trim();
+    const captured = match[1];
+    if (captured === undefined) continue;
+    const text = captured.replace(CLOSING_HASHES_RE, "").trim();
     if (text) return text;
   }
 

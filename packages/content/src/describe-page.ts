@@ -1,16 +1,10 @@
 import type { Visibility } from "./index";
 import type { CatalogPage } from "./catalog";
-import {
-  pageExtension,
-  pageFormat,
-  PAGE_EXTENSION,
-  type PageExtension,
-  type PageFormat,
-} from "./formats";
+import { pageType, PAGE_EXTENSION, type PageExtension, type PageFormat } from "./formats";
 import { fileStem, pageTitle, resolveSlug } from "./naming";
 import { routeSlug } from "./slug";
 
-interface DescribePageInput {
+export interface DescribePageInput {
   filePath: string;
   relativePath?: string;
   body: string;
@@ -30,10 +24,10 @@ export interface PageDescription {
 }
 
 export function describePage(input: DescribePageInput): PageDescription {
-  const extension = pageExtension(input.filePath);
-  if (!extension) throw new Error(`ページの形式を判定できません: ${input.filePath}`);
+  const type = pageType(input.filePath);
+  if (!type) throw new Error(`ページの形式を判定できません: ${input.filePath}`);
 
-  const format = pageFormat(input.filePath)!;
+  const { extension, format } = type;
   const stem = fileStem(input.filePath);
   const title = pageTitle(
     input.body,

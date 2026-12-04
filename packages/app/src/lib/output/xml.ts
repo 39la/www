@@ -1,4 +1,4 @@
-const XML_ESCAPES: Record<string, string> = {
+const XML_ESCAPES: Record<string, string | undefined> = {
   "&": "&amp;",
   "<": "&lt;",
   ">": "&gt;",

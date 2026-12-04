@@ -270,7 +270,7 @@ function sectionFrom(frontmatter: Record<string, unknown>): string | undefined {
  * ここで検証しておくことで、site.config.json のルールを適用した後のデータだけを
  * content スキーマに渡せる。区間は frontmatter ではなく本文マーカーで指定する。
  */
-function parsePageVisibility(value: unknown, sitePath: string): VisibilityInput | undefined {
+export function parsePageVisibility(value: unknown, sitePath: string): VisibilityInput | undefined {
   if (value === undefined || value === null) return undefined;
 
   const result = visibilityInputSchema.safeParse(value);
@@ -313,7 +313,7 @@ interface CosenseData extends Record<string, unknown> {
   thumbnail?: string;
   created?: string;
   updated?: string;
-  visibility?: VisibilityInput;
+  visibility?: unknown;
   sources?: string[];
 }
 
@@ -336,7 +336,7 @@ function describeCosense(
   const id = stringField(frontmatter.id);
   const created = stringField(frontmatter.created);
   const updated = stringField(frontmatter.updated);
-  const visibility = frontmatter.visibility as VisibilityInput | undefined;
+  const visibility = frontmatter.visibility;
   const sources = frontmatter.sources;
 
   const data: CosenseData = { title };
@@ -347,11 +347,15 @@ function describeCosense(
   if (created) data.created = created;
   if (updated) data.updated = updated;
   if (visibility !== undefined) data.visibility = visibility;
-  if (Array.isArray(sources)) data.sources = sources as string[];
+  if (isStringArray(sources)) data.sources = sources;
 
   return data;
 }
 
 function stringField(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
 }

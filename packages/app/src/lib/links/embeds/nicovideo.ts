@@ -1,4 +1,4 @@
-import type { EmbedDefinition, EmbedTarget } from "./types";
+import type { EmbedDefinition } from "./types";
 import { hostOf, pathSegments } from "./shared";
 
 export const nicovideo: EmbedDefinition = {

@@ -8,10 +8,9 @@ export type CatalogFormat = PageFormat;
 /** リンクの種類。探索順と可視性の適用範囲が変わる。 */
 export type LinkKind = "wiki" | "cosense" | "href" | "alias";
 
-export interface CatalogPage<E = unknown> {
+export interface CatalogPageMeta {
   /** entryPath() と同じ安定した ID。 */
   id: string;
-  entry: E;
   filePath: string;
   slug: string;
   path: string;
@@ -22,12 +21,18 @@ export interface CatalogPage<E = unknown> {
   visibility: Visibility;
 }
 
+export interface CatalogPage<E> extends CatalogPageMeta {
+  entry: E;
+}
+
+export type SerializedCatalogPage = CatalogPageMeta;
+
 export type CatalogResolution<E = unknown> =
   | { kind: "page"; target: string; page: CatalogPage<E> }
   | { kind: "text"; target: string; page: CatalogPage<E> }
   | { kind: "missing"; target: string };
 
-export type SerializedCatalogPage = Omit<CatalogPage<never>, "entry">;
+type CatalogIndex = "path" | "slug" | "title" | "stem";
 
 const TYPED_REF = /^[a-z][a-z0-9+.-]*:/iu;
 
@@ -66,8 +71,8 @@ export class PageCatalog<E = unknown> {
     }
   }
 
-  static fromJSON(pages: readonly SerializedCatalogPage[]): PageCatalog<never> {
-    return new PageCatalog(pages.map((page) => ({ ...page, entry: null as never })));
+  static fromJSON(pages: readonly SerializedCatalogPage[]): PageCatalog<undefined> {
+    return new PageCatalog(pages.map((page) => ({ ...page, entry: undefined })));
   }
 
   toJSON(): SerializedCatalogPage[] {
@@ -107,7 +112,7 @@ export class PageCatalog<E = unknown> {
   }
 
   private candidates(key: string, kind: LinkKind): CatalogPage<E>[] {
-    const first = (names: string[]): CatalogPage<E>[] => {
+    const first = (names: readonly CatalogIndex[]): CatalogPage<E>[] => {
       for (const name of names) {
         const found = this.keys.get(`${name}:${key}`);
         if (found && found.length > 0) return found;
@@ -127,7 +132,7 @@ export class PageCatalog<E = unknown> {
     }
   }
 
-  private add(name: string, value: string, page: CatalogPage<E>): void {
+  private add(name: CatalogIndex, value: string, page: CatalogPage<E>): void {
     const key = normalizeCatalogTarget(value);
     if (!key) return;
 

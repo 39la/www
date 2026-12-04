@@ -1,5 +1,6 @@
 import type { EmbedDefinition } from "./types";
 import { fetchJson } from "../fetch";
+import { isRecord } from "../json";
 import { pathSegments } from "./shared";
 
 export const internetArchive: EmbedDefinition = {
@@ -11,10 +12,9 @@ export const internetArchive: EmbedDefinition = {
     const id = segments[0] === "details" || segments[0] === "embed" ? segments[1] : undefined;
     if (!id) return null;
 
-    const metadata = await fetchJson<{ metadata?: { mediatype?: string } }>(
-      new URL(`https://archive.org/metadata/${encodeURIComponent(id)}`),
-    );
-    if (metadata?.metadata?.mediatype !== "movies") return null;
+    const data = await fetchJson(new URL(`https://archive.org/metadata/${encodeURIComponent(id)}`));
+    const metadata = isRecord(data) && isRecord(data.metadata) ? data.metadata : undefined;
+    if (metadata?.mediatype !== "movies") return null;
 
     const start = url.searchParams.get("start");
     const suffix = start ? `?${new URLSearchParams({ start })}` : "";

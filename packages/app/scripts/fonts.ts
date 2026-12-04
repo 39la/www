@@ -54,7 +54,7 @@ export interface Group {
 
 type Face = { group: Group; file: string; weight: string };
 type FamilyState = { hash: string; faces: Face[] };
-type Manifest = { version: string; families: Record<string, FamilyState> };
+type Manifest = { version: string; families: Record<string, FamilyState | undefined> };
 
 const CORE_RANGES: [number, number][] = [
   [0x20, 0x7e],
@@ -156,27 +156,32 @@ export function collectDisplayText(text: string, file: string, display: Set<numb
     for (const cp of codepointsOf(value)) display.add(cp);
   };
   const addMatches = (pattern: RegExp): void => {
-    for (const match of text.matchAll(pattern)) add(match[1]!);
+    for (const match of text.matchAll(pattern)) {
+      if (match[1] !== undefined) add(match[1]);
+    }
   };
 
   add(path.basename(file).replace(/\.(?:md|mdx|csn|ln)$/i, ""));
 
   const frontmatter = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
-  const title = frontmatter?.[1].match(/^title:\s*["']?(.+?)["']?\s*$/m);
-  if (title) add(title[1]!);
+  const title = frontmatter?.[1]?.match(/^title:\s*["']?(.+?)["']?\s*$/m);
+  const titleValue = title?.[1];
+  if (titleValue !== undefined) add(titleValue);
 
   addMatches(/^#{1,6}\s+(.+)$/gm);
   addMatches(/^:::\s*(\S+)/gm);
   addMatches(/^\s*\[\*{1,6}\s+([^\]]+)\]/gm);
   for (const match of text.matchAll(/^>\s*\[!([^\]]+)\]\s*(.*)$/gm)) {
     if (match[1]) add(match[1]);
-    add(match[2]!);
+    const value = match[2];
+    if (value !== undefined) add(value);
   }
 
   const lines = text.split(/\r?\n/);
   for (let index = 0; index < lines.length - 1; index++) {
-    const row = lines[index]!;
-    const rule = lines[index + 1]!;
+    const row = lines[index];
+    const rule = lines[index + 1];
+    if (row === undefined || rule === undefined) continue;
     if (
       /^\s*\|.*\|\s*$/.test(row) &&
       /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(rule)
@@ -241,7 +246,10 @@ async function collect(): Promise<{ pages: Page[]; uiChars: Set<number>; files: 
 
 export function pageBucket(id: string, count: number): number {
   let hash = 0;
-  for (const ch of id) hash = (Math.imul(hash, 31) + ch.codePointAt(0)!) >>> 0;
+  for (const ch of id) {
+    const codepoint = ch.codePointAt(0);
+    if (codepoint !== undefined) hash = (Math.imul(hash, 31) + codepoint) >>> 0;
+  }
   return hash % count;
 }
 
@@ -260,15 +268,19 @@ export function bucketize(
     const votes = new Map<number, number>();
     for (const page of ordered) {
       if (!(glyphs === "body" ? page.body : page.display).has(cp)) continue;
-      const bucket = bucketOf.get(page.id)!;
+      const bucket = bucketOf.get(page.id);
+      if (bucket === undefined) continue;
       votes.set(bucket, (votes.get(bucket) ?? 0) + 1);
     }
 
     let best = 0;
     let bestVotes = -1;
     for (const [bucket, value] of votes) {
-      const size = buckets[bucket]!.size;
-      const bestSize = buckets[best]!.size;
+      const bucketSet = buckets[bucket];
+      const bestSet = buckets[best];
+      if (!bucketSet || !bestSet) continue;
+      const size = bucketSet.size;
+      const bestSize = bestSet.size;
       if (
         value > bestVotes ||
         (value === bestVotes && (size < bestSize || (size === bestSize && bucket < best)))
@@ -277,7 +289,7 @@ export function bucketize(
         bestVotes = value;
       }
     }
-    buckets[best]!.add(cp);
+    buckets[best]?.add(cp);
   }
 
   return buckets
@@ -372,12 +384,47 @@ function familyHash(plan: FamilyPlan, groups: Group[]): string {
 
 async function readManifest(): Promise<Manifest> {
   try {
-    const value = JSON.parse(await readFile(manifestPath, "utf8")) as Manifest;
-    if (value.version === PIPELINE_VERSION && value.families) return value;
+    const value: unknown = JSON.parse(await readFile(manifestPath, "utf8"));
+    if (!isRecord(value) || value.version !== PIPELINE_VERSION || !isRecord(value.families)) {
+      return { version: PIPELINE_VERSION, families: {} };
+    }
+
+    const families: Manifest["families"] = {};
+    for (const [key, family] of Object.entries(value.families)) {
+      if (isFamilyState(family)) families[key] = family;
+    }
+
+    return { version: PIPELINE_VERSION, families };
   } catch {
     return { version: PIPELINE_VERSION, families: {} };
   }
-  return { version: PIPELINE_VERSION, families: {} };
+}
+
+function isFamilyState(value: unknown): value is FamilyState {
+  if (!isRecord(value)) return false;
+  if (typeof value.hash !== "string" || !Array.isArray(value.faces)) return false;
+
+  return value.faces.every(isFace);
+}
+
+function isFace(value: unknown): value is Face {
+  if (!isRecord(value) || typeof value.file !== "string" || typeof value.weight !== "string") {
+    return false;
+  }
+  return isGroup(value.group);
+}
+
+function isGroup(value: unknown): value is Group {
+  return (
+    isRecord(value) &&
+    typeof value.name === "string" &&
+    Array.isArray(value.codepoints) &&
+    value.codepoints.every((codepoint) => typeof codepoint === "number")
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 async function writeManifest(manifest: Manifest): Promise<void> {

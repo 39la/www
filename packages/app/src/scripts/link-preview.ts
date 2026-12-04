@@ -141,7 +141,7 @@ function init(): void {
   panel.addEventListener("pointerleave", scheduleHide);
 
   document.addEventListener("pointerdown", (event) => {
-    lastPointerType = (event as PointerEvent).pointerType;
+    lastPointerType = event.pointerType;
   });
 
   document.addEventListener("pointerup", () => {
@@ -151,7 +151,7 @@ function init(): void {
   });
 
   document.addEventListener("pointerover", (event) => {
-    if ((event as PointerEvent).pointerType === "touch") return;
+    if (event.pointerType === "touch") return;
     const link = findLink(event.target);
     if (link) void show(link);
   });

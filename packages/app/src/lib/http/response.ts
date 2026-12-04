@@ -1,5 +1,13 @@
 import { SECURITY_HEADERS } from "./policy";
 
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | { [key: string]: JsonValue };
+
 function mergeHeaders(base: HeadersInit, extra: HeadersInit): Headers {
   const headers = new Headers(base);
   new Headers(extra).forEach((value, name) => headers.set(name, value));
@@ -30,13 +38,20 @@ export function xml(
 }
 
 export function json(value: unknown, headers: HeadersInit = {}): Response {
-  return respond(JSON.stringify(value), {
+  const body = JSON.stringify(value);
+  if (body === undefined) throw new TypeError("JSON にできない値です");
+
+  return respond(body, {
     headers: mergeHeaders({ "Content-Type": "application/json; charset=utf-8" }, headers),
   });
 }
 
-export function image(bytes: Uint8Array, type: string, headers: HeadersInit = {}): Response {
-  return respond(bytes as unknown as BodyInit, {
+export function image(
+  bytes: Uint8Array<ArrayBuffer>,
+  type: string,
+  headers: HeadersInit = {},
+): Response {
+  return respond(bytes, {
     headers: mergeHeaders({ "Content-Type": type }, headers),
   });
 }

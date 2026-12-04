@@ -24,9 +24,13 @@ export function splitFrontmatter(source: string, filePath: string): Frontmatter 
 
   if (parsed == null) return { data: {}, body, header };
 
-  if (typeof parsed !== "object" || Array.isArray(parsed)) {
+  if (!isRecord(parsed)) {
     throw new Error(`frontmatter は key: value のマッピングにしてください: ${filePath}`);
   }
 
-  return { data: parsed as Record<string, unknown>, body, header };
+  return { data: parsed, body, header };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

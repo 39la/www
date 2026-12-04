@@ -1,6 +1,7 @@
 import { escapeHtml, safeHref, safeSrc } from "@cosense-toolbox/parser/html";
+import type { HastContent } from "satteri";
 import { embedMarkup } from "./embeds";
-import { resolveLink, resolveLinkSync, type LinkResolution } from "./service";
+import { resolveLink, resolveLinkSync, type LinkContent, type LinkResolution } from "./service";
 import { EXTERNAL_REL, EXTERNAL_TARGET, fallbackTitle, isExternalUrl, resolveWebUrl } from "./url";
 
 /**
@@ -18,17 +19,9 @@ export interface MarkupElement {
 
 export type MarkupChild = MarkupElement | string;
 
-export interface HastNode {
-  type: "element" | "text";
-  tagName?: string;
-  properties?: Record<string, unknown>;
-  value?: string;
-  children?: HastNode[];
-}
-
-interface HastProperties {
-  [key: string]: unknown;
-}
+type HastElement = Extract<HastContent, { type: "element" }>;
+type HastRenderNode = Extract<HastContent, { type: "element" | "text" }>;
+type HastProperties = HastElement["properties"];
 
 const VOID_ELEMENTS = new Set([
   "area",
@@ -47,7 +40,7 @@ const VOID_ELEMENTS = new Set([
   "wbr",
 ]);
 
-const PROPERTY_NAMES: Record<string, string> = {
+const PROPERTY_NAMES: Record<string, string | undefined> = {
   class: "className",
   allowfullscreen: "allowFullScreen",
   referrerpolicy: "referrerPolicy",
@@ -79,18 +72,18 @@ function renderHtmlNode(node: MarkupChild): string {
 }
 
 /** hast にする。Markdown / MDX は生 HTML ではなく要素として受け取る必要がある。 */
-export function renderMarkupHast(node: MarkupChild | readonly MarkupChild[]): HastNode[] {
+export function renderMarkupHast(node: MarkupChild | readonly MarkupChild[]): HastContent[] {
   return asArray(node).map(renderHastNode);
 }
 
-function renderHastNode(node: MarkupChild): HastNode {
+function renderHastNode(node: MarkupChild): HastRenderNode {
   if (typeof node === "string") return { type: "text", value: node };
 
   return {
     type: "element",
     tagName: node.tag,
     properties: hastProperties(node.attrs),
-    children: node.children.flatMap(renderHastNode),
+    children: node.children.map(renderHastNode),
   };
 }
 
@@ -112,16 +105,18 @@ function hastProperties(attrs: MarkupElement["attrs"]): HastProperties {
 }
 
 function asArray(node: MarkupChild | readonly MarkupChild[]): readonly MarkupChild[] {
-  return Array.isArray(node) ? node : [node as MarkupChild];
+  return isMarkupChildArray(node) ? node : [node];
 }
 
-interface CardView {
-  href: string;
-  title?: string;
-  description?: string;
-  image?: string | null;
-  site?: string;
+function isMarkupChildArray(
+  node: MarkupChild | readonly MarkupChild[],
+): node is readonly MarkupChild[] {
+  return Array.isArray(node);
 }
+
+type CardView = { href: string } & Partial<
+  Pick<Extract<LinkContent, { type: "card" }>, "title" | "description" | "image" | "site">
+>;
 
 export function renderUrlBlockSync(hrefs: readonly string[], siteUrl: string): string | undefined {
   if (!allExternal(hrefs, siteUrl)) return undefined;
@@ -132,7 +127,7 @@ export function renderUrlBlockSync(hrefs: readonly string[], siteUrl: string): s
 export async function urlBlockHast(
   hrefs: readonly string[],
   siteUrl: string,
-): Promise<HastNode[] | undefined> {
+): Promise<HastContent[] | undefined> {
   if (!allExternal(hrefs, siteUrl)) return undefined;
   const resolved = await Promise.all(hrefs.map((href) => resolveLink(href, siteUrl)));
   const markup = urlBlockMarkup(resolved);

@@ -1,13 +1,14 @@
 import { z } from "astro/zod";
-import type { ContentFormat } from "@saqula/content/formats";
+import { CONTENT_FORMATS, type ContentFormat } from "@saqula/content/formats";
 import { visibilityConfigSchema, visibilityInputSchema } from "./visibility-schema";
 
 export type { ContentFormat } from "@saqula/content/formats";
+export { CONTENT_FORMATS };
 
-const contentFormatSchema = z.enum(["markdown", "cosense", "link"]);
+const contentFormatSchema = z.enum(CONTENT_FORMATS);
 
 /** source の `formats` を省いたときに読む形式。 */
-const DEFAULT_FORMATS: ContentFormat[] = ["markdown", "cosense", "link"];
+const DEFAULT_FORMATS: readonly ContentFormat[] = CONTENT_FORMATS;
 
 const contentSourceSchema = z
   .object({

@@ -45,20 +45,17 @@ export function getClient(): ClientSettings {
   return (clientCache ??= clientSettingsSchema.parse(getLoaded().data.client ?? {}));
 }
 
-type VisibilitySettings = {
+export type VisibilitySettings = {
   default?: VisibilityInput;
   presets: Record<string, VisibilityInput>;
   rules: VisibilityRule[];
   markers: Record<string, FragmentPolicy>;
 };
 
-interface ContentSettings {
+export type ContentSettings = Omit<SiteConfigFile["content"], "sources" | "visibility"> & {
   sources: ContentSource[];
-  duplicates: { mode: "error" | "prefer-markdown" | "prefer-cosense" };
-  conflicts: { mode: "error" | "skip" };
   visibility: VisibilitySettings;
-  cosenseProject?: string;
-}
+};
 
 /** コンテンツ設定。初回アクセス時に読み込んで正規化する。 */
 export function getContent(): ContentSettings {

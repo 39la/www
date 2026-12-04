@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { rewriteHtmlImages } from "../src/lib/media/render";
+import { rewriteHtmlImages, type ResolvedImage } from "../src/lib/media/render";
 import { detectImageType } from "../src/lib/media/store";
 import { variantWidths } from "../src/lib/media/render";
 
@@ -77,7 +77,7 @@ describe("rewriteHtmlImages", () => {
   });
 
   test("変種がある画像は picture に包み、寸法と srcset を足す", async () => {
-    const withVariants = async (src: string) =>
+    const withVariants = async (src: string): Promise<ResolvedImage> =>
       src === "/media/abc.png"
         ? {
             src: "/media/abc-800q82.webp",
@@ -105,7 +105,7 @@ describe("rewriteHtmlImages", () => {
   });
 
   test("作者の width に合わせて height を比率で足す", async () => {
-    const withVariants = async (src: string) =>
+    const withVariants = async (src: string): Promise<ResolvedImage> =>
       src === "/media/abc.png"
         ? {
             src: "/media/abc-800q82.webp",
@@ -168,7 +168,7 @@ describe("rewriteHtmlImages", () => {
   });
 
   test("カード画像にはカード用の sizes を使う", async () => {
-    const withVariants = async (src: string) =>
+    const withVariants = async (src: string): Promise<ResolvedImage> =>
       src === "/media/abc.png"
         ? {
             src: "/media/abc-400q82.webp",

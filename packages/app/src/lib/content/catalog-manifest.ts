@@ -1,19 +1,27 @@
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { writeFileAtomic } from "../cache";
+import type { Visibility } from "@saqula/content";
+import { VISIBILITY_LINKS, VISIBILITY_MEDIA } from "@saqula/content";
 import {
   PageCatalog,
   type CatalogResolution,
   type LinkKind,
   type SerializedCatalogPage,
 } from "@saqula/content/catalog";
+import { PAGE_FORMATS } from "@saqula/content/formats";
+import { writeFileAtomic } from "../cache";
 
 const MANIFEST_VERSION = 1;
+type ManifestVersion = typeof MANIFEST_VERSION;
 
 interface CatalogManifest {
-  version: number;
+  version: ManifestVersion;
   pages: SerializedCatalogPage[];
 }
+
+const PAGE_FORMATS_SET: ReadonlySet<string> = new Set(PAGE_FORMATS);
+const LINKS_SET: ReadonlySet<string> = new Set(VISIBILITY_LINKS);
+const MEDIA_SET: ReadonlySet<string> = new Set(VISIBILITY_MEDIA);
 
 function catalogManifestPath(root = process.cwd()): string {
   return path.join(root, ".cache", "content", "catalog.json");
@@ -39,13 +47,13 @@ export async function writeCatalogManifest(
  * `getPages()` を通した後に、catalog.json を mtime で読み直すだけ。
  */
 interface CatalogResolver {
-  resolve(target: string, kind: LinkKind): CatalogResolution<never> | undefined;
+  resolve(target: string, kind: LinkKind): CatalogResolution<undefined> | undefined;
 }
 
 export function createCatalogResolver(file = catalogManifestPath()): CatalogResolver {
-  let cached: { mtimeMs: number; size: number; catalog: PageCatalog<never> } | undefined;
+  let cached: { mtimeMs: number; size: number; catalog: PageCatalog<undefined> } | undefined;
 
-  const load = (): PageCatalog<never> | undefined => {
+  const load = (): PageCatalog<undefined> | undefined => {
     let stat;
     try {
       stat = statSync(file);
@@ -58,10 +66,9 @@ export function createCatalogResolver(file = catalogManifestPath()): CatalogReso
     }
 
     try {
-      const manifest = JSON.parse(readFileSync(file, "utf8")) as CatalogManifest;
-      if (manifest.version !== MANIFEST_VERSION || !Array.isArray(manifest.pages)) {
-        return undefined;
-      }
+      const manifest = parseManifest(JSON.parse(readFileSync(file, "utf8")));
+      if (!manifest) return undefined;
+
       const catalog = PageCatalog.fromJSON(manifest.pages);
       cached = { mtimeMs: stat.mtimeMs, size: stat.size, catalog };
       return catalog;
@@ -75,4 +82,47 @@ export function createCatalogResolver(file = catalogManifestPath()): CatalogReso
       return load()?.resolve(target, kind);
     },
   };
+}
+
+function parseManifest(value: unknown): CatalogManifest | undefined {
+  if (!isRecord(value)) return undefined;
+  if (value.version !== MANIFEST_VERSION) return undefined;
+  if (!Array.isArray(value.pages) || !value.pages.every(isSerializedCatalogPage)) return undefined;
+
+  return { version: MANIFEST_VERSION, pages: value.pages };
+}
+
+function isSerializedCatalogPage(value: unknown): value is SerializedCatalogPage {
+  if (!isRecord(value)) return false;
+
+  return (
+    typeof value.id === "string" &&
+    typeof value.filePath === "string" &&
+    typeof value.slug === "string" &&
+    typeof value.path === "string" &&
+    typeof value.title === "string" &&
+    typeof value.format === "string" &&
+    PAGE_FORMATS_SET.has(value.format) &&
+    Array.isArray(value.stems) &&
+    value.stems.every((stem) => typeof stem === "string") &&
+    isVisibility(value.visibility)
+  );
+}
+
+function isVisibility(value: unknown): value is Visibility {
+  if (!isRecord(value)) return false;
+
+  return (
+    typeof value.build === "boolean" &&
+    typeof value.index === "boolean" &&
+    typeof value.noindex === "boolean" &&
+    typeof value.links === "string" &&
+    LINKS_SET.has(value.links) &&
+    typeof value.media === "string" &&
+    MEDIA_SET.has(value.media)
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

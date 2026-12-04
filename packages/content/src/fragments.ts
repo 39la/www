@@ -118,7 +118,7 @@ export function planFragments(input: FragmentPlanInput): FragmentPlan {
     const end = Math.min(lineCount, span.end);
 
     for (let line = start; line <= end; line += 1) {
-      policies[line] = mergeFragmentPolicy(policies[line]!, span.policy);
+      policies[line] = mergeFragmentPolicy(policies[line] ?? DEFAULT_FRAGMENT_POLICY, span.policy);
     }
   }
 

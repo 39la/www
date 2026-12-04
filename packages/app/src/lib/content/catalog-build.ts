@@ -69,9 +69,10 @@ function dedupePages(entries: PageEntry[]): { entries: PageEntry[]; conflicts: C
   if (groups.size === entries.length) return { entries, conflicts: [] };
 
   const conflicts: Conflict[] = [];
-  const resolved = [...groups.values()].map((group) =>
-    group.length === 1 ? group[0]! : resolveDuplicate(group, conflicts),
-  );
+  const resolved = [...groups.values()].map((group) => {
+    const first = group[0];
+    return group.length === 1 && first ? first : resolveDuplicate(group, conflicts);
+  });
 
   return { entries: resolved, conflicts };
 }
@@ -126,6 +127,9 @@ function resolveDuplicate(group: PageEntry[], conflicts: Conflict[]): PageEntry 
 }
 
 function chooseByMode(candidates: PageEntry[], mode: DuplicateMode): PageEntry {
+  const first = candidates[0];
+  if (!first) throw new Error("重複ページの候補がありません");
+
   const preferredCollection = mode === "prefer-cosense" ? "cosense" : "pages";
-  return candidates.find((entry) => entry.collection === preferredCollection) ?? candidates[0]!;
+  return candidates.find((entry) => entry.collection === preferredCollection) ?? first;
 }

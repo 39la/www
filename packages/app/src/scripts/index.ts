@@ -47,7 +47,7 @@ function applyFilter(): void {
 
   let visible = 0;
   for (const [index, item] of items.entries()) {
-    const hit = !needle || haystacks[index]!.includes(needle);
+    const hit = !needle || (haystacks[index]?.includes(needle) ?? false);
     item.hidden = !hit;
     if (hit) visible += 1;
   }
@@ -110,8 +110,9 @@ if (list) {
 
 document.addEventListener("keydown", (event) => {
   if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
-  const target = event.target as HTMLElement | null;
-  if (target?.closest("input, textarea, select, [contenteditable]")) return;
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) return;
+  if (target.closest("input, textarea, select, [contenteditable]")) return;
   event.preventDefault();
   input?.focus();
 });

@@ -37,7 +37,8 @@ export const markdownSyntax: FragmentSyntax = {
       }
 
       for (let i = stack.length - 1; i >= open; i -= 1) {
-        const entry = stack[i]!;
+        const entry = stack[i];
+        if (!entry) continue;
         const start = entry.line + 1;
         const end = lineNo - 1;
 
@@ -90,21 +91,26 @@ export function fenceLines(lines: readonly string[]): Set<number> {
     const lineNo = index + 1;
     const match = FENCE.exec(line);
 
+    const fenceText = match?.[1];
+    const rest = match?.[2];
+
     if (fence) {
       result.add(lineNo);
       if (
-        match &&
-        match[1]![0] === fence.char &&
-        match[1]!.length >= fence.length &&
-        !match[2]!.trim()
+        fenceText &&
+        rest !== undefined &&
+        fenceText[0] === fence.char &&
+        fenceText.length >= fence.length &&
+        !rest.trim()
       ) {
         fence = undefined;
       }
       return;
     }
 
-    if (match) {
-      fence = { char: match[1]![0]!, length: match[1]!.length };
+    const char = fenceText?.[0];
+    if (fenceText && char) {
+      fence = { char, length: fenceText.length };
       result.add(lineNo);
     }
   });
@@ -116,10 +122,12 @@ function parseMarkdownMarker(line: string): { kind: "start" | "end"; name: strin
   const value = line.trim();
 
   const html = /^<!--\s*(\/)?\s*visibility\s*:\s*([A-Za-z0-9_-]+)\s*-->$/i.exec(value);
-  if (html) return { kind: html[1] ? "end" : "start", name: html[2]! };
+  const htmlName = html?.[2];
+  if (html && htmlName) return { kind: html[1] ? "end" : "start", name: htmlName };
 
   const jsx = /^\{\s*\/\*\s*(\/)?\s*visibility\s*:\s*([A-Za-z0-9_-]+)\s*\*\/\s*\}$/i.exec(value);
-  if (jsx) return { kind: jsx[1] ? "end" : "start", name: jsx[2]! };
+  const jsxName = jsx?.[2];
+  if (jsx && jsxName) return { kind: jsx[1] ? "end" : "start", name: jsxName };
 
   return undefined;
 }

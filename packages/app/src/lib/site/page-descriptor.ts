@@ -9,7 +9,7 @@ import {
 } from "../content/pages";
 import { sectionLabel } from "@saqula/content/naming";
 import { buildJsonLd } from "../output/jsonld";
-import { homeDiscordEmbed } from "../output/discord";
+import { homeDiscordEmbed, type DiscordComponentEmbed } from "../output/discord";
 import { oembedPath } from "../output/oembed";
 import { pageOgPath } from "../og";
 import { absoluteUrl, SITE_DESCRIPTION, SITE_NAME } from "./index";
@@ -21,7 +21,7 @@ export interface PageDescriptor {
   metadata: PageMetadata;
   jsonLd?: Graph;
   /** Discord の Component Embed。トップだけ。 */
-  discordEmbed?: Record<string, unknown>;
+  discordEmbed?: DiscordComponentEmbed;
   dates?: PageDates;
 }
 

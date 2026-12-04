@@ -4,6 +4,7 @@ import {
   PREVIEW_ATTRIBUTE,
   PREVIEW_ENDPOINT,
   PREVIEW_ICON,
+  PREVIEW_MODES,
   type PreviewMode,
 } from "./contract";
 
@@ -131,9 +132,8 @@ export default {
 
         <fieldset>
           <legend>表示モード</legend>
-          ${(["all", "visibility"] as const)
-            .map(
-              (mode) => `
+          ${PREVIEW_MODES.map(
+            (mode) => `
             <label>
               <input type="radio" name="preview-mode" value="${mode}" ${
                 mode === current ? "checked" : ""
@@ -143,8 +143,7 @@ export default {
                 <small>${LABELS[mode].description}</small>
               </span>
             </label>`,
-            )
-            .join("")}
+          ).join("")}
         </fieldset>
 
         <p class="error" hidden></p>

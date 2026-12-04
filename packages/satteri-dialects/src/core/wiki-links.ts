@@ -148,15 +148,15 @@ function setMissingClass(node: Link, context: MdastVisitorContext): void {
 }
 
 function nodeData(node: Link | Image): Record<string, unknown> {
-  return node.data && typeof node.data === "object"
-    ? { ...(node.data as Record<string, unknown>) }
-    : {};
+  return node.data ? { ...node.data } : {};
 }
 
 function dataProperties(data: Record<string, unknown>): Record<string, unknown> {
   const properties = data.hProperties;
 
-  return properties && typeof properties === "object"
-    ? { ...(properties as Record<string, unknown>) }
-    : {};
+  return isRecord(properties) ? { ...properties } : {};
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

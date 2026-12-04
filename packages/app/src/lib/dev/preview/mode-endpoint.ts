@@ -15,6 +15,10 @@ export const GET: APIRoute = () => {
 };
 
 /** dev toolbar からの切り替え。dev サーバーのプロセス状態を書き換える。 */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export const POST: APIRoute = async ({ request }) => {
   let value: unknown;
   const raw = await request.text();
@@ -24,7 +28,7 @@ export const POST: APIRoute = async ({ request }) => {
     return Response.json({ error: "invalid JSON" }, { status: 400 });
   }
 
-  const mode = (value as { mode?: unknown } | null)?.mode;
+  const mode = isRecord(value) ? value.mode : undefined;
   if (!isPreviewMode(mode)) {
     return Response.json({ error: "mode must be 'all' or 'visibility'" }, { status: 400 });
   }

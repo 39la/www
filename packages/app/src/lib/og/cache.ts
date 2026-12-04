@@ -12,11 +12,11 @@ import { type PageEntry } from "../content/pages";
  * 出力が変われば自然に別ファイルになる。版の名前空間は持たない。
  */
 const CACHE_ROOT = path.join(process.cwd(), ".cache", "og");
-const pending = new Map<string, Promise<Uint8Array>>();
+const pending = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
 
 export interface CachedOgImage {
   name: string;
-  bytes: Uint8Array;
+  bytes: Uint8Array<ArrayBuffer>;
 }
 
 /**
@@ -45,7 +45,7 @@ async function ensureCached(hash: string, html: string): Promise<CachedOgImage> 
   let task = pending.get(file);
   if (!task) {
     task = (async () => {
-      const bytes = await renderOgMarkup(html);
+      const bytes = new Uint8Array(await renderOgMarkup(html));
       await writeFileAtomic(file, bytes);
       return bytes;
     })().finally(() => pending.delete(file));
@@ -61,7 +61,7 @@ export async function pruneOgCache(names: ReadonlySet<string>): Promise<void> {
   try {
     entries = await readdir(CACHE_ROOT);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+    if (isErrnoException(error, "ENOENT")) return;
     throw error;
   }
 
@@ -81,17 +81,21 @@ export async function pruneOgCache(names: ReadonlySet<string>): Promise<void> {
   );
 }
 
-async function readCached(file: string): Promise<Uint8Array | undefined> {
+async function readCached(file: string): Promise<Uint8Array<ArrayBuffer> | undefined> {
   try {
     const info = await stat(file);
     if (info.size < 8) return undefined;
 
-    const data = await readFile(file);
+    const data = new Uint8Array(await readFile(file));
     return isWebp(data) ? data : undefined;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    if (isErrnoException(error, "ENOENT")) return undefined;
     throw error;
   }
+}
+
+function isErrnoException(error: unknown, code: string): boolean {
+  return error instanceof Error && "code" in error && error.code === code;
 }
 
 /** RIFF....WEBP。形式が変わったらここも変える。 */

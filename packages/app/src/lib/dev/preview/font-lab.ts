@@ -7,7 +7,7 @@ import type { Plugin } from "vite";
 const ROOT = fileURLToPath(new URL("../../../../.cache/font-lab", import.meta.url));
 const PREFIX = "/font-lab/";
 
-const TYPES: Record<string, string> = {
+const TYPES: Record<string, string | undefined> = {
   ".woff2": "font/woff2",
   ".css": "text/css; charset=utf-8",
 };

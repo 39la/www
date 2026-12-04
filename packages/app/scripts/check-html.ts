@@ -14,7 +14,7 @@ interface Baseline {
 }
 
 interface Message {
-  type: string;
+  type: "error" | "info" | "warning";
   url: string;
   message: string;
   extract?: string;
@@ -90,8 +90,11 @@ function runVnu(java: string, jar: string): Message[] {
     throw new Error(`vnu が出力を返しませんでした (exit ${result.status})`);
   }
 
-  const parsed = JSON.parse(output) as { messages: Message[] };
-  return parsed.messages ?? [];
+  const parsed: unknown = JSON.parse(output);
+  if (!isRecord(parsed) || !Array.isArray(parsed.messages)) {
+    throw new Error("vnu の JSON に messages 配列がありません");
+  }
+  return parsed.messages.filter(isMessage);
 }
 
 function isAccepted(baseline: Baseline, message: Message): boolean {
@@ -111,11 +114,40 @@ function isAccepted(baseline: Baseline, message: Message): boolean {
 
 function readBaseline(): Baseline {
   try {
-    const parsed = JSON.parse(readFileSync(baselineFile, "utf8")) as Partial<Baseline>;
-    return { messages: parsed.messages ?? [], pages: parsed.pages ?? {} };
+    const parsed: unknown = JSON.parse(readFileSync(baselineFile, "utf8"));
+    if (!isRecord(parsed)) return { messages: [], pages: {} };
+
+    const messages = Array.isArray(parsed.messages) ? parsed.messages.filter(isBaselineEntry) : [];
+    const pages = isRecord(parsed.pages)
+      ? Object.fromEntries(
+          Object.entries(parsed.pages).map(([page, entries]) => [
+            page,
+            Array.isArray(entries) ? entries.filter(isBaselineEntry) : [],
+          ]),
+        )
+      : {};
+
+    return { messages, pages };
   } catch {
     return { messages: [], pages: {} };
   }
+}
+
+function isMessage(value: unknown): value is Message {
+  return (
+    isRecord(value) &&
+    (value.type === "error" || value.type === "info" || value.type === "warning") &&
+    typeof value.url === "string" &&
+    typeof value.message === "string"
+  );
+}
+
+function isBaselineEntry(value: unknown): value is Baseline["messages"][number] {
+  return isRecord(value) && typeof value.pattern === "string" && typeof value.note === "string";
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 if (!existsSync(dist)) {

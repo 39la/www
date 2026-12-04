@@ -6,6 +6,7 @@ import {
   type Page,
   type TableBlock,
   type TableRow,
+  type TopLevelBlock,
   imageSrcOf,
 } from "@cosense-toolbox/parser";
 import { toPlainText } from "@cosense-toolbox/parser/compile";
@@ -83,7 +84,7 @@ function renderPage(page: Page, options: CosenseRenderOptions, headings: Cosense
   return [titleHtml, renderItems(items, options, headings)].filter(Boolean).join("\n");
 }
 
-type BodyBlock = CodeBlock | TableBlock | LineBlock;
+type BodyBlock = Exclude<TopLevelBlock, { type: "title" }>;
 type LineItem = LineTreeNode<BodyBlock> & { render?: LineRender };
 type LineKind = "text" | "quote" | "monospace" | "blank";
 
@@ -147,11 +148,12 @@ function renderItems(
   let index = 0;
 
   while (index < items.length) {
-    const item = items[index]!;
+    const item = items[index];
+    if (!item) break;
 
     if (item.indent > 0) {
       let end = index;
-      while (end < items.length && items[end]!.indent > 0) end++;
+      while (end < items.length && (items[end]?.indent ?? 0) > 0) end++;
       output.push(renderList(items.slice(index, end), options, headings));
       index = end;
       continue;
@@ -167,8 +169,17 @@ function renderItems(
 
     const group: LineItem[] = [item];
     for (index += 1; index < items.length; index += 1) {
-      const next = items[index]!;
-      if (group.at(-1)!.children.length > 0 || next.indent !== 0 || next.blanksBefore > 0) break;
+      const next = items[index];
+      const last = group.at(-1);
+      if (
+        !next ||
+        !last ||
+        last.children.length > 0 ||
+        next.indent !== 0 ||
+        next.blanksBefore > 0
+      ) {
+        break;
+      }
 
       const nextRender = describeLine(next, options, headings);
       if (nextRender.standalone || nextRender.kind !== render.kind) break;
@@ -188,8 +199,11 @@ function renderGroup(
   options: CosenseRenderOptions,
   headings: CosenseHeading[],
 ): string {
-  const children = renderChildren(items.at(-1)!, options, headings);
-  const lines = items.map((item) => renderInlines((item.block as LineBlock).children, options));
+  const last = items.at(-1);
+  const children = last ? renderChildren(last, options, headings) : "";
+  const lines = items.map((item) =>
+    item.block.type === "line" ? renderInlines(item.block.children, options) : "",
+  );
   const body = lines.join(kind === "monospace" ? "\n" : "<br>");
 
   if (kind === "quote") return `<blockquote><p>${body}</p></blockquote>${children}`;

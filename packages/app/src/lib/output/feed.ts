@@ -10,13 +10,13 @@ export type FeedKind = "rss" | "atom" | "json";
 
 const FEED_LIMIT = 50;
 
-const FEEDS: Record<FeedKind, { file: string; type: string }> = {
+const FEEDS = {
   rss: { file: "feed.xml", type: "application/rss+xml" },
   atom: { file: "atom.xml", type: "application/atom+xml" },
   json: { file: "feed.json", type: "application/feed+json" },
-};
+} as const satisfies Record<FeedKind, { file: string; type: string }>;
 
-interface FeedItem {
+export interface FeedItem {
   /** 変化しない識別子。URL をそのまま使う。 */
   id: string;
   url: string;
@@ -26,7 +26,7 @@ interface FeedItem {
   updated: string;
 }
 
-interface Feed {
+export interface Feed {
   title: string;
   description: string;
   homeUrl: string;

@@ -1,9 +1,11 @@
 import ignore, { type Ignore } from "ignore";
 
-type VisibilityLinks = "resolve" | "missing" | "text";
+export const VISIBILITY_LINKS = ["resolve", "missing", "text"] as const;
+export type VisibilityLinks = (typeof VISIBILITY_LINKS)[number];
 
 /** ページ内の画像・動画・埋め込みの扱い。 */
-type VisibilityMedia = "show" | "hide" | "link";
+export const VISIBILITY_MEDIA = ["show", "hide", "link"] as const;
+export type VisibilityMedia = (typeof VISIBILITY_MEDIA)[number];
 
 export interface Visibility {
   /** 本番ビルドに含める。false は非公開。 */
@@ -66,7 +68,15 @@ function stricterMedia(a: VisibilityMedia, b: VisibilityMedia): VisibilityMedia 
   return rank[a] >= rank[b] ? a : b;
 }
 
-type VisibilityKey = keyof Visibility;
+export const VISIBILITY_KEYS = [
+  "build",
+  "index",
+  "noindex",
+  "links",
+  "media",
+] as const satisfies readonly (keyof Visibility)[];
+
+export type VisibilityKey = (typeof VISIBILITY_KEYS)[number];
 
 export const DEFAULT_VISIBILITY: Visibility = {
   build: true,
@@ -89,12 +99,12 @@ export function normalizeVisibility(input: VisibilityInput | undefined): Visibil
 }
 
 /** 1 層分の可視性。`locked` はページ / 区間からの上書きを禁止する。 */
-interface VisibilityScope {
+export interface VisibilityScope {
   visibility: VisibilityInput;
   locked?: boolean;
 }
 
-interface VisibilityResolution {
+export interface VisibilityResolution {
   /** 解決済みの可視性。 */
   visibility: Visibility;
   /** ロックされていて無視したページ指定のキー。 */
@@ -114,34 +124,44 @@ export function resolveVisibilityScopes(
   scopes: readonly VisibilityScope[],
   page?: VisibilityInput,
 ): VisibilityResolution {
-  const merged: Record<string, unknown> = {};
+  const merged: VisibilityInput = {};
   const locked = new Set<VisibilityKey>();
 
-  for (const scope of scopes) {
-    for (const [key, value] of Object.entries(scope.visibility)) {
+  const merge = (source: VisibilityInput): void => {
+    for (const key of VISIBILITY_KEYS) {
+      const value = source[key];
       if (value === undefined) continue;
-      merged[key] = value;
-      if (scope.locked) locked.add(key as VisibilityKey);
+      Object.assign(merged, { [key]: value });
+    }
+  };
+
+  for (const scope of scopes) {
+    merge(scope.visibility);
+    if (scope.locked) {
+      for (const key of VISIBILITY_KEYS) {
+        if (scope.visibility[key] !== undefined) locked.add(key);
+      }
     }
   }
 
   const ignored: VisibilityKey[] = [];
 
   if (page) {
-    for (const [key, value] of Object.entries(page)) {
+    for (const key of VISIBILITY_KEYS) {
+      const value = page[key];
       if (value === undefined) continue;
 
-      if (locked.has(key as VisibilityKey) && merged[key] !== value) {
-        ignored.push(key as VisibilityKey);
+      if (locked.has(key) && merged[key] !== value) {
+        ignored.push(key);
         continue;
       }
 
-      merged[key] = value;
+      Object.assign(merged, { [key]: value });
     }
   }
 
   return {
-    visibility: normalizeVisibility(merged as VisibilityInput),
+    visibility: normalizeVisibility(merged),
     ignored,
   };
 }
@@ -161,13 +181,13 @@ export interface VisibilityRule {
   locked?: boolean;
 }
 
-interface VisibilityRuleSet {
+export interface VisibilityRuleSet {
   default?: VisibilityInput;
   presets?: Record<string, VisibilityInput>;
   rules?: readonly VisibilityRule[];
 }
 
-interface VisibilityResolveInput {
+export interface VisibilityResolveInput {
   source: string;
   /** source ルートからの相対パス（POSIX）。 */
   path: string;
@@ -177,7 +197,7 @@ interface VisibilityResolveInput {
   page?: VisibilityInput;
 }
 
-interface ResolvedPageVisibility extends VisibilityResolution {
+export interface ResolvedPageVisibility extends VisibilityResolution {
   /** 一致したルール。診断用。 */
   matched: readonly VisibilityRule[];
 }
@@ -252,7 +272,7 @@ function ruleVisibility(
   rule: VisibilityRule,
   presets: Record<string, VisibilityInput> | undefined,
 ): VisibilityInput | undefined {
-  const result: Record<string, unknown> = {};
+  const result: VisibilityInput = {};
 
   if (rule.preset) {
     const preset = presets?.[rule.preset];
@@ -261,7 +281,7 @@ function ruleVisibility(
 
   if (rule.visibility) Object.assign(result, rule.visibility);
 
-  return Object.keys(result).length > 0 ? (result as VisibilityInput) : undefined;
+  return VISIBILITY_KEYS.some((key) => result[key] !== undefined) ? result : undefined;
 }
 
 /** `diary` → `diary/`。gitignore のディレクトリ指定として扱う。 */

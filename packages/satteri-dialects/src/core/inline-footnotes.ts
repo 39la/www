@@ -72,13 +72,26 @@ interface Span {
   id: string;
 }
 
-interface Positioned {
-  position?: {
-    start?: { offset?: number };
-    end?: { offset?: number };
-  };
-  children?: unknown[];
-}
+const PHRASING_TYPES = new Set<string>([
+  "text",
+  "emphasis",
+  "strong",
+  "delete",
+  "html",
+  "inlineCode",
+  "break",
+  "link",
+  "image",
+  "linkReference",
+  "imageReference",
+  "footnote",
+  "footnoteReference",
+  "inlineMath",
+  "superscript",
+  "subscript",
+  "mdxJsxTextElement",
+  "mdxTextExpression",
+]);
 
 const ENTITY = /^&(?:#[xX][0-9a-fA-F]+|#[0-9]+|[a-zA-Z][a-zA-Z0-9]+);/u;
 
@@ -100,8 +113,8 @@ function walk(node: MdastTarget, source: string, spans: Span[]): void {
 }
 
 function childrenOf(node: MdastTarget): MdastTarget[] | undefined {
-  const children = (node as Positioned).children;
-  return Array.isArray(children) ? (children as MdastTarget[]) : undefined;
+  if (!("children" in node) || !Array.isArray(node.children)) return undefined;
+  return node.children.filter(isMdastTarget);
 }
 
 function collectSpans(
@@ -112,11 +125,11 @@ function collectSpans(
 ): void {
   for (let index = 0; index < children.length; index += 1) {
     const child = children[index];
-    if (child.type !== "text") continue;
+    if (!isText(child)) continue;
 
     const range = sourceRange(child);
     if (!range) continue;
-    const text = child as Text;
+    const text = child;
 
     let search = range.start;
     while (search < range.end) {
@@ -171,7 +184,7 @@ function findClose(
 
   for (let index = startIndex; index < children.length; index += 1) {
     const child = children[index];
-    if (child.type !== "text") continue;
+    if (!isText(child)) continue;
 
     const range = sourceRange(child);
     if (!range) continue;
@@ -188,7 +201,7 @@ function findClose(
       if (char === "[") depth += 1;
       else if (char === "]") {
         depth -= 1;
-        if (depth === 0) return { child: child as Text, index, source: i };
+        if (depth === 0) return { child, index, source: i };
       }
 
       i += 1;
@@ -216,11 +229,23 @@ function isEscaped(source: string, index: number): boolean {
 }
 
 function sourceRange(node: MdastTarget): { start: number; end: number } | null {
-  const start = (node as Positioned).position?.start?.offset;
-  const end = (node as Positioned).position?.end?.offset;
+  const start = node.position?.start.offset;
+  const end = node.position?.end.offset;
   if (typeof start !== "number" || typeof end !== "number") return null;
 
   return { start, end };
+}
+
+function isMdastTarget(value: unknown): value is MdastTarget {
+  return typeof value === "object" && value !== null && "type" in value;
+}
+
+function isText(node: MdastTarget): node is Text {
+  return node.type === "text" && "value" in node;
+}
+
+function isPhrasingContent(node: MdastTarget): node is PhrasingContent {
+  return PHRASING_TYPES.has(node.type);
 }
 
 /**
@@ -328,8 +353,8 @@ function rewriteParent(parent: MdastTarget, spans: Span[], context: MdastVisitor
 
     const child = children[index];
 
-    if (child.type === "text" && (starts.has(index) || closers.has(index))) {
-      next.push(...rewriteText(child as Text, index, spans, closers.has(index)));
+    if (isText(child) && (starts.has(index) || closers.has(index))) {
+      next.push(...rewriteText(child, index, spans, closers.has(index)));
       continue;
     }
 
@@ -346,8 +371,9 @@ function rewriteParent(parent: MdastTarget, spans: Span[], context: MdastVisitor
  * `^[` / `]` と同じテキストノードに収まっている場合は、その範囲を切り出す。
  */
 function innerNodes(span: Span, children: MdastTarget[]): PhrasingContent[] {
-  const open = children[span.openChildIndex] as Text;
-  const close = children[span.closeChildIndex] as Text;
+  const open = children[span.openChildIndex];
+  const close = children[span.closeChildIndex];
+  if (!open || !close || !isText(open) || !isText(close)) return [];
 
   if (span.openChildIndex === span.closeChildIndex) {
     const value = open.value.slice(span.openValueIndex + 2, span.closeValueIndex);
@@ -359,7 +385,8 @@ function innerNodes(span: Span, children: MdastTarget[]): PhrasingContent[] {
   if (afterOpen) nodes.push({ type: "text", value: afterOpen });
 
   for (let index = span.openChildIndex + 1; index < span.closeChildIndex; index += 1) {
-    nodes.push(children[index] as PhrasingContent);
+    const child = children[index];
+    if (child && isPhrasingContent(child)) nodes.push(child);
   }
 
   const beforeClose = close.value.slice(0, span.closeValueIndex);

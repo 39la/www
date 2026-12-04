@@ -1,28 +1,20 @@
-interface HastNode {
-  type: string;
-  tagName?: string;
-  properties?: Record<string, unknown>;
-}
+import type { HastNode, HastPluginDefinition, HastVisitorContext } from "satteri";
 
-interface HastContext {
-  setProperty(node: HastNode, key: string, value: unknown): void;
-}
+type HastElement = Extract<HastNode, { type: "element" }>;
 
-export function codeBlockA11yPlugin() {
+export function codeBlockA11yPlugin(): HastPluginDefinition {
   return {
     name: "@saqula/markdown/code-block-a11y",
     element: {
       filter: ["pre"],
-      visit(rawNode: unknown, rawContext: unknown) {
-        const node = rawNode as HastNode;
-        const context = rawContext as HastContext;
+      visit(node: Readonly<HastElement>, context: HastVisitorContext) {
         const className = node.properties?.class ?? node.properties?.className;
         const classes = Array.isArray(className)
           ? className
           : typeof className === "string"
             ? className.split(/\s+/)
             : [];
-        if (!classes.includes("astro-code")) return;
+        if (!classes.some((name) => name === "astro-code")) return;
 
         const language = node.properties?.dataLanguage;
         const label = typeof language === "string" && language ? `${language} のコード` : "コード";

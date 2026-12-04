@@ -3,6 +3,12 @@ import { planFragments, type FragmentPlan } from "./fragments";
 import { markdownSyntax } from "./markdown";
 import type { FragmentPolicy } from "./index";
 
+declare module "satteri" {
+  interface DataMap {
+    visibilityPlan?: FragmentPlan;
+  }
+}
+
 export interface VisibilityMdastOptions {
   /** site.config.json の `content.visibility.markers`。 */
   markers?: Record<string, FragmentPolicy>;
@@ -38,7 +44,7 @@ export function visibilityMdastPlugin(options: VisibilityMdastOptions = {}): Mda
    * 非表示区間の中だけ消す。`{1 + 1}` のような普通の式は残す。
    */
   const removeExpression = (node: Readonly<MdastTarget>, context: MdastVisitorContext): void => {
-    const plan = context.data.visibilityPlan as FragmentPlan | undefined;
+    const plan = context.data.visibilityPlan;
     const line = node.position?.start.line;
 
     // マーカー行は制御構文なので、mark 中でも必ず消す（包む先が無い）。
@@ -51,14 +57,14 @@ export function visibilityMdastPlugin(options: VisibilityMdastOptions = {}): Mda
   };
 
   const remove = (node: Readonly<MdastTarget>, context: MdastVisitorContext): void => {
-    const plan = context.data.visibilityPlan as FragmentPlan | undefined;
+    const plan = context.data.visibilityPlan;
     const line = node.position?.start.line;
     if (!plan || line === undefined) return;
     if (plan.policies[line]?.render === false) hide(node, context);
   };
 
   const removeWhole = (node: Readonly<MdastTarget>, context: MdastVisitorContext): void => {
-    const plan = context.data.visibilityPlan as FragmentPlan | undefined;
+    const plan = context.data.visibilityPlan;
     if (!plan || !node.position) return;
 
     for (let line = node.position.start.line; line <= node.position.end.line; line += 1) {
@@ -72,7 +78,7 @@ export function visibilityMdastPlugin(options: VisibilityMdastOptions = {}): Mda
     name: "@saqula/content",
     options: { position: true },
     before(_root, context): void {
-      const source = String(context.source ?? "");
+      const source = context.source;
 
       if (!/visibility\s*:/i.test(source)) {
         context.data.visibilityPlan = undefined;
@@ -112,7 +118,7 @@ export function visibilityMdastPlugin(options: VisibilityMdastOptions = {}): Mda
     custom: remove,
 
     mdxjsEsm(node, context): void {
-      const plan = context.data.visibilityPlan as FragmentPlan | undefined;
+      const plan = context.data.visibilityPlan;
       if (!plan || !node.position) return;
 
       for (let line = node.position.start.line; line <= node.position.end.line; line += 1) {

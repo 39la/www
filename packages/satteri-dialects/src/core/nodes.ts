@@ -1,8 +1,8 @@
 import type { Paragraph, PhrasingContent, Text } from "mdast";
-import type { Custom, MdastNode } from "satteri";
+import type { Custom, MdastTarget } from "satteri";
 
 /** このパッケージが組み立てる mdast ノード。 */
-export type Node = MdastNode | Custom;
+export type Node = MdastTarget;
 
 /**
  * `data.hName` / `data.hProperties` で HTML 要素になる custom node を作る。
@@ -30,35 +30,31 @@ export function paragraph(children: PhrasingContent[]): Paragraph {
   return { type: "paragraph", children };
 }
 
-interface TextContentNode {
-  type?: string;
-  value?: unknown;
-  children?: unknown[];
-}
-
 /** mdast-util-to-string 相当。directive の label などから本文を取り出す。 */
 export function textContent(nodes: readonly unknown[]): string {
   let output = "";
 
   for (const item of nodes) {
-    if (item === null || typeof item !== "object") continue;
+    if (!isRecord(item) || typeof item.type !== "string") continue;
 
-    const node = item as TextContentNode;
-
-    if (node.type === "text" || node.type === "inlineCode") {
-      if (typeof node.value === "string") output += node.value;
+    if (item.type === "text" || item.type === "inlineCode") {
+      if (typeof item.value === "string") output += item.value;
       continue;
     }
 
-    if (node.type === "break") {
+    if (item.type === "break") {
       output += " ";
       continue;
     }
 
-    if (Array.isArray(node.children)) {
-      output += textContent(node.children);
+    if (Array.isArray(item.children)) {
+      output += textContent(item.children);
     }
   }
 
   return output;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

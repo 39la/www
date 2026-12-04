@@ -33,7 +33,12 @@ export function buildLineTree<T>(
     };
     blanks = 0;
 
-    while (stack.length > 0 && stack.at(-1)!.indent >= depth) stack.pop()!.end = start(block) - 1;
+    while (true) {
+      const top = stack.at(-1);
+      if (!top || top.indent < depth) break;
+      stack.pop();
+      top.end = start(block) - 1;
+    }
 
     const parent = stack.at(-1);
     if (parent) parent.children.push(node);

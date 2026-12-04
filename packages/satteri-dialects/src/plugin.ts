@@ -3,7 +3,6 @@ import type {
   ContainerDirective,
   HastPluginEntry,
   LeafDirective,
-  MdastContent,
   MdastPluginDefinition,
   MdastPluginEntry,
   MdastVisitorContext,
@@ -15,7 +14,7 @@ import { transformContainer } from "./core/containers";
 import { transformLocalImage } from "./core/local-images";
 import { transformInlineFootnotes } from "./core/inline-footnotes";
 import { transformWikiImage, transformWikiLink } from "./core/wiki-links";
-import { transformFigureHast, type Element } from "./hast/figures";
+import { transformFigureHast } from "./hast/figures";
 import {
   resolveCalloutOptions,
   resolveContainerOptions,
@@ -77,7 +76,7 @@ export function satteriDialects(options: SatteriDialectsOptions = {}): MdastPlug
           if (localImages) transformLocalImage(node, visitor, localImages, fileURL);
         },
       }),
-    } as MdastPluginDefinition;
+    } satisfies MdastPluginDefinition;
   };
 }
 
@@ -96,7 +95,7 @@ function unwrapDirective(reason: string) {
       severity: "warning",
     });
 
-    context.replaceNode(node, (node.children ?? []) as MdastContent[]);
+    context.replaceNode(node, node.children);
   };
 }
 
@@ -109,7 +108,7 @@ export function satteriDialectsHast(options: SatteriDialectsOptions = {}): HastP
     element: {
       filter: ["p"],
       visit(node, context) {
-        transformFigureHast(node as Element, context);
+        transformFigureHast(node, context);
       },
     },
   };

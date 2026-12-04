@@ -1,4 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import type {
+  HastContent,
+  HastFilteredVisitor,
+  HastNode,
+  HastPluginDefinition,
+  HastVisitorContext,
+} from "satteri";
 import { collectCosenseUrlBlocks } from "@saqula/content/cosense";
 import { cardMarkup, renderUrlBlockSync } from "../src/lib/links/render";
 import { embedMarkup, matchEmbed } from "../src/lib/links/embeds";
@@ -143,6 +150,7 @@ describe("embedMarkup", () => {
         src: "https://www.youtube-nocookie.com/embed/abc",
         title: "YouTube の動画",
         ratio: "16 / 9",
+        allowFullscreen: true,
       }),
     );
 
@@ -214,22 +222,17 @@ describe("cardMarkup", () => {
 });
 
 describe("urlOnlyParagraph", () => {
-  interface TestNode {
-    type: string;
-    value?: string;
-    tagName?: string;
-    properties?: Record<string, unknown>;
-    children?: TestNode[];
-  }
+  type TestContent = Extract<HastContent, { type: "element" | "text" }>;
+  type TestElement = Extract<HastContent, { type: "element" }>;
 
-  const text = (value: string): TestNode => ({ type: "text", value });
-  const link = (href: string, label = href): TestNode => ({
+  const text = (value: string): TestContent => ({ type: "text", value });
+  const link = (href: string, label = href): TestElement => ({
     type: "element",
     tagName: "a",
     properties: { href },
     children: [text(label)],
   });
-  const paragraph = (children: TestNode[]): TestNode => ({
+  const paragraph = (children: TestContent[]): TestElement => ({
     type: "element",
     tagName: "p",
     properties: {},
@@ -271,45 +274,60 @@ describe("urlOnlyParagraph", () => {
 });
 
 describe("linkHandlingPlugins", () => {
+  type TestElement = Extract<HastNode, { type: "element" }>;
+
+  function elementVisitor(plugin: HastPluginDefinition): HastFilteredVisitor<TestElement> {
+    const element = plugin.element;
+    if (!element) throw new Error("element visitor がありません");
+    return Array.isArray(element) ? element[0]! : element;
+  }
+
+  interface FakeContext {
+    parent?: (node: Readonly<HastNode>) => Readonly<HastNode> | undefined;
+    setProperty?: (node: Readonly<HastNode>, key: string, value: unknown) => void;
+    replaceNode?: (node: Readonly<HastNode>, newNode: HastContent | HastContent[]) => void;
+  }
+
+  function fakeContext(overrides: FakeContext): HastVisitorContext {
+    return overrides as unknown as HastVisitorContext;
+  }
+
   test("Markdown の外部リンクに属性を付ける", async () => {
-    const [anchor] = linkHandlingPlugins(SITE);
+    const anchor = linkHandlingPlugins(SITE)[0]!;
     const properties: Record<string, unknown> = {};
 
-    await anchor.element.visit(
+    await elementVisitor(anchor).visit(
       {
         type: "element",
         tagName: "a",
         properties: { href: "https://example.com" },
         children: [{ type: "text", value: "https://example.com" }],
       },
-      {
-        setProperty(_node: unknown, key: string, value: unknown) {
+      fakeContext({
+        setProperty(_node: Readonly<HastNode>, key: string, value: unknown) {
           properties[key] = value;
         },
-        replaceNode() {
-          throw new Error("置換しない");
-        },
-      },
+      }),
     );
 
     expect(properties).toEqual({ target: "_blank", rel: "noopener noreferrer" });
   });
 
   test("引用の中の URL はカードにしない", async () => {
-    const [, block] = linkHandlingPlugins(SITE);
-    const linkNode = {
+    const block = linkHandlingPlugins(SITE)[1]!;
+    const linkNode: TestElement = {
       type: "element",
       tagName: "a",
       properties: { href: "https://www.youtube.com/watch?v=abc123" },
       children: [{ type: "text", value: "https://www.youtube.com/watch?v=abc123" }],
     };
-    const paragraphNode = {
+    const paragraphNode: TestElement = {
       type: "element",
       tagName: "p",
       properties: {},
       children: [linkNode],
     };
-    const blockquote = {
+    const blockquote: TestElement = {
       type: "element",
       tagName: "blockquote",
       properties: {},
@@ -317,15 +335,17 @@ describe("linkHandlingPlugins", () => {
     };
 
     let replaced = false;
-    await block.element.visit(paragraphNode, {
-      parent(node: unknown) {
-        return node === paragraphNode ? blockquote : undefined;
-      },
-      setProperty() {},
-      replaceNode() {
-        replaced = true;
-      },
-    });
+    await elementVisitor(block).visit(
+      paragraphNode,
+      fakeContext({
+        parent(node: Readonly<HastNode>) {
+          return node === paragraphNode ? blockquote : undefined;
+        },
+        replaceNode() {
+          replaced = true;
+        },
+      }),
+    );
 
     expect(replaced).toBe(false);
   });

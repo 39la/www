@@ -79,7 +79,8 @@ function readHeight(data: unknown): number | null {
       continue;
     }
 
-    const record = current as Record<string, unknown>;
+    if (!isRecord(current)) continue;
+    const record = current;
     const method = record.method;
     if (typeof method === "string" && method.includes("resize")) {
       const height = findHeight(record.params) ?? findHeight(record);
@@ -95,6 +96,10 @@ function readHeight(data: unknown): number | null {
   return null;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function findHeight(value: unknown, depth = 0): number | null {
   if (depth > 4 || !value || typeof value !== "object") return null;
 
@@ -106,7 +111,8 @@ function findHeight(value: unknown, depth = 0): number | null {
     return null;
   }
 
-  const record = value as Record<string, unknown>;
+  if (!isRecord(value)) return null;
+  const record = value;
   const height = record.height;
   if (typeof height === "number" && Number.isFinite(height)) return height;
   if (typeof height === "string") {

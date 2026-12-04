@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { VisibilityInput } from "@saqula/content";
 import { getContent } from "../site/config";
 import { toPosix } from "../posix";
 import { PageCatalog, type CatalogPage } from "@saqula/content/catalog";
@@ -9,16 +8,17 @@ import { catalogPageOf, describePage } from "@saqula/content/describe-page";
 import { pageFormat } from "@saqula/content/formats";
 import { resolvePageVisibility } from "../site/visibility";
 import { listContentFiles } from "./files";
+import { parsePageVisibility } from "./loader";
 import { splitFrontmatter } from "@saqula/content/frontmatter";
 
 export async function ensureFilesystemCatalog(root = process.cwd()): Promise<void> {
   await writeCatalogManifest(await createFilesystemCatalog(root), root);
 }
 
-async function createFilesystemCatalog(root = process.cwd()): Promise<PageCatalog<never>> {
+async function createFilesystemCatalog(root = process.cwd()): Promise<PageCatalog<undefined>> {
   const sources = new Map(getContent().sources.map((source) => [source.name, source]));
   const files = await listContentFiles(["markdown", "cosense", "link"]);
-  const pages: CatalogPage<never>[] = [];
+  const pages: CatalogPage<undefined>[] = [];
 
   for (const file of files) {
     const source = sources.get(file.sourceName);
@@ -36,17 +36,18 @@ async function createFilesystemCatalog(root = process.cwd()): Promise<PageCatalo
       body,
       data,
     });
+    const pageVisibility = parsePageVisibility(data.visibility, file.relativePath);
     const visibility = resolvePageVisibility({
       source: file.sourceName,
       path: file.relativePath,
       sourceDefault: source.visibility,
-      page: data.visibility as VisibilityInput | undefined,
+      page: pageVisibility,
     }).visibility;
 
     pages.push(
       catalogPageOf(description, {
         id: file.absolutePath,
-        entry: null as never,
+        entry: undefined,
         filePath: toPosix(path.relative(root, file.absolutePath)),
         visibility,
       }),

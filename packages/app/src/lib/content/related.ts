@@ -133,10 +133,7 @@ function collectTargets(
   } else {
     const format = pageInfo(source).extension === "mdx" ? "mdx" : "markdown";
     for (const edge of extractMarkdownLinks(body, format).edges) {
-      push(
-        edge.kind === "wiki" ? edge.target : (edge.href ?? edge.target),
-        edge.kind === "wiki" ? "wiki" : "href",
-      );
+      push(edge.kind === "wiki" ? edge.target : edge.href, edge.kind === "wiki" ? "wiki" : "href");
     }
 
     for (const target of source.data.linkTargets ?? []) push(target, "href");

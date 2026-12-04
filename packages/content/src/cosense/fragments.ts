@@ -1,4 +1,4 @@
-import { type AnyNode, type LineBlock } from "@cosense-toolbox/parser";
+import type { LineBlock } from "@cosense-toolbox/parser";
 import type { FragmentMarker, FragmentSyntax } from "../fragments";
 import { buildLineTree, type LineTreeNode } from "./line-tree";
 import { getCosensePage } from "./page";
@@ -57,24 +57,18 @@ function scanCosense(body: string, lineCount: number): CosenseBlock[] {
   const page = getCosensePage(body);
   const blocks: CosenseBlock[] = [];
 
-  for (const child of page.children as AnyNode[]) {
+  for (const child of page.children) {
     if (child.type === "title") continue;
 
-    const node = child as unknown as {
-      type: string;
-      position?: { start: { line: number }; end: { line: number } };
-      indent?: number;
-    };
-    const start = (node.position?.start.line ?? 0) + 1;
-    const end = (node.position?.end.line ?? node.position?.start.line ?? 0) + 1;
+    const start = child.position.start.line + 1;
+    const end = child.position.end.line + 1;
 
-    if (node.type === "line") {
-      const line = child as LineBlock;
+    if (child.type === "line") {
       blocks.push({
         start,
         end,
-        indent: Math.max(0, line.indent),
-        tags: cosenseTags(line),
+        indent: Math.max(0, child.indent),
+        tags: cosenseTags(child),
       });
       continue;
     }
@@ -82,7 +76,7 @@ function scanCosense(body: string, lineCount: number): CosenseBlock[] {
     blocks.push({
       start,
       end: Math.max(start, end),
-      indent: Math.max(0, node.indent ?? 0),
+      indent: Math.max(0, child.indent),
       tags: [],
     });
   }

@@ -1,4 +1,5 @@
-import type { MdastContent, MdastVisitorContext, ContainerDirective } from "satteri";
+import type { Paragraph } from "mdast";
+import type { MdastVisitorContext, ContainerDirective } from "satteri";
 import type { ResolvedContainerOptions } from "../options";
 import type { NoteSeverity } from "../types";
 import { element, text, textContent, type Node } from "./nodes";
@@ -12,12 +13,12 @@ export function transformContainer(
   const name = node.name.toLowerCase();
   const label = directiveLabel(node);
   const rest = label ?? containerRest(node, context.source);
-  const children = node.children.filter((child) => !isDirectiveLabel(child)) as Node[];
+  const children = node.children.filter((child) => !isDirectiveLabel(child));
 
   switch (name) {
     case "message":
       if (!options.message) {
-        context.replaceNode(node, children as MdastContent[]);
+        context.replaceNode(node, children);
         return;
       }
 
@@ -26,7 +27,7 @@ export function transformContainer(
 
     case "details":
       if (!options.details) {
-        context.replaceNode(node, children as MdastContent[]);
+        context.replaceNode(node, children);
         return;
       }
 
@@ -35,7 +36,7 @@ export function transformContainer(
 
     case "note":
       if (!options.note) {
-        context.replaceNode(node, children as MdastContent[]);
+        context.replaceNode(node, children);
         return;
       }
 
@@ -156,15 +157,18 @@ function noteSeverity(
   return "info";
 }
 
-function isDirectiveLabel(node: unknown): boolean {
-  if (node === null || typeof node !== "object") return false;
-
-  const candidate = node as {
-    type?: string;
-    data?: { directiveLabel?: boolean | null };
-  };
-
-  return candidate.type === "paragraph" && candidate.data?.directiveLabel === true;
+function isDirectiveLabel(node: unknown): node is Paragraph {
+  return (
+    typeof node === "object" &&
+    node !== null &&
+    "type" in node &&
+    node.type === "paragraph" &&
+    "data" in node &&
+    typeof node.data === "object" &&
+    node.data !== null &&
+    "directiveLabel" in node.data &&
+    node.data.directiveLabel === true
+  );
 }
 
 function directiveLabel(node: ContainerDirective): string | undefined {
@@ -172,6 +176,5 @@ function directiveLabel(node: ContainerDirective): string | undefined {
 
   if (!isDirectiveLabel(first)) return undefined;
 
-  const children = (first as { children?: unknown[] }).children ?? [];
-  return textContent(children).trim() || undefined;
+  return textContent(first.children).trim() || undefined;
 }

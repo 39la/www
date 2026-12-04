@@ -1,4 +1,5 @@
 import { z } from "astro/zod";
+import { VISIBILITY_LINKS, VISIBILITY_MEDIA } from "@saqula/content";
 
 /**
  * Astro 側の可視性スキーマ。
@@ -8,9 +9,9 @@ import { z } from "astro/zod";
  * frontmatter で同じキー・同じ enum を使うことを保証する。
  */
 
-const visibilityLinksSchema = z.enum(["resolve", "missing", "text"]);
+const visibilityLinksSchema = z.enum(VISIBILITY_LINKS);
 
-const visibilityMediaSchema = z.enum(["show", "hide", "link"]);
+const visibilityMediaSchema = z.enum(VISIBILITY_MEDIA);
 
 /** ページ単位の可視性。すべて省略可（省略したキーは下位の設定を継承する）。 */
 export const visibilityInputSchema = z

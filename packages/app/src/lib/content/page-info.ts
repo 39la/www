@@ -50,7 +50,7 @@ export function pageDateSource(entry: PageEntry): DateSource {
 }
 
 /** ページ 1 つ分の派生値。計算は 1 回だけ。 */
-interface PageInfo extends PageDescription {
+export interface PageInfo extends PageDescription {
   entry: PageEntry;
   /** frontmatter の `section`（無ければ空）。 */
   source: string;

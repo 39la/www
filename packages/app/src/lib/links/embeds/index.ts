@@ -12,9 +12,9 @@ import { vimeo } from "./vimeo";
 import { xTwitter } from "./x";
 import { youtube } from "./youtube";
 import { hostOf, providerInfo } from "./shared";
-import type { EmbedContext, EmbedDefinition, EmbedInfo } from "./types";
+import type { EmbedContext, EmbedDefinition, EmbedInfo, EmbedProvider } from "./types";
 
-const EMBED_PROVIDERS: readonly EmbedDefinition[] = [
+const EMBED_DEFINITIONS: readonly EmbedDefinition[] = [
   youtube,
   spotify,
   soundcloud,
@@ -28,10 +28,16 @@ const EMBED_PROVIDERS: readonly EmbedDefinition[] = [
   bandcamp,
 ];
 
+export function registeredEmbedProviders(): readonly EmbedProvider[] {
+  return EMBED_DEFINITIONS.map((definition) => definition.name);
+}
+
 export function matchEmbed(href: string, siteUrl: string): EmbedInfo | null {
   const found = findProviders(href, siteUrl);
-  for (const provider of found?.providers ?? []) {
-    const target = provider.resolve?.(found!.url, found!.context);
+  if (!found) return null;
+
+  for (const provider of found.providers) {
+    const target = provider.resolve?.(found.url, found.context);
     if (target) return providerInfo(provider, target);
   }
 
@@ -40,8 +46,10 @@ export function matchEmbed(href: string, siteUrl: string): EmbedInfo | null {
 
 export async function resolveEmbedAsync(href: string, siteUrl: string): Promise<EmbedInfo | null> {
   const found = findProviders(href, siteUrl);
-  for (const provider of found?.providers ?? []) {
-    const target = await provider.resolveAsync?.(found!.url, found!.context);
+  if (!found) return null;
+
+  for (const provider of found.providers) {
+    const target = await provider.resolveAsync?.(found.url, found.context);
     if (target) return providerInfo(provider, target);
   }
 
@@ -59,7 +67,7 @@ export function embedMarkup(info: EmbedInfo): MarkupElement {
       loading: "lazy",
       referrerpolicy: "strict-origin-when-cross-origin",
       allow: info.allow,
-      allowfullscreen: info.allowFullscreen ?? false,
+      allowfullscreen: info.allowFullscreen,
     }),
   ]);
 }
@@ -76,11 +84,13 @@ function findProviders(href: string, siteUrl: string): ProviderCandidates | null
 
   const url = normalizeUrl(parsed);
   const host = hostOf(url);
-  const providers = EMBED_PROVIDERS.filter((provider) =>
-    provider.hostSuffix
-      ? host.endsWith(provider.hostSuffix)
-      : (provider.hosts?.includes(host) ?? false),
-  );
+  const providers = EMBED_DEFINITIONS.filter((provider) => {
+    if ("hostSuffix" in provider && provider.hostSuffix) {
+      return host.endsWith(provider.hostSuffix);
+    }
+    const hosts = "hosts" in provider ? provider.hosts : undefined;
+    return hosts?.includes(host) ?? false;
+  });
 
   return {
     url,

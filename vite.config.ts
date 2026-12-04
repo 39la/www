@@ -6,6 +6,7 @@ const ignorePatterns = [
   "**/.astro/**",
   ".tmp/**",
   ".saqula/**",
+  "docs/**",
   "packages/app/public/**",
   "packages/app/src/styles/fonts.generated.css",
   "content/**",
@@ -23,10 +24,29 @@ export default defineConfig({
     categories: {
       correctness: "error",
     },
+    rules: {
+      "typescript/no-explicit-any": "error",
+      "typescript/no-redundant-type-constituents": "error",
+      "typescript/no-unsafe-type-assertion": "error",
+      "typescript/no-non-null-assertion": "error",
+      "typescript/no-unnecessary-type-assertion": "error",
+      "typescript/switch-exhaustiveness-check": "error",
+    },
     env: {
       builtin: true,
     },
     ignorePatterns,
+    overrides: [
+      {
+        files: ["**/tests/**", "**/*.test.ts"],
+        rules: {
+          "typescript/no-explicit-any": "off",
+          "typescript/no-unsafe-type-assertion": "off",
+          "typescript/no-non-null-assertion": "off",
+          "typescript/no-unnecessary-type-assertion": "off",
+        },
+      },
+    ],
     options: {
       typeAware: true,
       typeCheck: false,

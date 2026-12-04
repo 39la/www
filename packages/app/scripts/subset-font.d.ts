@@ -1,5 +1,5 @@
 declare module "subset-font" {
-  interface VariationAxisRange {
+  export interface VariationAxisRange {
     min: number;
     max: number;
     default?: number;

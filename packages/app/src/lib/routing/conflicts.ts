@@ -17,17 +17,23 @@ export type ConflictKind =
   /** 同じファイルを複数の source が読んでいる。 */
   | "shared-file";
 
-export interface Conflict {
-  kind: ConflictKind;
+interface ConflictBase {
   /** 報告の見出しになる対象（URL やファイル）。 */
   subject: string;
   reason: string;
   hint: string;
-  /** 解決のために落とすページの source。 */
-  drop?: string;
-  /** 残すページの source。 */
-  keep?: string;
 }
+
+export type Conflict =
+  | (ConflictBase & {
+      kind: "duplicate-page";
+      /** 解決のために落とすページの source。 */
+      drop?: string;
+      /** 残すページの source。 */
+      keep?: string;
+    })
+  | (ConflictBase & { kind: "system-path"; drop: string })
+  | (ConflictBase & { kind: "shared-file" });
 
 /** 衝突に対する扱い。 */
 export type ConflictAction = "error" | "skip" | "warn";
@@ -80,7 +86,7 @@ export function reportConflicts(
       continue;
     }
 
-    if (action === "skip" && conflict.drop) dropped.add(conflict.drop);
+    if (action === "skip" && "drop" in conflict && conflict.drop) dropped.add(conflict.drop);
 
     const key = conflictKey(conflict);
     if (reported.has(key)) continue;
@@ -134,16 +140,20 @@ export function detectPageConflicts(
 export function formatConflict(conflict: Conflict, action: ConflictAction): string {
   const label = action === "error" ? "エラー" : action === "skip" ? "スキップ" : "警告";
 
+  const keep = "keep" in conflict ? conflict.keep : undefined;
+  const drop = "drop" in conflict ? conflict.drop : undefined;
+
   return [
     `[content] ${label}: ${conflict.subject}`,
     `  種別: ${conflict.kind}`,
     `  理由: ${conflict.reason}`,
-    ...(conflict.keep ? [`  採用: ${conflict.keep}`] : []),
-    ...(conflict.drop && action !== "warn" ? [`  除外: ${conflict.drop}`] : []),
+    ...(keep ? [`  採用: ${keep}`] : []),
+    ...(drop && action !== "warn" ? [`  除外: ${drop}`] : []),
     `  対処: ${conflict.hint}`,
   ].join("\n");
 }
 
 function conflictKey(conflict: Conflict): string {
-  return [conflict.kind, conflict.subject, conflict.reason, conflict.drop ?? ""].join("\u0000");
+  const drop = "drop" in conflict ? conflict.drop : undefined;
+  return [conflict.kind, conflict.subject, conflict.reason, drop ?? ""].join("\u0000");
 }

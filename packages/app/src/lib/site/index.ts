@@ -27,7 +27,9 @@ export function absoluteUrl(path: string): string {
   return new URL(path, `${SITE_URL}/`).href;
 }
 
-interface OpenGraph {
+export type RawContentType = "text/plain" | "text/markdown";
+
+export interface OpenGraph {
   type: "website" | "article";
   title: string;
   description: string;
@@ -52,14 +54,14 @@ export interface PageMetadata {
   /** canonical があるページだけ。404 などでは undefined。 */
   openGraph?: OpenGraph;
   /** 生データを出すページだけ。 */
-  raw?: { href: string; type: string };
+  raw?: { href: string; type: RawContentType };
   /** 元記事の URL。 */
   sources?: string[];
   /** Discord などの oEmbed discovery 用 URL。 */
   oembed?: string;
 }
 
-interface MetadataInput {
+export interface MetadataInput {
   title: string;
   description: string;
   canonicalPath?: string;
@@ -69,7 +71,7 @@ interface MetadataInput {
   ogImageAlt: string;
   source?: string;
   rawHref?: string;
-  rawType?: string;
+  rawType?: RawContentType;
   sources?: string[];
   publishedTime?: string;
   modifiedTime?: string;

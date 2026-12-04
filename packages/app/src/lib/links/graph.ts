@@ -133,12 +133,12 @@ export function buildPageGraph<T>(
   for (const node of nodes.values()) {
     node.outgoingIds = sortIds(node.outgoing, rank);
     node.incomingIds = sortIds(node.incoming, rank);
-    node.outgoingEntries = node.outgoingIds.map((id) => nodes.get(id)!.entry);
-    node.incomingEntries = node.incomingIds.map((id) => nodes.get(id)!.entry);
+    node.outgoingEntries = node.outgoingIds.map((id) => mustGet(nodes, id).entry);
+    node.incomingEntries = node.incomingIds.map((id) => mustGet(nodes, id).entry);
 
     const neighborIds = new Set([...node.outgoing, ...node.incoming]);
     node.neighborIds = sortIds(neighborIds, rank);
-    node.neighbors = node.neighborIds.map((id) => nodes.get(id)!.entry);
+    node.neighbors = node.neighborIds.map((id) => mustGet(nodes, id).entry);
   }
 
   return { nodes };
@@ -152,12 +152,20 @@ function createRank<T>(
   if (!compare) return order;
 
   const ranked = [...nodes.keys()].sort(
-    (a, b) => compare(nodes.get(a)!.entry, nodes.get(b)!.entry) || order.get(a)! - order.get(b)!,
+    (a, b) =>
+      compare(mustGet(nodes, a).entry, mustGet(nodes, b).entry) ||
+      mustGet(order, a) - mustGet(order, b),
   );
 
   return new Map(ranked.map((id, index) => [id, index]));
 }
 
 function sortIds(ids: ReadonlySet<string>, rank: ReadonlyMap<string, number>): readonly string[] {
-  return [...ids].sort((a, b) => rank.get(a)! - rank.get(b)!);
+  return [...ids].sort((a, b) => mustGet(rank, a) - mustGet(rank, b));
+}
+
+function mustGet<K, V>(map: ReadonlyMap<K, V>, key: K): V {
+  const value = map.get(key);
+  if (value === undefined) throw new Error(`graph の不変条件が壊れています: ${String(key)}`);
+  return value;
 }

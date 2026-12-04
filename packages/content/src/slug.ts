@@ -13,7 +13,7 @@
 const RESERVED = /[%#?]/g;
 const SPACES = /\s+/g;
 
-const REPLACEMENTS: Readonly<Record<string, string>> = {
+const REPLACEMENTS: Readonly<Record<string, string | undefined>> = {
   "%": "％",
   "#": "＃",
   "?": "？",

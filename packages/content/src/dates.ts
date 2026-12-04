@@ -23,8 +23,8 @@ export interface PageDates {
 
 export interface DateSource {
   filePath: string;
-  created?: unknown;
-  updated?: unknown;
+  created?: string;
+  updated?: string;
 }
 
 const RECORD = "\x1e";
@@ -154,8 +154,10 @@ function parseLog(output: string): Map<string, PageDates> {
   const resolve = (file: string): string => {
     let current = file;
     // リネームが連続しても数回で収まる。循環しても止まるよう上限を切る。
-    for (let depth = 0; depth < 32 && renamedFrom.has(current); depth += 1) {
-      current = renamedFrom.get(current)!;
+    for (let depth = 0; depth < 32; depth += 1) {
+      const next = renamedFrom.get(current);
+      if (!next) break;
+      current = next;
     }
     return current;
   };
@@ -174,7 +176,8 @@ function parseLog(output: string): Map<string, PageDates> {
   // 先頭は `git log` 固有の区切りより前なので捨てる。
   const chunks = output.split(RECORD);
   for (let index = 1; index < chunks.length; index += 1) {
-    const chunk = chunks[index]!;
+    const chunk = chunks[index];
+    if (chunk === undefined) continue;
     const headerEnd = chunk.indexOf("\0");
     const header = headerEnd === -1 ? chunk : chunk.slice(0, headerEnd);
     const date = header.split(FIELD)[1];
@@ -184,7 +187,9 @@ function parseLog(output: string): Map<string, PageDates> {
 
     for (let token = 0; token < tokens.length; token += 1) {
       // 最初の raw 行の前には改行が入る。
-      const meta = tokens[token]!.replace(/^\n+/, "");
+      const tokenValue = tokens[token];
+      if (tokenValue === undefined) continue;
+      const meta = tokenValue.replace(/^\n+/, "");
       if (!meta.startsWith(":")) continue;
 
       const status = meta.slice(meta.lastIndexOf(" ") + 1);
@@ -245,8 +250,8 @@ function toPosix(value: string): string {
   return value.split(path.sep).join("/");
 }
 
-function explicitDate(value: unknown): string | undefined {
-  const trimmed = typeof value === "string" ? value.trim() : "";
+function explicitDate(value: string | undefined): string | undefined {
+  const trimmed = value?.trim() ?? "";
   if (!trimmed) return undefined;
 
   const parsed = new Date(trimmed);

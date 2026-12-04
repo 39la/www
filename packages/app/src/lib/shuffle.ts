@@ -8,7 +8,7 @@
 export function shuffle<T>(values: T[]): T[] {
   for (let index = values.length - 1; index > 0; index -= 1) {
     const swap = Math.floor(Math.random() * (index + 1));
-    [values[index], values[swap]] = [values[swap]!, values[index]!];
+    [values[index], values[swap]] = [values[swap], values[index]];
   }
   return values;
 }

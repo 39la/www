@@ -58,14 +58,20 @@ const RENDERER_FINGERPRINT = ["takumi-js", "@takumi-rs/core", "@fontsource-varia
   .join(";");
 
 /** `name` のパッケージが入っている版。解決できなければ undefined。 */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function packageVersion(name: string): string | undefined {
   try {
     let dir = path.dirname(require.resolve(name));
     while (true) {
       const file = path.join(dir, "package.json");
       if (existsSync(file)) {
-        const pkg = JSON.parse(readFileSync(file, "utf8")) as { name?: string; version?: string };
-        if (pkg.name === name) return pkg.version;
+        const pkg: unknown = JSON.parse(readFileSync(file, "utf8"));
+        if (isRecord(pkg) && pkg.name === name && typeof pkg.version === "string") {
+          return pkg.version;
+        }
       }
 
       const parent = path.dirname(dir);
@@ -132,7 +138,15 @@ async function loadFonts() {
 
   let unicode: Record<string, string>;
   try {
-    unicode = JSON.parse(await readFile(fontIndex, "utf8")) as Record<string, string>;
+    const parsed: unknown = JSON.parse(await readFile(fontIndex, "utf8"));
+    if (!isRecord(parsed)) {
+      throw new Error("unicode.json はオブジェクトにしてください");
+    }
+    unicode = Object.fromEntries(
+      Object.entries(parsed).filter(
+        (entry): entry is [string, string] => typeof entry[1] === "string",
+      ),
+    );
   } catch (error) {
     throw new Error(`OG 用フォントの index を読めません: ${fontIndex}`, { cause: error });
   }
