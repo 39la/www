@@ -13,7 +13,7 @@ import { pageOgPath } from "../../lib/og";
 import { absoluteUrl } from "../../lib/site";
 import { getOutDir } from "../../lib/site/config";
 
-const BATCH_CONCURRENCY = 8;
+const BATCH_CONCURRENCY = 24;
 
 function oembedBody(entry: PageEntry): OembedResponse {
   return {

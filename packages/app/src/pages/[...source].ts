@@ -6,7 +6,7 @@ import { trimSlashes } from "@saqula/content/slug";
 import { rawResponse } from "../lib/output/raw";
 import { getOutDir } from "../lib/site/config";
 
-const BATCH_CONCURRENCY = 8;
+const BATCH_CONCURRENCY = 24;
 
 async function writeRawFiles(pages: readonly PageEntry[], outDir: string): Promise<void> {
   const jobs = pages.map((entry) => ({
