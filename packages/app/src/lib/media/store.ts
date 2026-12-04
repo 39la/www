@@ -173,16 +173,22 @@ export async function copyMediaTo(outDir: string, paths: Iterable<string>): Prom
   await mkdir(target, { recursive: true });
 
   let copied = 0;
-  for (const pathname of unique) {
-    const fileName = fileNameOf(pathname);
-    if (!fileName) continue;
+  const chunk = 16;
 
-    try {
-      await copyFile(path.join(MEDIA_ROOT, fileName), path.join(target, fileName));
-      copied += 1;
-    } catch {
-      continue;
-    }
+  for (let index = 0; index < unique.length; index += chunk) {
+    await Promise.all(
+      unique.slice(index, index + chunk).map(async (pathname) => {
+        const fileName = fileNameOf(pathname);
+        if (!fileName) return;
+
+        try {
+          await copyFile(path.join(MEDIA_ROOT, fileName), path.join(target, fileName));
+          copied += 1;
+        } catch {
+          return;
+        }
+      }),
+    );
   }
 
   return copied;

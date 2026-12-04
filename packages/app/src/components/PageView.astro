@@ -28,10 +28,9 @@ let headings: Awaited<ReturnType<typeof render>>["headings"] = [];
 
 const body = pageInfo(entry).visibleBody;
 
-// Cosense は同期レンダリングなので、Markdown/Cosense とも描画前に取得を済ませる。
-await prefetchLinks(pageUrlBlocks(entry), SITE_URL);
-
 if (isCosensePage(entry)) {
+  await prefetchLinks(pageUrlBlocks(entry), SITE_URL);
+
   const rendered = renderCosense(body, {
     project: getContent().cosenseProject,
     resolveLink: (title): LinkResolution | undefined => {

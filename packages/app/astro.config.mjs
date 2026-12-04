@@ -1,4 +1,5 @@
 // @ts-check
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import mdx from "@astrojs/mdx";
 import { defineConfig } from "astro/config";
@@ -25,7 +26,8 @@ const projectRoot = fileURLToPath(new URL(".", import.meta.url));
 
 // Obsidian の [[...]] は、getPages() が書いた catalog.json を読んで解決する。
 // 索引を config 側で作り直さないので、可視性も重複も描画と同じ規則になる。
-await ensureFilesystemCatalog();
+const catalogManifest = fileURLToPath(new URL(".cache/content/catalog.json", import.meta.url));
+if (!existsSync(catalogManifest)) await ensureFilesystemCatalog();
 const catalog = createCatalogResolver();
 const images = await createContentImageIndex();
 
