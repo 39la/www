@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { writeFileAtomic } from "../cache";
-import { matchEmbed, resolveEmbedAsync, type EmbedInfo } from "./embed";
+import { matchEmbed, resolveEmbedAsync, type EmbedInfo } from "./embeds";
 import { fetchCardMetadata, type ParsedMetadata } from "./ogp";
 import { fallbackTitle, isSameOrigin, normalizedUrlOf } from "./url";
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { collectCosenseUrlBlocks } from "@saqula/content/cosense";
 import { cardMarkup, renderUrlBlockSync } from "../src/lib/links/card";
-import { embedMarkup, matchEmbed } from "../src/lib/links/embed";
+import { embedMarkup, matchEmbed } from "../src/lib/links/embeds";
 import { renderMarkupHtml } from "../src/lib/links/markup";
 import { linkHandlingPlugins, urlOnlyParagraph } from "../src/lib/links/markdown";
 import { parseCardMetadata } from "../src/lib/links/ogp";

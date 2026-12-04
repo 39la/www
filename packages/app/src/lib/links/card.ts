@@ -1,5 +1,5 @@
 import { safeHref, safeSrc } from "@cosense-toolbox/parser/html";
-import { embedMarkup } from "./embed";
+import { embedMarkup } from "./embeds";
 import { resolveLink, resolveLinkSync, type LinkResolution } from "./service";
 import {
   el,
