@@ -1,11 +1,10 @@
-import { cosenseTitle } from "@saqula/content/cosense";
-import { fenceLines } from "@saqula/content/markdown";
-import type { CatalogFormat } from "./catalog";
-import { trimSlashes } from "../routing/slug";
+import { fenceLines } from "./markdown";
+import { cosenseTitle } from "./cosense";
+import { PAGE_EXTENSION, type PageFormat } from "./formats";
+import { trimSlashes } from "./slug";
 
 const HEADING_RE = /^ {0,3}#[ \t]+(.*)$/;
 const CLOSING_HASHES_RE = /[ \t]+#+[ \t]*$/;
-const PAGE_EXTENSION = /\.(?:csn|ln|md|mdx)$/i;
 const ORDER_PREFIX = /^\d+_/;
 
 /** Markdown 本文の最初の h1。コードブロックの中の `#` は読み飛ばす。 */
@@ -34,7 +33,7 @@ export interface PageTitle {
 }
 
 /** 本文の見出し。Cosense は 1 行目、Markdown は最初の h1。`.ln` は本文を持たない。 */
-function pageHeading(body: string, format: CatalogFormat): string | undefined {
+function pageHeading(body: string, format: PageFormat): string | undefined {
   if (format === "cosense") return cosenseTitle(body);
   if (format === "link") return undefined;
   return markdownTitle(body);
@@ -58,7 +57,7 @@ export function resolveTitle(
 /** 表示用のタイトル。本文の見出し > frontmatter > ファイル名。 */
 export function pageTitle(
   body: string,
-  format: CatalogFormat,
+  format: PageFormat,
   frontmatterTitle: string | undefined,
   fallback: string,
 ): PageTitle {

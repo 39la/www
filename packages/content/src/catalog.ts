@@ -1,9 +1,9 @@
-import type { Visibility } from "@saqula/content";
-import { normalizeKey } from "../key";
-import { trimSlashes } from "../routing/slug";
-import { PAGE_EXTENSION } from "./describe-page";
+import type { Visibility } from "./index";
+import { normalizeKey } from "./key";
+import { trimSlashes } from "./slug";
+import { PAGE_EXTENSION, type PageFormat } from "./formats";
 
-export type CatalogFormat = "markdown" | "mdx" | "cosense" | "link";
+export type CatalogFormat = PageFormat;
 
 /** リンクの種類。探索順と可視性の適用範囲が変わる。 */
 export type LinkKind = "wiki" | "cosense" | "href" | "alias";

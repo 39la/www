@@ -10,14 +10,15 @@ import { absoluteUrl } from "../site";
 import { toPosix } from "../posix";
 import type { PreviewMode } from "../dev/preview/contract";
 import { previewMode } from "../dev/preview/state";
-import { describePage, type PageDescription } from "./describe-page";
+import { describePage, type PageDescription } from "@saqula/content/describe-page";
+import type { DateSource } from "@saqula/content/dates";
 import {
   firstContentImage,
   markdownPlainText,
   safeImageUrl,
   stripBareUrls,
   truncateExcerpt,
-} from "./summary";
+} from "@saqula/content/summary";
 import { cosensePlainText } from "@saqula/content/cosense";
 
 type MarkdownPageEntry = CollectionEntry<"pages">;
@@ -38,6 +39,14 @@ export function isLinkPage(entry: PageEntry): entry is LinkPageEntry {
 
 export function entryPath(entry: PageEntry): string {
   return entry.filePath ?? entry.id;
+}
+
+export function pageDateSource(entry: PageEntry): DateSource {
+  return {
+    filePath: entryPath(entry),
+    created: entry.data.created,
+    updated: entry.data.updated,
+  };
 }
 
 /** ページ 1 つ分の派生値。計算は 1 回だけ。 */

@@ -5,7 +5,7 @@ import {
   pageViewModel,
   type PageEntry,
 } from "../../lib/content/pages";
-import { trimSlashes } from "../../lib/routing/slug";
+import { trimSlashes } from "@saqula/content/slug";
 import { oembedBase, oembedResponse } from "../../lib/output/oembed";
 import { pageOgPath } from "../../lib/og";
 import { absoluteUrl } from "../../lib/site";

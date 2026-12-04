@@ -1,3 +1,4 @@
+import type { Article, Graph, Person, WebPage, WebSite } from "schema-dts";
 import {
   absoluteUrl,
   SITE_AUTHOR,
@@ -24,7 +25,7 @@ interface JsonLdPage {
 const WEBSITE_ID = `${SITE_URL}/#website`;
 const PERSON_ID = `${SITE_URL}/#person`;
 
-export function buildJsonLd(metadata: PageMetadata): Record<string, unknown> | undefined {
+export function buildJsonLd(metadata: PageMetadata): Graph | undefined {
   const openGraph = metadata.openGraph;
   if (!openGraph || !metadata.canonical || metadata.noindex) return undefined;
 
@@ -42,14 +43,14 @@ export function buildJsonLd(metadata: PageMetadata): Record<string, unknown> | u
 }
 
 /** `<script>` に埋め込めるよう、生の `<` を退避して返す。 */
-export function serializeJsonLd(value: unknown): string {
+export function serializeJsonLd(value: Graph): string {
   return JSON.stringify(value)
     .replace(/</g, "\\u003c")
     .replace(/\u2028/g, "\\u2028")
     .replace(/\u2029/g, "\\u2029");
 }
 
-function graph(page: JsonLdPage): Record<string, unknown> {
+function graph(page: JsonLdPage): Graph {
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -61,7 +62,7 @@ function graph(page: JsonLdPage): Record<string, unknown> {
   };
 }
 
-function websiteNode(): Record<string, unknown> {
+function websiteNode(): WebSite {
   return {
     "@type": "WebSite",
     "@id": WEBSITE_ID,
@@ -73,8 +74,8 @@ function websiteNode(): Record<string, unknown> {
   };
 }
 
-function personNode(): Record<string, unknown> {
-  const node: Record<string, unknown> = {
+function personNode(): Person {
+  const node: Person = {
     "@type": "Person",
     "@id": PERSON_ID,
     name: SITE_AUTHOR,
@@ -86,12 +87,12 @@ function personNode(): Record<string, unknown> {
   return node;
 }
 
-function pageNode(page: JsonLdPage): Record<string, unknown> {
+function pageNode(page: JsonLdPage): Article | WebPage {
   return page.kind === "article" ? articleNode(page) : webPageNode(page);
 }
 
-function articleNode(page: JsonLdPage): Record<string, unknown> {
-  const node: Record<string, unknown> = {
+function articleNode(page: JsonLdPage): Article {
+  const node: Article = {
     "@type": "Article",
     "@id": `${page.url}#article`,
     url: page.url,
@@ -113,8 +114,8 @@ function articleNode(page: JsonLdPage): Record<string, unknown> {
   return node;
 }
 
-function webPageNode(page: JsonLdPage): Record<string, unknown> {
-  const node: Record<string, unknown> = {
+function webPageNode(page: JsonLdPage): WebPage {
+  const node: WebPage = {
     "@type": "WebPage",
     "@id": page.url,
     url: page.url,

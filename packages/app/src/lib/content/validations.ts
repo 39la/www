@@ -1,6 +1,6 @@
-import type { PageCatalog } from "./catalog";
+import type { PageCatalog } from "@saqula/content/catalog";
 import { entryPath, isLinkPage, pageInfo, type PageEntry } from "./page-info";
-import { findLinkProblems } from "./link";
+import { findLinkProblems } from "@saqula/content/links";
 import { extractMarkdownLinks } from "../links/extract";
 
 /**

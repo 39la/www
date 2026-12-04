@@ -1,11 +1,13 @@
-import { pageDates, type PageDates } from "../content/dates";
+import { pageDates, type PageDates } from "@saqula/content/dates";
+import type { Graph } from "schema-dts";
 import {
+  pageDateSource,
   pageInfo,
   type ContentPageEntry,
   type LinkPageEntry,
   type PageEntry,
 } from "../content/pages";
-import { sectionLabel } from "../content/naming";
+import { sectionLabel } from "@saqula/content/naming";
 import { buildJsonLd } from "../output/jsonld";
 import { homeDiscordEmbed } from "../output/discord";
 import { oembedPath } from "../output/oembed";
@@ -17,7 +19,7 @@ import { isPublished } from "./visibility";
 /** Layout に渡すページの記述。ページ側で組み立て、Layout は描くだけにする。 */
 export interface PageDescriptor {
   metadata: PageMetadata;
-  jsonLd?: Record<string, unknown>;
+  jsonLd?: Graph;
   /** Discord の Component Embed。トップだけ。 */
   discordEmbed?: Record<string, unknown>;
   dates?: PageDates;
@@ -30,7 +32,7 @@ export async function articleDescriptor(entry: ContentPageEntry): Promise<PageDe
   const fallback = section
     ? `「${info.title}」は ${SITE_NAME} の ${section} ページです。`
     : `「${info.title}」は ${SITE_NAME} のページです。`;
-  const dates = await pageDates(entry);
+  const dates = await pageDates(pageDateSource(entry));
 
   const metadata = resolvePageMetadata({
     title: info.title,

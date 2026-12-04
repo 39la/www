@@ -1,7 +1,7 @@
 import { collectLinks } from "@cosense-toolbox/parser/utils";
 import { buildPageGraph, type PageGraph } from "../links/graph";
 import { createPageCatalog } from "./catalog-build";
-import type { LinkKind } from "./catalog";
+import type { LinkKind } from "@saqula/content/catalog";
 import { getPages, isCosensePage, isLinkPage, pageInfo, type PageEntry } from "./pages";
 import { getCosensePage } from "@saqula/content/cosense";
 import { extractMarkdownLinks } from "../links/extract";

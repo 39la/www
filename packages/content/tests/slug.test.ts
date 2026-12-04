@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { routeSlug } from "../src/lib/routing/slug";
+import { routeSlug } from "../src/slug";
 
 describe("routeSlug", () => {
   test("URL の予約文字を全角の見た目に置き換える", () => {

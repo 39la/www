@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import { getPublishedPages, pageViewModel } from "../lib/content/pages";
-import { trimSlashes } from "../lib/routing/slug";
+import { json } from "../lib/http/response";
+import { trimSlashes } from "@saqula/content/slug";
 import { SITE_URL } from "../lib/site";
 
 interface PreviewEntry {
@@ -27,10 +28,5 @@ export const GET: APIRoute = async () => {
     });
   }
 
-  return new Response(JSON.stringify([...entries.values()]), {
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "public, max-age=3600",
-    },
-  });
+  return json([...entries.values()], { "Cache-Control": "public, max-age=3600" });
 };

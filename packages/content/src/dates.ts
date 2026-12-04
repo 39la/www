@@ -3,8 +3,6 @@ import { existsSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import { toPosix } from "../posix";
-import { entryPath, type PageEntry } from "./page-info";
 
 const run = promisify(execFile);
 
@@ -21,6 +19,12 @@ const run = promisify(execFile);
 export interface PageDates {
   created?: string;
   updated?: string;
+}
+
+export interface DateSource {
+  filePath: string;
+  created?: unknown;
+  updated?: unknown;
 }
 
 const RECORD = "\x1e";
@@ -214,16 +218,16 @@ function warnOnce(repo: string, error: unknown): void {
   console.warn(`[dates] git の履歴を読めません: ${repo}\n  ${message.split("\n")[0] ?? ""}`);
 }
 
-/** ページの日付。frontmatter の `created` / `updated` を優先し、無い方だけ git で補う。 */
-export async function pageDates(entry: PageEntry): Promise<PageDates> {
-  const explicitCreated = explicitDate(entry.data.created);
-  const explicitUpdated = explicitDate(entry.data.updated);
+/** ファイルの日付。明示された `created` / `updated` を優先し、無い方だけ git で補う。 */
+export async function pageDates(source: DateSource): Promise<PageDates> {
+  const explicitCreated = explicitDate(source.created);
+  const explicitUpdated = explicitDate(source.updated);
 
   if (explicitCreated && explicitUpdated) {
     return { created: explicitCreated, updated: explicitUpdated };
   }
 
-  const fallback = await filePathDates(entryPath(entry));
+  const fallback = await filePathDates(source.filePath);
 
   return {
     created: explicitCreated ?? fallback?.created,
@@ -237,8 +241,12 @@ export function dateTime(value: string | undefined): number | undefined {
   return Number.isNaN(time) ? undefined : time;
 }
 
-function explicitDate(value: string | undefined): string | undefined {
-  const trimmed = value?.trim();
+function toPosix(value: string): string {
+  return value.split(path.sep).join("/");
+}
+
+function explicitDate(value: unknown): string | undefined {
+  const trimmed = typeof value === "string" ? value.trim() : "";
   if (!trimmed) return undefined;
 
   const parsed = new Date(trimmed);

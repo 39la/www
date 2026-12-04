@@ -1,7 +1,8 @@
 import { z } from "astro/zod";
+import type { ContentFormat } from "@saqula/content/formats";
 import { visibilityConfigSchema, visibilityInputSchema } from "./visibility-schema";
 
-export type ContentFormat = "markdown" | "cosense" | "link";
+export type { ContentFormat } from "@saqula/content/formats";
 
 const contentFormatSchema = z.enum(["markdown", "cosense", "link"]);
 

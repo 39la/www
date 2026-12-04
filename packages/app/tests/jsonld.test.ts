@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import type { Graph } from "schema-dts";
 import { resolvePageMetadata } from "../src/lib/site";
 import { buildJsonLd } from "../src/lib/output/jsonld";
 
-function graph(value: Record<string, unknown> | undefined): Record<string, unknown>[] {
-  return (value?.["@graph"] as Record<string, unknown>[]) ?? [];
+function graph(value: Graph | undefined): Record<string, unknown>[] {
+  return (value?.["@graph"] as unknown as Record<string, unknown>[]) ?? [];
 }
 
 describe("buildJsonLd", () => {

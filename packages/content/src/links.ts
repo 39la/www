@@ -7,8 +7,8 @@
  * HTTP のリダイレクトは返さない。静的配信では 200 しか返せないので、
  * 押して移動してもらう誘導ページとして描く。
  */
-import { normalizeKey } from "../key";
-import { trimSlashes } from "../routing/slug";
+import { normalizeKey } from "./key";
+import { trimSlashes } from "./slug";
 
 /** 検証に使う `.ln` 1 つ分の最小情報。 */
 interface LinkRef {

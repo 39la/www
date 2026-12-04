@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { describePage, includeForFormats, pageFormat } from "../src/lib/content/describe-page";
+import { describePage } from "../src/describe-page";
+import { includeForFormats, pageFormat } from "../src/formats";
 
 describe("pageFormat", () => {
   test("拡張子から形式を決める", () => {

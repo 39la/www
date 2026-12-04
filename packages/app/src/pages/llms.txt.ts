@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+import { text } from "../lib/http/response";
 import { groupPagesBySection, llmsEntry, llmsHeader } from "../lib/output/llms";
 import { getPublishedPages, sortPagesByTitle } from "../lib/content/pages";
 import { absoluteUrl, SITE_URL } from "../lib/site";
@@ -28,7 +29,5 @@ export const GET: APIRoute = async () => {
     "",
   );
 
-  return new Response(lines.join("\n"), {
-    headers: { "Content-Type": "text/plain; charset=utf-8" },
-  });
+  return text(lines.join("\n"));
 };

@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { APIRoute, GetStaticPaths } from "astro";
+import { image } from "../../lib/http/response";
 import { getOutDir } from "../../lib/site/config";
 import { ensureOgImage, OG_IMAGE, writeOgImages } from "../../lib/og";
 import { getPublishedPages, pageInfo, type PageEntry } from "../../lib/content/pages";
@@ -37,10 +38,5 @@ export const getStaticPaths = (async () => {
 export const GET: APIRoute<{ entry: PageEntry }> = async ({ props }) => {
   const { bytes } = await ensureOgImage(props.entry);
 
-  return new Response(bytes as unknown as BodyInit, {
-    headers: {
-      "Content-Type": OG_IMAGE.mime,
-      "Cache-Control": "public, max-age=3600",
-    },
-  });
+  return image(bytes, OG_IMAGE.mime, { "Cache-Control": "public, max-age=3600" });
 };

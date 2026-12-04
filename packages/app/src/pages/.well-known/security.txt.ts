@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+import { text } from "../../lib/http/response";
 import { getSite } from "../../lib/site/config";
 import { SITE_URL } from "../../lib/site";
 
@@ -27,9 +28,7 @@ export const GET: APIRoute = () => {
     "",
   ];
 
-  return new Response(lines.join("\n"), {
-    headers: { "Content-Type": "text/plain; charset=utf-8" },
-  });
+  return text(lines.join("\n"));
 };
 
 /** `Expires` はタイムゾーン付きの ISO 8601 でないと RFC 9116 に合わない。 */

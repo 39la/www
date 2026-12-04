@@ -4,7 +4,7 @@ import { ensureOgImage, pruneOgCache } from "./cache";
 import { ogHtml, ogNameForHtml } from "./render";
 import { OG_IMAGE } from "./image";
 import { isLinkPage, pageViewModel, type PageEntry } from "../content/pages";
-import { trimSlashes } from "../routing/slug";
+import { trimSlashes } from "@saqula/content/slug";
 
 /** 書き込みも含めたワーカー数。renderOgImage 側の同時実行上限と揃える。 */
 const BATCH_CONCURRENCY = 8;

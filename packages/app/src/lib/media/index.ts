@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { APIRoute, AstroIntegration } from "astro";
 import { htmlResponse } from "../html-response";
+import { respond } from "../http/response";
 import { mapLimit, rewriteHtmlImages } from "./render";
 import { copyMediaTo, ingestContentMedia, readMedia } from "./store";
 
@@ -108,11 +109,11 @@ export const GET: APIRoute = async ({ params }) => {
     headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'";
   }
 
-  return new Response(media.bytes as unknown as BodyInit, { headers });
+  return respond(media.bytes as unknown as BodyInit, { headers });
 };
 
 function notFound(): Response {
-  return new Response("Not Found", {
+  return respond("Not Found", {
     status: 404,
     headers: { "Cross-Origin-Resource-Policy": "cross-origin" },
   });

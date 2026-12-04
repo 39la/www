@@ -6,8 +6,8 @@ import {
   type PageRef,
 } from "../routing/conflicts";
 import { getContent, type DuplicateMode } from "../site/config";
-import { PageCatalog, type CatalogPage } from "./catalog";
-import { catalogPageOf } from "./describe-page";
+import { PageCatalog, type CatalogPage } from "@saqula/content/catalog";
+import { catalogPageOf } from "@saqula/content/describe-page";
 import { entryPath, pageInfo, type PageEntry } from "./page-info";
 
 /** ページ集合から、解決の唯一の索引を作る。 */

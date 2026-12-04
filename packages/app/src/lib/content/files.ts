@@ -3,8 +3,8 @@ import path from "node:path";
 import { glob as globFiles } from "tinyglobby";
 import { getContent, resolveContentPath, type ContentFormat } from "../site/config";
 import { toPosix } from "../posix";
-import { includeForFormats } from "./describe-page";
-import { createIgnoreRules } from "./ignore";
+import { includeForFormats } from "@saqula/content/formats";
+import { createIgnoreRules } from "@saqula/content/ignore";
 
 export interface ContentFile {
   sourceName: string;

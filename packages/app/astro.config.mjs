@@ -8,6 +8,7 @@ import { siteMarkers } from "./src/lib/site/visibility.ts";
 import { clientScripts } from "./src/lib/client/integration.ts";
 import { devPreview } from "./src/lib/dev/preview/integration.ts";
 import { media } from "./src/lib/media/index.ts";
+import { staticHeaders } from "./src/lib/http/integration.ts";
 import { satteri } from "@astrojs/markdown-satteri";
 import { visibilityMdastPlugin } from "@saqula/content/satteri";
 import { satteriDialects, satteriDialectsHast } from "@saqula/satteri-dialects";
@@ -15,7 +16,7 @@ import { linkHandlingPlugins } from "./src/lib/links/markdown.ts";
 import { staticJsxAnchorsPlugin } from "./src/lib/links/markdown.ts";
 import { createCatalogResolver } from "./src/lib/content/catalog-manifest.ts";
 import { ensureFilesystemCatalog } from "./src/lib/content/catalog-files.ts";
-import { isTypedRef } from "./src/lib/content/catalog.ts";
+import { isTypedRef } from "@saqula/content/catalog";
 import { createContentImageIndex } from "./src/lib/content/images.ts";
 import { softBreakMdastPlugin } from "./src/lib/markdown/softbreak.ts";
 import { codeBlockA11yPlugin } from "./src/lib/markdown/code-blocks.ts";
@@ -57,7 +58,7 @@ export default defineConfig({
     inlineStylesheets: "auto",
   },
 
-  integrations: [mdx(), devPreview(), media(), clientScripts()],
+  integrations: [mdx(), devPreview(), media(), clientScripts(), staticHeaders()],
 
   markdown: {
     // Sätteri は Astro 7 の既定プロセッサ。mdast plugin を差し込むために

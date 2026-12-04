@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { findLinkProblems, parseLinkTarget } from "../src/lib/content/link";
+import { findLinkProblems, parseLinkTarget } from "../src/links";
 
 describe("parseLinkTarget", () => {
   test("1 行の slug をそのまま返す", () => {

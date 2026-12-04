@@ -22,6 +22,7 @@
     "@saqula/satteri-dialects": "workspace:*",
     "@takumi-rs/core": "^2.20.0",
     "astro": "^7.4.5",
+    "feed": "^6.0.0",
     "file-type": "^22.3.0",
     "ignore": "^7.0.16",
     "parse5": "^8.1.1",
@@ -32,6 +33,7 @@
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
+    "schema-dts": "^2.1.0",
     "sharp": "^0.35.6",
     "subset-font": "^2.9.0",
     "vite": "^8.3.5"

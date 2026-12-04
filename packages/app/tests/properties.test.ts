@@ -6,7 +6,7 @@ import {
   resolveSlug,
   resolveTitle,
   sectionLabel,
-} from "../src/lib/content/naming";
+} from "@saqula/content/naming";
 import {
   fallbackTitle,
   isExternalUrl,
@@ -15,7 +15,7 @@ import {
   parseWebUrl,
   sameUrl,
 } from "../src/lib/links/url";
-import { routeSlug, trimSlashes } from "../src/lib/routing/slug";
+import { routeSlug, trimSlashes } from "@saqula/content/slug";
 
 const SITE = "https://example.test";
 const RESERVED = /[%#?]/;

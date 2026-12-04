@@ -1,5 +1,6 @@
+import { trimSlashes } from "@saqula/content/slug";
+import { json } from "../http/response";
 import { absoluteUrl, SITE_AUTHOR, SITE_NAME } from "../site";
-import { trimSlashes } from "../routing/slug";
 import { OG_FALLBACK_PATH, OG_IMAGE } from "../og/image";
 
 /**
@@ -55,11 +56,5 @@ export function siteOembed(): OembedResponse {
 
 /** 静的エンドポイント用の JSON レスポンス。 */
 export function oembedResponse(body: OembedResponse): Response {
-  return new Response(JSON.stringify(body), {
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "public, max-age=86400",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
+  return json(body, { "Cache-Control": "public, max-age=86400" });
 }

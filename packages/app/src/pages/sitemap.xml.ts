@@ -1,6 +1,12 @@
 import type { APIRoute } from "astro";
-import { pageDates } from "../lib/content/dates";
-import { getIndexablePages, pageInfo, sortPagesByTitle } from "../lib/content/pages";
+import { pageDates } from "@saqula/content/dates";
+import {
+  getIndexablePages,
+  pageDateSource,
+  pageInfo,
+  sortPagesByTitle,
+} from "../lib/content/pages";
+import { xml } from "../lib/http/response";
 import { escapeXml } from "../lib/output/xml";
 import { absoluteUrl } from "../lib/site";
 
@@ -10,7 +16,7 @@ export const GET: APIRoute = async () => {
   const urlEntries = await Promise.all(
     pages.map(async (entry) => {
       // 日付が取れないときは lastmod を出さない。ビルド時刻で埋めない。
-      const dates = await pageDates(entry);
+      const dates = await pageDates(pageDateSource(entry));
       const lastmod = dates.updated ? `<lastmod>${escapeXml(dates.updated)}</lastmod>` : "";
 
       return `  <url><loc>${escapeXml(absoluteUrl(pageInfo(entry).path))}</loc>${lastmod}</url>`;
@@ -26,7 +32,5 @@ export const GET: APIRoute = async () => {
     "",
   ].join("\n");
 
-  return new Response(body, {
-    headers: { "Content-Type": "application/xml; charset=utf-8" },
-  });
+  return xml(body);
 };

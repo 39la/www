@@ -10,14 +10,14 @@ import {
 } from "../site/config";
 import { recordConflict } from "../routing/conflicts";
 import { toPosix } from "../posix";
-import { parseLinkTarget } from "./link";
-import { contentFormatOf } from "./describe-page";
+import { parseLinkTarget } from "@saqula/content/links";
+import { contentFormatOf } from "@saqula/content/formats";
 import { listContentFiles } from "./files";
-import { pageTitle } from "./naming";
+import { pageTitle } from "@saqula/content/naming";
 import { visibilityInputSchema } from "../site/visibility-schema";
 import { resolvePageVisibility } from "../site/visibility";
 import type { VisibilityInput } from "@saqula/content";
-import { parse as parseYaml } from "yaml";
+import { splitFrontmatter } from "@saqula/content/frontmatter";
 
 const SYNC_DEBOUNCE_MS = 100;
 
@@ -301,41 +301,6 @@ export function contentVersion(): number {
 
 function bumpContentVersion(): void {
   version += 1;
-}
-
-// ---- frontmatter -----------------------------------------------------------
-
-const FRONTMATTER_RE = /^\uFEFF?---\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n+|$)/;
-
-interface Frontmatter {
-  data: Record<string, unknown>;
-  body: string;
-  /** 先頭の `---` ブロック（区切りと末尾の改行を含む）。無ければ空文字。 */
-  header: string;
-}
-
-/** YAML frontmatter を本文から分ける。`.md` / `.mdx` / `.csn` で同じ扱い。 */
-export function splitFrontmatter(source: string, filePath: string): Frontmatter {
-  const match = FRONTMATTER_RE.exec(source);
-  if (!match) return { data: {}, body: source, header: "" };
-
-  let parsed: unknown;
-  try {
-    parsed = parseYaml(match[1] ?? "");
-  } catch (error) {
-    throw new Error(`frontmatter の YAML を読めません: ${filePath}`, { cause: error });
-  }
-
-  const body = source.slice(match[0].length);
-  const header = match[0];
-
-  if (parsed == null) return { data: {}, body, header };
-
-  if (typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error(`frontmatter は key: value のマッピングにしてください: ${filePath}`);
-  }
-
-  return { data: parsed as Record<string, unknown>, body, header };
 }
 
 // ---- Cosense metadata ------------------------------------------------------

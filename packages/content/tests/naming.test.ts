@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { cosenseTitle } from "@saqula/content/cosense";
-import { markdownTitle, resolveSlug, resolveTitle } from "../src/lib/content/naming";
+import { markdownTitle, resolveSlug, resolveTitle } from "../src/naming";
 
 describe("markdownTitle", () => {
   test("最初の h1 を返す", () => {

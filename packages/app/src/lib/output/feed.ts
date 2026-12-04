@@ -1,8 +1,9 @@
 import type { APIRoute } from "astro";
-import { pageDates } from "../content/dates";
-import { getPublishedPages, pageViewModel, type PageEntry } from "../content/pages";
+import { pageDates } from "@saqula/content/dates";
+import { Feed as FeedWriter, type Item } from "feed";
+import { getPublishedPages, pageDateSource, pageViewModel, type PageEntry } from "../content/pages";
+import { respond } from "../http/response";
 import { absoluteUrl, SITE_AUTHOR, SITE_DESCRIPTION, SITE_LANGUAGE, SITE_NAME } from "../site";
-import { escapeXml } from "./xml";
 
 /** フィードの種類。 */
 export type FeedKind = "rss" | "atom" | "json";
@@ -30,6 +31,16 @@ interface Feed {
   description: string;
   homeUrl: string;
   items: FeedItem[];
+}
+
+function feedItems(feed: Feed): Item[] {
+  return feed.items.map((item) => ({
+    title: item.title,
+    link: item.url,
+    date: new Date(item.updated),
+    published: item.created ? new Date(item.created) : undefined,
+    description: item.summary || undefined,
+  }));
 }
 
 export function feedPath(kind: FeedKind): string {
@@ -65,7 +76,7 @@ export async function getFeed(): Promise<Feed> {
 }
 
 async function toItem(entry: PageEntry): Promise<FeedItem | undefined> {
-  const dates = await pageDates(entry);
+  const dates = await pageDates(pageDateSource(entry));
   if (!dates.updated) return undefined;
 
   const view = pageViewModel(entry);
@@ -82,70 +93,40 @@ async function toItem(entry: PageEntry): Promise<FeedItem | undefined> {
 
 /** RSS 2.0。 */
 export function renderRss(feed: Feed): string {
-  const lines = [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
-    "  <channel>",
-    `    <title>${escapeXml(feed.title)}</title>`,
-    `    <link>${escapeXml(feed.homeUrl)}</link>`,
-    `    <description>${escapeXml(feed.description)}</description>`,
-    `    <language>${SITE_LANGUAGE}</language>`,
-    `    <atom:link href="${escapeXml(feedUrl("rss"))}" rel="self" type="${FEEDS.rss.type}"/>`,
-    ...feed.items.map(renderRssItem),
-    "  </channel>",
-    "</rss>",
-    "",
-  ];
+  const updated = feed.items[0]?.updated ?? new Date(0).toISOString();
+  const writer = new FeedWriter({
+    title: feed.title,
+    link: feed.homeUrl,
+    description: feed.description,
+    language: SITE_LANGUAGE,
+    feed: feedUrl("rss"),
+    updated: new Date(updated),
+    generator: false,
+  });
 
-  return lines.join("\n");
-}
+  for (const item of feedItems(feed)) writer.addItem(item);
 
-function renderRssItem(item: FeedItem): string {
-  return [
-    "    <item>",
-    `      <title>${escapeXml(item.title)}</title>`,
-    `      <link>${escapeXml(item.url)}</link>`,
-    `      <guid isPermaLink="true">${escapeXml(item.id)}</guid>`,
-    `      <pubDate>${new Date(item.created ?? item.updated).toUTCString()}</pubDate>`,
-    ...(item.summary ? [`      <description>${escapeXml(item.summary)}</description>`] : []),
-    "    </item>",
-  ].join("\n");
+  return writer.rss2();
 }
 
 /** Atom 1.0。 */
 export function renderAtom(feed: Feed): string {
-  // フィード全体の updated は必須。空ならエポックで埋める（内容は空なので実害がない）。
   const updated = feed.items[0]?.updated ?? new Date(0).toISOString();
+  const writer = new FeedWriter({
+    id: feed.homeUrl,
+    title: feed.title,
+    link: feed.homeUrl,
+    description: feed.description,
+    language: SITE_LANGUAGE,
+    feed: feedUrl("atom"),
+    updated: new Date(updated),
+    author: { name: SITE_AUTHOR },
+    generator: false,
+  });
 
-  const lines = [
-    '<?xml version="1.0" encoding="utf-8"?>',
-    `<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="${SITE_LANGUAGE}">`,
-    `  <id>${escapeXml(feed.homeUrl)}</id>`,
-    `  <title>${escapeXml(feed.title)}</title>`,
-    `  <subtitle>${escapeXml(feed.description)}</subtitle>`,
-    `  <updated>${updated}</updated>`,
-    `  <link rel="self" type="${FEEDS.atom.type}" href="${escapeXml(feedUrl("atom"))}"/>`,
-    `  <link rel="alternate" type="text/html" href="${escapeXml(feed.homeUrl)}"/>`,
-    `  <author><name>${escapeXml(SITE_AUTHOR)}</name></author>`,
-    ...feed.items.map(renderAtomEntry),
-    "</feed>",
-    "",
-  ];
+  for (const item of feedItems(feed)) writer.addItem(item);
 
-  return lines.join("\n");
-}
-
-function renderAtomEntry(item: FeedItem): string {
-  return [
-    "  <entry>",
-    `    <id>${escapeXml(item.id)}</id>`,
-    `    <title>${escapeXml(item.title)}</title>`,
-    `    <link rel="alternate" type="text/html" href="${escapeXml(item.url)}"/>`,
-    ...(item.created ? [`    <published>${item.created}</published>`] : []),
-    `    <updated>${item.updated}</updated>`,
-    ...(item.summary ? [`    <summary>${escapeXml(item.summary)}</summary>`] : []),
-    "  </entry>",
-  ].join("\n");
+  return writer.atom1();
 }
 
 /** JSON Feed 1.1。 */
@@ -181,7 +162,7 @@ export function feedEndpoint(kind: FeedKind, renderFeed: (feed: Feed) => string)
   return async () => {
     const feed = await getFeed();
 
-    return new Response(renderFeed(feed), {
+    return respond(renderFeed(feed), {
       headers: { "Content-Type": feedContentType(kind) },
     });
   };

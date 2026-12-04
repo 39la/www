@@ -3,12 +3,13 @@ import path from "node:path";
 import type { VisibilityInput } from "@saqula/content";
 import { getContent } from "../site/config";
 import { toPosix } from "../posix";
-import { PageCatalog, type CatalogPage } from "./catalog";
+import { PageCatalog, type CatalogPage } from "@saqula/content/catalog";
 import { writeCatalogManifest } from "./catalog-manifest";
-import { catalogPageOf, describePage, pageFormat } from "./describe-page";
+import { catalogPageOf, describePage } from "@saqula/content/describe-page";
+import { pageFormat } from "@saqula/content/formats";
 import { resolvePageVisibility } from "../site/visibility";
 import { listContentFiles } from "./files";
-import { splitFrontmatter } from "./loader";
+import { splitFrontmatter } from "@saqula/content/frontmatter";
 
 export async function ensureFilesystemCatalog(root = process.cwd()): Promise<void> {
   await writeCatalogManifest(await createFilesystemCatalog(root), root);

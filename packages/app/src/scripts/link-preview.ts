@@ -1,4 +1,4 @@
-import { trimSlashes } from "../lib/routing/slug";
+import { trimSlashes } from "@saqula/content/slug";
 
 interface PreviewEntry {
   path: string;

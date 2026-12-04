@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { stringify as stringifyYaml } from "yaml";
-import { splitFrontmatter } from "../content/loader";
+import { splitFrontmatter } from "@saqula/content/frontmatter";
+import { respond } from "../http/response";
 import { pageInfo, pageRedactedBody, type PageEntry } from "../content/pages";
 import { SITE_LANGUAGE } from "../site";
 
@@ -15,7 +16,7 @@ export async function rawResponse(entry: PageEntry): Promise<Response> {
   const output =
     redacted.removed > 0 ? `${redactedHeader(original, entry.filePath)}${redacted.body}` : original;
 
-  return new Response(output, {
+  return respond(output, {
     headers: {
       "Content-Type": contentType,
       "Content-Language": SITE_LANGUAGE,

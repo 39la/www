@@ -6,7 +6,7 @@ import {
   type CatalogResolution,
   type LinkKind,
   type SerializedCatalogPage,
-} from "./catalog";
+} from "@saqula/content/catalog";
 
 const MANIFEST_VERSION = 1;
 

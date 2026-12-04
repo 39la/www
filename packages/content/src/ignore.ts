@@ -1,7 +1,11 @@
 import { existsSync, promises as fs, readFileSync, type Dirent } from "node:fs";
 import path from "node:path";
 import ignore, { type Ignore } from "ignore";
-import type { ContentSource } from "../site/config";
+
+export interface IgnoreSource {
+  ignoreFiles?: readonly string[];
+  ignore?: readonly string[];
+}
 
 /**
  * コンテンツ側に ignore ファイルが無くても最低限守るもの。
@@ -16,7 +20,7 @@ const DEFAULT_IGNORE_NAME = ".contentignore";
 const GLOB_CHARS = /[*?[\]{}()!+@|\\]/;
 
 /** 設定評価の同期処理向け。source 直下の ignore ファイルだけを読む。 */
-export function createIgnoreMatcher(directory: string, source: ContentSource): Ignore {
+export function createIgnoreMatcher(directory: string, source: IgnoreSource): Ignore {
   const matcher = ignore();
   const files = source.ignoreFiles?.length ? source.ignoreFiles : [DEFAULT_IGNORE_NAME];
 

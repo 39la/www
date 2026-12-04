@@ -5,16 +5,23 @@ import type { Visibility } from "@saqula/content";
 import type { PreviewMode } from "../dev/preview/contract";
 import { previewMode } from "../dev/preview/state";
 import { isIndexable, isListed, isPublished } from "../site/visibility";
-import type { PageCatalog } from "./catalog";
+import type { PageCatalog } from "@saqula/content/catalog";
 import { createPageCatalog, resolvePageSet } from "./catalog-build";
 import { writeCatalogManifest } from "./catalog-manifest";
-import { dateTime, pageDates } from "./dates";
-import { pageInfo, type LinkPageEntry, type PageEntry } from "./page-info";
+import { dateTime, pageDates } from "@saqula/content/dates";
+import { pageDateSource, pageInfo, type LinkPageEntry, type PageEntry } from "./page-info";
 import { contentVersion } from "./loader";
 import { assertLinkTargets, assertNoRawHtmlLinks } from "./validations";
 
 export type { ContentPageEntry, LinkPageEntry, PageEntry } from "./page-info";
-export { isCosensePage, isLinkPage, pageInfo, pageViewModel } from "./page-info";
+export {
+  entryPath,
+  isCosensePage,
+  isLinkPage,
+  pageDateSource,
+  pageInfo,
+  pageViewModel,
+} from "./page-info";
 
 interface ContentSet {
   pages: PageEntry[];
@@ -152,7 +159,10 @@ async function sortPagesByDate(
   direction: "asc" | "desc",
 ): Promise<PageEntry[]> {
   const dated = await Promise.all(
-    pages.map(async (entry) => ({ entry, time: dateTime((await pageDates(entry))[key]) })),
+    pages.map(async (entry) => ({
+      entry,
+      time: dateTime((await pageDates(pageDateSource(entry)))[key]),
+    })),
   );
 
   const isDated = (item: (typeof dated)[number]): item is { entry: PageEntry; time: number } =>
