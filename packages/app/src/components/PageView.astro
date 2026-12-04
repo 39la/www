@@ -1,18 +1,14 @@
 ---
 import { render } from "astro:content";
 import ContentLayout from "../layouts/ContentLayout.astro";
-import {
-  collectCosenseUrlBlocks,
-  renderCosense,
-  type LinkResolution,
-} from "@saqula/content/cosense";
-import { extractMarkdownLinks } from "../lib/links/extract";
+import { renderCosense, type LinkResolution } from "@saqula/content/cosense";
 import { getRelatedLinks } from "../lib/content/related";
 import { linkAttributes, prefetchLinks, renderUrlBlockSync } from "../lib/links";
 import {
   getPageCatalog,
   isCosensePage,
   pageInfo,
+  pageUrlBlocks,
   type ContentPageEntry,
 } from "../lib/content/pages";
 import { articleDescriptor } from "../lib/site/page-descriptor";
@@ -31,15 +27,9 @@ let Content: Awaited<ReturnType<typeof render>>["Content"] | undefined;
 let headings: Awaited<ReturnType<typeof render>>["headings"] = [];
 
 const body = pageInfo(entry).visibleBody;
-const urlBlocks = isCosensePage(entry)
-  ? collectCosenseUrlBlocks(body).flat()
-  : extractMarkdownLinks(
-      body,
-      pageInfo(entry).extension === "mdx" ? "mdx" : "markdown",
-    ).urlBlocks.flat();
 
 // Cosense は同期レンダリングなので、Markdown/Cosense とも描画前に取得を済ませる。
-await prefetchLinks(urlBlocks, SITE_URL);
+await prefetchLinks(pageUrlBlocks(entry), SITE_URL);
 
 if (isCosensePage(entry)) {
   const rendered = renderCosense(body, {

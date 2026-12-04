@@ -4,9 +4,10 @@ import path from "node:path";
 import { writeFileAtomic } from "../cache";
 import { matchEmbed, resolveEmbedAsync, type EmbedInfo } from "./embeds";
 import { fetchCardMetadata, type ParsedMetadata } from "./fetch";
+import { isRecord } from "./json";
 import { fallbackTitle, isSameOrigin, normalizedUrlOf } from "./url";
 
-type LinkContent = (EmbedInfo & { type: "embed" }) | (ParsedMetadata & { type: "card" });
+export type LinkContent = (EmbedInfo & { type: "embed" }) | (ParsedMetadata & { type: "card" });
 
 export interface LinkResolution {
   href: string;
@@ -15,9 +16,8 @@ export interface LinkResolution {
 }
 
 interface CacheRecord {
-  version: number;
   key: string;
-  content: LinkContent;
+  content: LinkContent | null;
   fetchedAt: number;
 }
 
@@ -27,11 +27,12 @@ interface FastPath {
   content?: LinkContent;
 }
 
-const CACHE_VERSION = 3;
-const CACHE_ROOT = path.join(process.cwd(), ".cache", "links", `v${CACHE_VERSION}`);
+const CACHE_ROOT = path.join(process.cwd(), ".cache", "links");
 const CACHE_TTL = 30 * 24 * 60 * 60 * 1000;
+const NEGATIVE_TTL = 7 * 24 * 60 * 60 * 1000;
 const MISS_TTL = 10 * 60 * 1000;
-const CONCURRENCY = 8;
+const CONCURRENCY = 24;
+const PREFETCH_CHUNK = 32;
 const DISABLED = process.env.LINK_CARDS === "off";
 
 const memory = new Map<string, LinkContent>();
@@ -76,7 +77,12 @@ export async function prefetchLinks(hrefs: readonly string[], siteUrl: string): 
     if (key) targets.set(key, href);
   }
 
-  await Promise.all([...targets.values()].map((href) => resolveLink(href, siteUrl)));
+  const list = [...targets.values()];
+  for (let index = 0; index < list.length; index += PREFETCH_CHUNK) {
+    await Promise.all(
+      list.slice(index, index + PREFETCH_CHUNK).map((href) => resolveLink(href, siteUrl)),
+    );
+  }
 }
 
 export function clearLinkCache(): void {
@@ -97,11 +103,13 @@ function fastPath(href: string, siteUrl: string, resolveDirect: boolean): FastPa
   return content ? { href, key, content } : { href, key };
 }
 
-function directEmbed(href: string, siteUrl: string, key: string): LinkContent | undefined {
+type EmbedContent = Extract<LinkContent, { type: "embed" }>;
+
+function directEmbed(href: string, siteUrl: string, key: string): EmbedContent | undefined {
   const info = matchEmbed(href, siteUrl);
   if (!info) return undefined;
 
-  const content: LinkContent = { type: "embed", ...info };
+  const content: EmbedContent = { type: "embed", ...info };
   memory.set(key, content);
   return content;
 }
@@ -109,9 +117,14 @@ function directEmbed(href: string, siteUrl: string, key: string): LinkContent | 
 async function load(href: string, key: string, siteUrl: string): Promise<LinkResolution> {
   const disk = await readCache(key);
 
-  if (disk && !isStale(disk.fetchedAt)) {
-    memory.set(key, disk.content);
-    return { href, key, content: disk.content };
+  if (disk && !isStale(disk.fetchedAt, disk.content !== null)) {
+    if (disk.content) {
+      memory.set(key, disk.content);
+      return { href, key, content: disk.content };
+    }
+
+    misses.set(key, Date.now());
+    return fallbackResolution(href, key);
   }
 
   if (!DISABLED) {
@@ -137,12 +150,13 @@ async function load(href: string, key: string, siteUrl: string): Promise<LinkRes
     }
   }
 
-  if (disk) {
+  if (disk?.content) {
     memory.set(key, disk.content);
     return { href, key, content: disk.content };
   }
 
   misses.set(key, Date.now());
+  if (!DISABLED) await writeCache(key, null);
   return fallbackResolution(href, key);
 }
 
@@ -174,31 +188,52 @@ function cacheFile(key: string): string {
 
 async function readCache(
   key: string,
-): Promise<{ content: LinkContent; fetchedAt: number } | undefined> {
+): Promise<{ content: LinkContent | null; fetchedAt: number } | undefined> {
   try {
-    const value = JSON.parse(await readFile(cacheFile(key), "utf8")) as CacheRecord;
-    if (value.version !== CACHE_VERSION || value.key !== key) return undefined;
-    if (!(value.fetchedAt > 0) || !isLinkContent(value.content)) return undefined;
-    return { content: value.content, fetchedAt: value.fetchedAt };
+    const value: unknown = JSON.parse(await readFile(cacheFile(key), "utf8"));
+    if (!isRecord(value)) return undefined;
+    if (value.key !== key) return undefined;
+    if (typeof value.fetchedAt !== "number" || !(value.fetchedAt > 0)) return undefined;
+    if (value.content !== null && !isLinkContent(value.content)) return undefined;
+    return { content: value.content ?? null, fetchedAt: value.fetchedAt };
   } catch {
     return undefined;
   }
 }
 
 function isLinkContent(value: unknown): value is LinkContent {
-  if (!value || typeof value !== "object") return false;
-  const content = value as Partial<LinkContent>;
-  if (content.type === "embed") {
-    return typeof content.src === "string" && typeof content.title === "string";
+  if (!isRecord(value)) return false;
+
+  if (value.type === "embed") {
+    return (
+      typeof value.src === "string" &&
+      typeof value.title === "string" &&
+      typeof value.provider === "string" &&
+      isOptionalString(value.ratio) &&
+      isOptionalString(value.height) &&
+      isOptionalString(value.allow) &&
+      (value.allowFullscreen === undefined || typeof value.allowFullscreen === "boolean")
+    );
   }
-  if (content.type === "card") {
-    return typeof content.title === "string" && typeof content.site === "string";
+
+  if (value.type === "card") {
+    return (
+      typeof value.title === "string" &&
+      typeof value.description === "string" &&
+      (value.image === null || typeof value.image === "string") &&
+      typeof value.site === "string"
+    );
   }
+
   return false;
 }
 
-async function writeCache(key: string, content: LinkContent): Promise<void> {
-  const record: CacheRecord = { version: CACHE_VERSION, key, content, fetchedAt: Date.now() };
+function isOptionalString(value: unknown): boolean {
+  return value === undefined || typeof value === "string";
+}
+
+async function writeCache(key: string, content: LinkContent | null): Promise<void> {
+  const record: CacheRecord = { key, content, fetchedAt: Date.now() };
 
   try {
     await writeFileAtomic(cacheFile(key), JSON.stringify(record));
@@ -207,8 +242,8 @@ async function writeCache(key: string, content: LinkContent): Promise<void> {
   }
 }
 
-function isStale(fetchedAt: number): boolean {
-  return Date.now() - fetchedAt > CACHE_TTL;
+function isStale(fetchedAt: number, positive: boolean): boolean {
+  return Date.now() - fetchedAt > (positive ? CACHE_TTL : NEGATIVE_TTL);
 }
 
 async function withLimit<T>(task: () => Promise<T>): Promise<T> {

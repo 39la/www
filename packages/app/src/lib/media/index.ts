@@ -59,7 +59,7 @@ export async function localizeBuiltHtml(root: string): Promise<BuildMediaResult>
   const files = await htmlFiles(root);
   const used = new Set<string>();
 
-  await mapLimit(files, 4, async (file) => {
+  await mapLimit(files, 8, async (file) => {
     const html = await readFile(file, "utf8");
     const rewritten = await rewriteHtmlImages(html);
 
@@ -109,7 +109,7 @@ export const GET: APIRoute = async ({ params }) => {
     headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'";
   }
 
-  return respond(media.bytes as unknown as BodyInit, { headers });
+  return respond(media.bytes, { headers });
 };
 
 function notFound(): Response {

@@ -56,6 +56,7 @@ export default defineConfig({
   build: {
     format: "directory",
     inlineStylesheets: "auto",
+    concurrency: 8,
   },
 
   integrations: [mdx(), devPreview(), media(), clientScripts(), staticHeaders()],

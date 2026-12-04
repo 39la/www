@@ -9,7 +9,7 @@ import {
   writeFileSync,
   type Stats,
 } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileTypeFromBuffer, fileTypeFromFile } from "file-type";
 import { contentSourceDirs } from "../site/config";
@@ -22,9 +22,31 @@ import { contentSourceDirs } from "../site/config";
  * 先頭バイトを見て決める。SVG だけはテキストなので別扱い。
  */
 
+export type ImageMime =
+  | "image/png"
+  | "image/jpeg"
+  | "image/gif"
+  | "image/webp"
+  | "image/avif"
+  | "image/jxl"
+  | "image/svg+xml"
+  | "image/bmp"
+  | "image/x-icon";
+
+export type ImageExtension =
+  | "png"
+  | "jpg"
+  | "gif"
+  | "webp"
+  | "avif"
+  | "jxl"
+  | "svg"
+  | "bmp"
+  | "ico";
+
 export interface ImageType {
-  mime: string;
-  extension: string;
+  mime: ImageMime;
+  extension: ImageExtension;
 }
 
 const PNG: ImageType = { mime: "image/png", extension: "png" };
@@ -37,7 +59,7 @@ const SVG: ImageType = { mime: "image/svg+xml", extension: "svg" };
 const BMP: ImageType = { mime: "image/bmp", extension: "bmp" };
 const ICO: ImageType = { mime: "image/x-icon", extension: "ico" };
 
-const TYPES: Record<string, ImageType> = {
+const TYPES: Readonly<Record<string, ImageType | undefined>> = {
   png: PNG,
   apng: PNG,
   jpg: JPEG,
@@ -52,13 +74,17 @@ const TYPES: Record<string, ImageType> = {
   ico: ICO,
 };
 
-const BY_MIME: Record<string, ImageType> = Object.fromEntries(
-  Object.values(TYPES).map((type) => [type.mime, type]),
-);
-BY_MIME["image/jpg"] = JPEG;
-BY_MIME["image/pjpeg"] = JPEG;
-BY_MIME["image/x-ms-bmp"] = BMP;
-BY_MIME["image/vnd.microsoft.icon"] = ICO;
+const BY_MIME: Readonly<Record<string, ImageType | undefined>> = {
+  ...Object.fromEntries(
+    Object.values(TYPES)
+      .filter((type): type is ImageType => type !== undefined)
+      .map((type) => [type.mime, type]),
+  ),
+  "image/jpg": JPEG,
+  "image/pjpeg": JPEG,
+  "image/x-ms-bmp": BMP,
+  "image/vnd.microsoft.icon": ICO,
+};
 
 export async function detectImageType(
   bytes: Uint8Array,
@@ -121,8 +147,8 @@ export function storeMediaBytes(bytes: Uint8Array, type: ImageType): string {
  */
 
 export interface MediaFile {
-  bytes: Uint8Array;
-  mime: string;
+  bytes: Uint8Array<ArrayBuffer>;
+  mime: ImageMime | "application/octet-stream";
 }
 
 /** dev の `/media/[...path]` が返す実体。 */
@@ -152,8 +178,7 @@ export async function copyMediaTo(outDir: string, paths: Iterable<string>): Prom
     if (!fileName) continue;
 
     try {
-      const bytes = await readFile(path.join(MEDIA_ROOT, fileName));
-      await writeFile(path.join(target, fileName), bytes);
+      await copyFile(path.join(MEDIA_ROOT, fileName), path.join(target, fileName));
       copied += 1;
     } catch {
       continue;
@@ -163,7 +188,11 @@ export async function copyMediaTo(outDir: string, paths: Iterable<string>): Prom
   return copied;
 }
 
-export function fileNameOf(pathname: string): string | null {
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function fileNameOf(pathname: string): string | null {
   const match =
     /^\/media\/([a-f0-9]{24}(?:-\d+q\d+)?)\.(png|jpg|gif|webp|avif|jxl|svg|bmp|ico)$/.exec(
       pathname,
@@ -171,7 +200,7 @@ export function fileNameOf(pathname: string): string | null {
   return match ? `${match[1]}.${match[2]}` : null;
 }
 
-function mimeOfExtension(fileName: string): string {
+function mimeOfExtension(fileName: string): ImageMime | "application/octet-stream" {
   const extension = fileName.slice(fileName.lastIndexOf(".") + 1);
   return typeFromExtension(extension)?.mime ?? "application/octet-stream";
 }
@@ -240,8 +269,9 @@ export function contentMediaSource(name: string): string | undefined {
   for (const dir of contentSourceDirs()) {
     try {
       const raw = readFileSync(path.join(dir, "_media", `${key}.json`), "utf8");
-      const parsed = JSON.parse(raw) as { source?: unknown };
-      const source = typeof parsed.source === "string" ? parsed.source : undefined;
+      const parsed: unknown = JSON.parse(raw);
+      const source =
+        isRecord(parsed) && typeof parsed.source === "string" ? parsed.source : undefined;
       sourceCache.set(key, source ?? null);
       return source;
     } catch {

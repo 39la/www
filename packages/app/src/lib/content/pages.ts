@@ -9,7 +9,15 @@ import type { PageCatalog } from "@saqula/content/catalog";
 import { createPageCatalog, resolvePageSet } from "./catalog-build";
 import { writeCatalogManifest } from "./catalog-manifest";
 import { dateTime, pageDates } from "@saqula/content/dates";
-import { pageDateSource, pageInfo, type LinkPageEntry, type PageEntry } from "./page-info";
+import {
+  isCosensePage,
+  pageDateSource,
+  pageInfo,
+  type LinkPageEntry,
+  type PageEntry,
+} from "./page-info";
+import { collectCosenseUrlBlocks } from "@saqula/content/cosense";
+import { extractMarkdownLinks } from "../links/extract";
 import { contentVersion } from "./loader";
 import { assertLinkTargets, assertNoRawHtmlLinks } from "./validations";
 
@@ -87,6 +95,22 @@ async function filterPages(
 /** ビルドに含めるページ。all プレビューでは build: false も含む。 */
 export function getRoutablePages(): Promise<PageEntry[]> {
   return filterPages((_entry, visibility) => isPublished(visibility));
+}
+
+const urlBlockCache = new WeakMap<PageEntry, readonly string[]>();
+
+export function pageUrlBlocks(entry: PageEntry): readonly string[] {
+  const cached = urlBlockCache.get(entry);
+  if (cached) return cached;
+
+  const info = pageInfo(entry);
+  const blocks = isCosensePage(entry)
+    ? collectCosenseUrlBlocks(info.visibleBody)
+    : extractMarkdownLinks(info.visibleBody, info.extension === "mdx" ? "mdx" : "markdown")
+        .urlBlocks;
+  const urls = blocks.flat();
+  urlBlockCache.set(entry, urls);
+  return urls;
 }
 
 /** 本文を持ち、一覧・フィード・OG の対象になるページ。`.ln` は含まない。 */

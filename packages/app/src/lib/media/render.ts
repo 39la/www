@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import {
@@ -65,7 +65,24 @@ export interface VariantSet {
 }
 
 const pending = new Map<string, Promise<VariantSet | null>>();
+const resolved = new Map<string, VariantSet>();
 const execFileAsync = promisify(execFile);
+
+function variantFile(
+  pathname: string,
+  width: number,
+  format: VariantFormat,
+): { variant: Variant; filePath: string } {
+  const sha = path.basename(pathname).split(".")[0];
+  if (!sha) throw new Error(`メディア名から hash を取れません: ${pathname}`);
+
+  const settings = VARIANT_SETTINGS[format];
+  const fileName = `${sha}-${width}q${settings.quality}.${format}`;
+  return {
+    variant: { format, width, path: `/media/${fileName}` },
+    filePath: path.join(ROOT, fileName),
+  };
+}
 
 let jxlProbe: Promise<boolean> | undefined;
 
@@ -83,10 +100,18 @@ function hasJxl(): Promise<boolean> {
 
 /** 元画像のローカルパス（`/media/...`）を、全変種の集合にする。 */
 export function ensureVariants(pathname: string): Promise<VariantSet | null> {
+  const done = resolved.get(pathname);
+  if (done) return Promise.resolve(done);
+
   const running = pending.get(pathname);
   if (running) return running;
 
-  const task = ensureVariantsNow(pathname).finally(() => pending.delete(pathname));
+  const task = ensureVariantsNow(pathname)
+    .then((set) => {
+      if (set) resolved.set(pathname, set);
+      return set;
+    })
+    .finally(() => pending.delete(pathname));
   pending.set(pathname, task);
   return task;
 }
@@ -97,11 +122,9 @@ async function ensureVariantsNow(pathname: string): Promise<VariantSet | null> {
   if (dot < 0) return null;
 
   const source = path.join(ROOT, name);
-  let bytes: Buffer;
   let meta: Metadata;
   try {
-    bytes = await readFile(source);
-    meta = await sharp(bytes).metadata();
+    meta = await sharp(source).metadata();
   } catch {
     return null;
   }
@@ -131,16 +154,29 @@ async function ensureVariantsNow(pathname: string): Promise<VariantSet | null> {
     if (seen.has(actualWidth)) continue;
     seen.add(actualWidth);
 
-    const resized = await sharp(bytes)
-      .rotate()
-      .resize({ width: actualWidth, withoutEnlargement: true })
-      .png()
-      .toBuffer();
+    const existing: Variant[] = [];
+    const missing: { variant: Variant; filePath: string }[] = [];
 
     for (const format of formats) {
-      const variant = await encodeVariant(resized, pathname, actualWidth, format);
-      if (variant) variants.push(variant);
+      const file = variantFile(pathname, actualWidth, format);
+      if (await fileExists(file.filePath)) existing.push(file.variant);
+      else missing.push(file);
     }
+
+    if (missing.length > 0) {
+      const resized = await sharp(source)
+        .rotate()
+        .resize({ width: actualWidth, withoutEnlargement: true })
+        .png()
+        .toBuffer();
+
+      for (const file of missing) {
+        const variant = await encodeVariant(resized, pathname, actualWidth, file.variant.format);
+        if (variant) existing.push(variant);
+      }
+    }
+
+    variants.push(...existing);
   }
 
   if (variants.length === 0) return null;
@@ -149,7 +185,8 @@ async function ensureVariantsNow(pathname: string): Promise<VariantSet | null> {
   const largest = Math.max(...variants.map((variant) => variant.width));
   const fallback =
     variants.find((variant) => variant.format === "webp" && variant.width === largest) ??
-    variants.find((variant) => variant.width === largest)!;
+    variants.find((variant) => variant.width === largest);
+  if (!fallback) return null;
 
   return { width, height, variants, fallback };
 }
@@ -178,13 +215,12 @@ async function encodeVariant(
   width: number,
   format: VariantFormat,
 ): Promise<Variant | null> {
-  const sha = path.basename(pathname).split(".")[0]!;
   const settings = VARIANT_SETTINGS[format];
-  const fileName = `${sha}-${width}q${settings.quality}.${format}`;
-  const filePath = path.join(ROOT, fileName);
-  const variantPath = `/media/${fileName}`;
+  const { variant, filePath } = variantFile(pathname, width, format);
+  const sha = path.basename(pathname).split(".")[0];
+  if (!sha) return null;
 
-  if (await fileExists(filePath)) return { format, width, path: variantPath };
+  if (await fileExists(filePath)) return variant;
 
   if (format === "jxl") {
     const temporary = path.join(ROOT, `${sha}-${width}q${settings.quality}.tmp.png`);
@@ -206,7 +242,7 @@ async function encodeVariant(
         { timeout: 120_000 },
       );
     } catch (error) {
-      console.warn(`[media] JXL の生成に失敗しました: ${variantPath}`, error);
+      console.warn(`[media] JXL の生成に失敗しました: ${variant.path}`, error);
       await rm(filePath, { force: true }).catch(() => undefined);
       return null;
     } finally {
@@ -226,7 +262,7 @@ async function encodeVariant(
     await writeFile(filePath, output);
   }
 
-  return { format, width, path: variantPath };
+  return variant;
 }
 
 /** 配列を、指定した同時実行数で処理する。結果の順序は入力と同じ。 */
@@ -243,7 +279,9 @@ export async function mapLimit<T, R>(
       const index = next;
       next += 1;
       if (index >= items.length) return;
-      results[index] = await task(items[index]!, index);
+      const item = items[index];
+      if (item === undefined) continue;
+      results[index] = await task(item, index);
     }
   });
 
@@ -268,17 +306,19 @@ const CARD_SIZES = "(min-width: 44rem) 7rem, 5rem";
 const MEDIA_ROOT = path.join(process.cwd(), ".cache", "media");
 const ORIGINAL_MAX_BYTES = 2 * 1024 * 1024;
 
-const MIME: Record<VariantFormat, string> = {
+type ImageMime = "image/jxl" | "image/avif" | "image/webp";
+
+const MIME = {
   jxl: "image/jxl",
   avif: "image/avif",
   webp: "image/webp",
-};
+} as const satisfies Record<VariantFormat, ImageMime>;
 
 /** `picture` に並べる順。対応している形式を先に置く。 */
 const SOURCE_ORDER: readonly VariantFormat[] = ["jxl", "avif", "webp"];
 
 export interface ImageSourceSet {
-  type: string;
+  type: ImageMime;
   srcset: string;
 }
 

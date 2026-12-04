@@ -4,12 +4,12 @@ import { defaultTreeAdapter, parse, parseFragment, type DefaultTreeAdapterTypes 
 import { fallbackTitle, resolveWebUrl } from "./url";
 
 type Element = DefaultTreeAdapterTypes.Element;
-type ChildNode = DefaultTreeAdapterTypes.ChildNode;
+type Node = DefaultTreeAdapterTypes.Node;
 type ParentNode = DefaultTreeAdapterTypes.ParentNode;
 
 const run = promisify(execFile);
 
-const TIMEOUT = 8_000;
+const TIMEOUT = 3_000;
 const MAX_BYTES = 512 * 1024;
 const USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
@@ -108,7 +108,7 @@ export async function fetchHtml(
   return { html: retried, finalUrl: String(input) };
 }
 
-export async function fetchJson<T>(input: URL | string): Promise<T | null> {
+export async function fetchJson(input: URL | string): Promise<unknown> {
   try {
     const response = await fetchUrl(input, {
       redirect: "follow",
@@ -124,7 +124,7 @@ export async function fetchJson<T>(input: URL | string): Promise<T | null> {
     if (!text) return null;
 
     try {
-      return JSON.parse(text) as T;
+      return JSON.parse(text);
     } catch {
       return null;
     }
@@ -188,13 +188,18 @@ function attribute(element: Element, name: string): string | undefined {
 }
 
 function elements(root: ParentNode, visit: (element: Element) => void): void {
-  for (const child of root.childNodes as ChildNode[]) {
+  for (const child of root.childNodes) {
     if (defaultTreeAdapter.isElementNode(child)) {
       visit(child);
       elements(child, visit);
-    } else if (defaultTreeAdapter.isDocumentTypeNode(child) === false) {
-      const parent = child as unknown as ParentNode;
-      if (parent.childNodes) elements(parent, visit);
+    } else if (
+      defaultTreeAdapter.isTextNode(child) ||
+      defaultTreeAdapter.isCommentNode(child) ||
+      defaultTreeAdapter.isDocumentTypeNode(child)
+    ) {
+      continue;
+    } else {
+      elements(child, visit);
     }
   }
 }
@@ -243,12 +248,10 @@ export function htmlText(value: string | undefined): string {
   return textOf(parseFragment(value)).replace(/\s+/g, " ").trim();
 }
 
-function textOf(node: ParentNode | ChildNode): string {
-  if (defaultTreeAdapter.isTextNode(node as ChildNode))
-    return (node as { value?: string }).value ?? "";
-  const parent = node as ParentNode;
-  if (!parent.childNodes) return "";
-  return parent.childNodes.map(textOf).join("");
+function textOf(node: Node): string {
+  if (defaultTreeAdapter.isTextNode(node)) return node.value;
+  if (!("childNodes" in node)) return "";
+  return node.childNodes.map(textOf).join("");
 }
 
 export function isChallengeHtml(html: string): boolean {
