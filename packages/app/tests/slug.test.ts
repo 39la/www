@@ -8,6 +8,12 @@ describe("routeSlug", () => {
     expect(routeSlug("100%?")).toBe("100％？");
   });
 
+  test("空白は - にまとめる", () => {
+    expect(routeSlug("After Effects")).toBe("After-Effects");
+    expect(routeSlug("After   Effects")).toBe("After-Effects");
+    expect(routeSlug("筆記用具　時計")).toBe("筆記用具-時計");
+  });
+
   test("通常の slug は変えない", () => {
     expect(routeSlug("ふつうのページ")).toBe("ふつうのページ");
     expect(routeSlug("foo/bar")).toBe("foo/bar");

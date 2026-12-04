@@ -24,7 +24,7 @@ describe("pageInfo", () => {
     expect(info.format).toBe("markdown");
     expect(info.sourcePath).toBe("/greet/index.md");
     expect(info.rawName).toBe("greet.md");
-    expect(info.url).toBe("https://saqu.la/greet/");
+    expect(info.url).toBe("https://example.com/greet/");
   });
 
   test("MDX は拡張子と形式を分けて持つ", () => {
@@ -88,7 +88,7 @@ describe("pageViewModel", () => {
 
     expect(view.title).toBe("本文");
     expect(view.summary).toBe("");
-    expect(view.url).toBe("https://saqu.la/a/");
+    expect(view.url).toBe("https://example.com/a/");
     expect(view.extension).toBe("md");
   });
 });
