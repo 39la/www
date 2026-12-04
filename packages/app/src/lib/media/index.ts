@@ -1,11 +1,13 @@
+import { createHash } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { APIRoute, AstroIntegration } from "astro";
+import { writeFileAtomic } from "../cache";
 import { htmlResponse } from "../html-response";
 import { respond } from "../http/response";
 import { mapLimit, rewriteHtmlImages } from "./render";
-import { copyMediaTo, ingestContentMedia, readMedia } from "./store";
+import { copyMediaTo, ingestContentMedia, isRecord, readMedia } from "./store";
 
 /**
  * `/media/...` の配信と、生成済み HTML の書き換え。
@@ -55,16 +57,47 @@ export interface BuildMediaResult {
  * `astro:build:done` から呼ぶ。Astro のレンダラには手を入れず、
  * Markdown / Cosense / リンクカード / 404 を含むすべての HTML が同じ処理を通る。
  */
+const REWRITE_CACHE = path.join(process.cwd(), ".cache", "html");
+
+interface RewriteCacheEntry {
+  html: string;
+  used: string[];
+}
+
+function isRewriteCacheEntry(value: unknown): value is RewriteCacheEntry {
+  return (
+    isRecord(value) &&
+    typeof value.html === "string" &&
+    Array.isArray(value.used) &&
+    value.used.every((item) => typeof item === "string")
+  );
+}
+
 export async function localizeBuiltHtml(root: string): Promise<BuildMediaResult> {
   const files = await htmlFiles(root);
   const used = new Set<string>();
 
   await mapLimit(files, 8, async (file) => {
     const html = await readFile(file, "utf8");
-    const rewritten = await rewriteHtmlImages(html);
+    if (!/<img\b/i.test(html)) return;
 
-    for (const pathname of rewritten.used) used.add(pathname);
-    if (rewritten.html !== html) await writeFile(file, rewritten.html);
+    const hash = createHash("sha256").update(html).digest("hex").slice(0, 32);
+    const cached = path.join(REWRITE_CACHE, `${hash}.json`);
+    let entry: RewriteCacheEntry | undefined;
+
+    try {
+      const parsed: unknown = JSON.parse(await readFile(cached, "utf8"));
+      if (isRewriteCacheEntry(parsed)) entry = parsed;
+    } catch {}
+
+    if (!entry) {
+      const rewritten = await rewriteHtmlImages(html);
+      entry = { html: rewritten.html, used: [...rewritten.used] };
+      await writeFileAtomic(cached, JSON.stringify(entry));
+    }
+
+    for (const pathname of entry.used) used.add(pathname);
+    await writeFile(file, entry.html);
   });
 
   const copied = await copyMediaTo(root, used);

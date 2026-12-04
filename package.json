@@ -23,7 +23,7 @@
     "format:check": "vp fmt --check .",
     "test": "WWW_CONFIG=site.config.test.json bun test",
     "build:packages": "vp run -F '@saqula/*' -F '!@saqula/app' build",
-    "cache:clear": "rm -rf packages/app/.cache/links packages/app/.cache/media",
+    "cache:clear": "rm -rf packages/app/.cache/links packages/app/.cache/media packages/app/.cache/html",
     "fonts": "vp run -F @saqula/app fonts",
     "fonts:check": "vp run -F @saqula/app fonts:check"
   },

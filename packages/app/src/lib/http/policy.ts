@@ -130,10 +130,6 @@ export const STATIC_HEADER_RULES: readonly HeaderRule[] = [
     },
   },
   {
-    pattern: "/raw/*",
-    headers: { "Cache-Control": CACHE.short },
-  },
-  {
     pattern: "/*.md",
     headers: { "Content-Type": "text/markdown; charset=utf-8" },
   },

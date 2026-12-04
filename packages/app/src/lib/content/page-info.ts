@@ -62,8 +62,6 @@ export interface PageInfo extends PageDescription {
   sourceUrl: string;
   /** `/foo/` の絶対 URL。 */
   url: string;
-  /** `/raw/foo.md` のファイル名。 */
-  rawName: string;
   readonly summary: string | undefined;
   readonly thumbnail: string | undefined;
   /** 区間プラン。本文を読むときだけ計算する。 */
@@ -81,7 +79,6 @@ export interface PageView {
   extension: PageDescription["extension"];
   sourcePath: string;
   sourceUrl: string;
-  rawName: string;
   readonly summary: string;
   readonly thumbnail: string | undefined;
   readonly visibility: Visibility;
@@ -99,7 +96,6 @@ export function pageViewModel(entry: PageEntry): PageView {
     extension: info.extension,
     sourcePath: info.sourcePath,
     sourceUrl: info.sourceUrl,
-    rawName: info.rawName,
     get summary() {
       return info.summary ?? "";
     },
@@ -181,7 +177,6 @@ function createPageInfo(entry: PageEntry, mode: PreviewMode): PageInfo {
     sourcePath: `${description.path}index.${description.extension}`,
     sourceUrl: absoluteUrl(`${description.path}index.${description.extension}`),
     url: absoluteUrl(description.path),
-    rawName: `${description.routeSlug}.${description.extension}`,
 
     get summary() {
       if (!summaryComputed) {

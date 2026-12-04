@@ -23,7 +23,6 @@ describe("pageInfo", () => {
     expect(info.extension).toBe("md");
     expect(info.format).toBe("markdown");
     expect(info.sourcePath).toBe("/greet/index.md");
-    expect(info.rawName).toBe("greet.md");
     expect(info.url).toBe("https://example.com/greet/");
   });
 

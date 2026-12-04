@@ -21,7 +21,7 @@ export const GET: APIRoute = async () => {
     "",
     "## Raw content",
     "",
-    `- 各ページのソースは \`${SITE_URL}/raw/<slug>.<ext>\` で取得できます（raw: true のページのみ）。`,
+    `- 各ページのソースは \`${SITE_URL}/<slug>/index.<ext>\` で取得できます（raw: true のページのみ）。`,
     "",
     "## Sitemap",
     "",
