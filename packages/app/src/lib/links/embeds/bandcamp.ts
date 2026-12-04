@@ -1,6 +1,6 @@
 import type { EmbedDefinition } from "./types";
-import { parseMetaTags } from "../html-meta";
-import { fetchHtml } from "../network";
+import { parseMetaTags } from "../fetch";
+import { fetchHtml } from "../fetch";
 import { pathSegments, trustedEmbedSrc } from "./shared";
 
 export const bandcamp: EmbedDefinition = {

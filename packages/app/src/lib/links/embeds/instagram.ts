@@ -1,5 +1,5 @@
 import type { EmbedDefinition, EmbedTarget } from "./types";
-import { fetchJson } from "../network";
+import { fetchJson } from "../fetch";
 import { pathSegments } from "./shared";
 
 export const instagram: EmbedDefinition = {

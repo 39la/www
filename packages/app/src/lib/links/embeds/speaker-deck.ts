@@ -1,6 +1,6 @@
 import type { EmbedDefinition } from "./types";
-import { tagAttribute } from "../html-meta";
-import { fetchJson } from "../network";
+import { tagAttribute } from "../fetch";
+import { fetchJson } from "../fetch";
 import { pathSegments, trustedEmbedSrc } from "./shared";
 
 export const speakerDeck: EmbedDefinition = {

@@ -12,7 +12,7 @@ import { satteri } from "@astrojs/markdown-satteri";
 import { visibilityMdastPlugin } from "@saqula/content/satteri";
 import { satteriDialects, satteriDialectsHast } from "@saqula/satteri-dialects";
 import { linkHandlingPlugins } from "./src/lib/links/markdown.ts";
-import { staticJsxAnchorsPlugin } from "./src/lib/links/mdx-anchors.ts";
+import { staticJsxAnchorsPlugin } from "./src/lib/links/markdown.ts";
 import { createCatalogResolver } from "./src/lib/content/catalog-manifest.ts";
 import { ensureFilesystemCatalog } from "./src/lib/content/catalog-files.ts";
 import { isTypedRef } from "./src/lib/content/catalog.ts";

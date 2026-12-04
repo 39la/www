@@ -1,4 +1,4 @@
-import { el, type MarkupElement } from "../markup";
+import { el, type MarkupElement } from "../render";
 import { isSameOrigin, normalizeUrl, parseWebUrl, resolveWebUrl } from "../url";
 import { bandcamp } from "./bandcamp";
 import { instagram } from "./instagram";

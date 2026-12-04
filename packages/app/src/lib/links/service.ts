@@ -3,12 +3,10 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { writeFileAtomic } from "../cache";
 import { matchEmbed, resolveEmbedAsync, type EmbedInfo } from "./embeds";
-import { fetchCardMetadata, type ParsedMetadata } from "./ogp";
+import { fetchCardMetadata, type ParsedMetadata } from "./fetch";
 import { fallbackTitle, isSameOrigin, normalizedUrlOf } from "./url";
 
-type EmbedContent = EmbedInfo & { type: "embed" };
-type CardContent = ParsedMetadata & { type: "card" };
-type LinkContent = EmbedContent | CardContent;
+type LinkContent = (EmbedInfo & { type: "embed" }) | (ParsedMetadata & { type: "card" });
 
 export interface LinkResolution {
   href: string;
@@ -45,7 +43,7 @@ const queue: (() => void)[] = [];
 
 export async function resolveLink(href: string, siteUrl: string): Promise<LinkResolution> {
   const fast = fastPath(href, siteUrl, false);
-  if (fast.content) return asResolution(fast);
+  if (fast.content) return { href: fast.href, key: fast.key, content: fast.content };
 
   const { key } = fast;
   const missedAt = misses.get(key);
@@ -66,7 +64,9 @@ export async function resolveLink(href: string, siteUrl: string): Promise<LinkRe
 
 export function resolveLinkSync(href: string, siteUrl: string): LinkResolution {
   const fast = fastPath(href, siteUrl, true);
-  return fast.content ? asResolution(fast) : fallbackResolution(href, fast.key);
+  return fast.content
+    ? { href: fast.href, key: fast.key, content: fast.content }
+    : fallbackResolution(href, fast.key);
 }
 
 export async function prefetchLinks(hrefs: readonly string[], siteUrl: string): Promise<void> {
@@ -97,17 +97,13 @@ function fastPath(href: string, siteUrl: string, resolveDirect: boolean): FastPa
   return content ? { href, key, content } : { href, key };
 }
 
-function directEmbed(href: string, siteUrl: string, key: string): EmbedContent | undefined {
+function directEmbed(href: string, siteUrl: string, key: string): LinkContent | undefined {
   const info = matchEmbed(href, siteUrl);
   if (!info) return undefined;
 
-  const content: EmbedContent = { type: "embed", ...info };
+  const content: LinkContent = { type: "embed", ...info };
   memory.set(key, content);
   return content;
-}
-
-function asResolution(fast: FastPath): LinkResolution {
-  return { href: fast.href, key: fast.key, content: fast.content! };
 }
 
 async function load(href: string, key: string, siteUrl: string): Promise<LinkResolution> {
@@ -121,7 +117,7 @@ async function load(href: string, key: string, siteUrl: string): Promise<LinkRes
   if (!DISABLED) {
     const embed = await withLimit(() => resolveEmbedAsync(href, siteUrl));
     if (embed) {
-      const content: EmbedContent = { type: "embed", ...embed };
+      const content: LinkContent = { type: "embed", ...embed };
       memory.set(key, content);
       await writeCache(key, content);
       return { href, key, content };
@@ -134,7 +130,7 @@ async function load(href: string, key: string, siteUrl: string): Promise<LinkRes
   if (!DISABLED) {
     const card = await withLimit(() => fetchCardMetadata(key));
     if (card) {
-      const content: CardContent = { type: "card", ...card };
+      const content: LinkContent = { type: "card", ...card };
       memory.set(key, content);
       await writeCache(key, content);
       return { href, key, content };
