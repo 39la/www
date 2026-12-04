@@ -3,36 +3,40 @@ import { rewriteHtmlImages } from "../src/lib/media/render";
 import { detectImageType } from "../src/lib/media/store";
 import { variantWidths } from "../src/lib/media/render";
 
-const PNG_MAGIC = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const PNG_MAGIC = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+]);
 
 describe("detectImageType", () => {
-  test("先頭バイトを Content-Type より優先する", () => {
-    expect(detectImageType(PNG_MAGIC, "application/octet-stream")).toEqual({
+  test("先頭バイトを Content-Type より優先する", async () => {
+    expect(await detectImageType(PNG_MAGIC, "application/octet-stream")).toEqual({
       mime: "image/png",
       extension: "png",
     });
   });
 
-  test("Content-Type しか無い場合も既知の画像なら受ける", () => {
-    expect(detectImageType(new Uint8Array(), "image/jpeg")).toEqual({
+  test("Content-Type しか無い場合も既知の画像なら受ける", async () => {
+    expect(await detectImageType(new Uint8Array(), "image/jpeg")).toEqual({
       mime: "image/jpeg",
       extension: "jpg",
     });
   });
 
-  test("SVG はテキストから判定する", () => {
+  test("SVG はテキストから判定する", async () => {
     const svg = new TextEncoder().encode(
       '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"/>',
     );
 
-    expect(detectImageType(svg, "text/plain")).toEqual({
+    expect(await detectImageType(svg, "text/plain")).toEqual({
       mime: "image/svg+xml",
       extension: "svg",
     });
   });
 
-  test("画像でないものは受けない", () => {
-    expect(detectImageType(new TextEncoder().encode("<html></html>"), "text/html")).toBeUndefined();
+  test("画像でないものは受けない", async () => {
+    expect(
+      await detectImageType(new TextEncoder().encode("<html></html>"), "text/html"),
+    ).toBeUndefined();
   });
 });
 
@@ -123,7 +127,7 @@ describe("rewriteHtmlImages", () => {
     expect(result.html).toContain('height="225"');
     expect(result.html).toContain('data-original="/media/abc.png"');
     expect(result.html).toContain('data-source="https://example.com/abc.png"');
-    expect(result.html).toContain('<a data-viewer href="/media/abc.png"><picture>');
+    expect(result.html).toContain('<a data-viewer="" href="/media/abc.png"><picture>');
     expect(result.html).toContain("</picture></a>");
     expect([...result.used]).toContain("/media/abc.png");
   });
@@ -135,7 +139,7 @@ describe("rewriteHtmlImages", () => {
     const result = await rewriteHtmlImages('<img src="/media/abc.png" alt="写真">', withOriginal);
 
     expect(result.html).toBe(
-      '<a data-viewer href="/media/abc.png"><img src="/media/abc.png" alt="写真" data-original="/media/abc.png" loading="lazy" decoding="async"></a>',
+      '<a data-viewer="" href="/media/abc.png"><img src="/media/abc.png" alt="写真" data-original="/media/abc.png" loading="lazy" decoding="async"></a>',
     );
   });
 
@@ -146,7 +150,7 @@ describe("rewriteHtmlImages", () => {
     const result = await rewriteHtmlImages('<img src="/media/abc.png" alt="">', withOriginal);
 
     expect(result.html).toBe(
-      '<a data-viewer href="/media/abc.png" aria-label="画像を拡大"><img src="/media/abc.png" alt="" data-original="/media/abc.png" loading="lazy" decoding="async"></a>',
+      '<a data-viewer="" href="/media/abc.png" aria-label="画像を拡大"><img src="/media/abc.png" alt="" data-original="/media/abc.png" loading="lazy" decoding="async"></a>',
     );
   });
 
@@ -204,6 +208,29 @@ describe("rewriteHtmlImages", () => {
     const result = await rewriteHtmlImages(html, resolve);
 
     expect(result.html).toBe('<img src="/media/aaaa.png" loading="lazy" decoding="async">');
+  });
+
+  test("完全な HTML 文書でも書き換える", async () => {
+    const withOriginal = async (src: string) =>
+      src === "/media/abc.png" ? { src: "/media/abc.png", original: "/media/abc.png" } : { src };
+
+    const result = await rewriteHtmlImages(
+      '<!DOCTYPE html><html><head><title>x</title></head><body><article><img src="/media/abc.png" alt=""></article></body></html>',
+      withOriginal,
+    );
+
+    expect(result.html).toStartWith("<!DOCTYPE html>");
+    expect(result.html).toContain(
+      '<a data-viewer="" href="/media/abc.png" aria-label="画像を拡大">',
+    );
+  });
+
+  test("template の中の画像は扱わない", async () => {
+    const html = '<template><img src="/media/abc.png" alt=""></template>';
+
+    const result = await rewriteHtmlImages(html, async (src) => ({ src }));
+
+    expect(result.html).toBe(html);
   });
 });
 

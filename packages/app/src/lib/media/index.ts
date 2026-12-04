@@ -1,7 +1,7 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { APIRoute, AstroIntegration, MiddlewareHandler } from "astro";
+import type { APIRoute, AstroIntegration } from "astro";
 import { htmlResponse } from "../html-response";
 import { mapLimit, rewriteHtmlImages } from "./render";
 import { copyMediaTo, ingestContentMedia, readMedia } from "./store";

@@ -2,10 +2,21 @@ import { execFile } from "node:child_process";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import {
+  defaultTreeAdapter,
+  html as htmlSyntax,
+  parse,
+  parseFragment,
+  serialize,
+  type DefaultTreeAdapterTypes,
+} from "parse5";
 import sharp from "sharp";
 import { fileExists } from "../cache";
-import { attributeValue, hasAttribute, insertAttributes, setAttribute } from "../html-attribute";
 import { contentMediaSource, ingestContentMedia } from "./store";
+
+type Element = DefaultTreeAdapterTypes.Element;
+type ChildNode = DefaultTreeAdapterTypes.ChildNode;
+type ParentNode = DefaultTreeAdapterTypes.ParentNode;
 
 /**
  * 自前ホスティング画像の変種（解像度 × 形式）。
@@ -252,9 +263,6 @@ export async function mapLimit<T, R>(
  * `astro:build:done` から同じ関数を通す。
  */
 
-const IMG_TAG = /<img\b[^>]*>/gi;
-const SRC_ATTRIBUTE = /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
-const PROTECTED = /<!--[\s\S]*?-->|<(script|style|template|textarea)\b[\s\S]*?<\/\1>/gi;
 const ARTICLE_SIZES = "(min-width: 44rem) 44rem, 100vw";
 const CARD_SIZES = "(min-width: 44rem) 7rem, 5rem";
 const MEDIA_ROOT = path.join(process.cwd(), ".cache", "media");
@@ -301,15 +309,14 @@ export async function rewriteHtmlImages(
   html: string,
   resolve: ImageResolver = localizeImage,
 ): Promise<ImageRewrite> {
-  if (!html.includes("<img")) return { html, used: new Set() };
+  if (!/<img\b/i.test(html)) return { html, used: new Set() };
 
-  const masked = maskProtected(html);
-  const matches = [...masked.value.matchAll(IMG_TAG)];
-  const tags = matches.map((match) => match[0]);
-  if (tags.length === 0) return { html, used: new Set() };
+  const document = /^\s*(?:<!doctype\s|<html[\s>])/i.test(html) ? parse(html) : parseFragment(html);
+  const images = collectImages(document);
+  if (images.length === 0) return { html, used: new Set() };
 
-  const sources = tags
-    .map((tag) => imageSource(tag))
+  const sources = images
+    .map((image) => imageSource(image))
     .filter((src): src is string => typeof src === "string" && src.length > 0);
 
   const unique = [...new Set(sources)];
@@ -323,27 +330,32 @@ export async function rewriteHtmlImages(
     }
   });
 
-  const firstContent = firstContentImage(matches, masked.value);
-  let index = 0;
+  const firstContent = firstContentImage(document);
   const used = new Set<string>();
-  const rewritten = masked.value.replace(IMG_TAG, () => {
-    const match = matches[index];
-    const tag = tags[index]!;
-    const isFirst = index === firstContent;
-    const linked = insideLink(masked.value, match?.index ?? -1);
-    index += 1;
 
-    const src = imageSource(tag);
-    if (!src) return applyLoading(tag, isFirst);
+  for (const image of images) {
+    const src = imageSource(image);
+    if (!src) {
+      applyLoading(image, image === firstContent);
+      continue;
+    }
 
     const result = resolved.get(src);
-    if (result === undefined) return applyLoading(tag, isFirst);
-    if (result === null) return "";
+    if (result === undefined) {
+      applyLoading(image, image === firstContent);
+      continue;
+    }
+
+    if (result === null) {
+      removeNode(image);
+      continue;
+    }
+
     if (typeof result === "string") {
-      const next =
-        result === src ? tag : tag.replace(SRC_ATTRIBUTE, `src="${escapeAttribute(result)}"`);
+      if (result !== src) setAttribute(image, "src", result);
       if (result.startsWith("/media/")) used.add(result);
-      return applyLoading(next, isFirst);
+      applyLoading(image, image === firstContent);
+      continue;
     }
 
     if (result.src.startsWith("/media/")) used.add(result.src);
@@ -351,10 +363,10 @@ export async function rewriteHtmlImages(
     collectSrcset(result.srcset, used);
     for (const source of result.sources ?? []) collectSrcset(source.srcset, used);
 
-    return pictureMarkup(tag, result, isFirst, linked);
-  });
+    rewriteImage(image, result, image === firstContent, insideLink(image));
+  }
 
-  return { html: masked.restore(rewritten), used };
+  return { html: serialize(document), used };
 }
 
 /** 1 枚の画像を、そのまま読める URL にする。 */
@@ -418,179 +430,229 @@ function collectSrcset(srcset: string | undefined, used: Set<string>): void {
 }
 
 /** src を差し替え、寸法と srcset を足す。変種があれば `picture` で包む。 */
-function pictureMarkup(
-  tag: string,
-  image: ResolvedImage,
+function rewriteImage(
+  image: Element,
+  resolved: ResolvedImage,
   isFirst: boolean,
   linked: boolean,
-): string {
-  const sizes = sizesForTag(tag);
-  let next = tag.replace(SRC_ATTRIBUTE, `src="${escapeAttribute(image.src)}"`);
+): void {
+  const sizes = sizesForImage(image);
+  setAttribute(image, "src", resolved.src);
+  applyDimensions(image, resolved);
 
-  const attributes = dimensionAttributes(tag, image);
-  if (!image.src.startsWith("/media/") && (!image.width || !image.height)) {
-    attributes.push("data-ratio-unknown");
+  if (!resolved.src.startsWith("/media/") && (!resolved.width || !resolved.height)) {
+    setAttribute(image, "data-ratio-unknown", "");
   }
-  if (image.srcset) {
-    attributes.push(`srcset="${escapeAttribute(image.srcset)}"`, `sizes="${sizes}"`);
+  if (resolved.srcset) {
+    setAttribute(image, "srcset", resolved.srcset);
+    setAttribute(image, "sizes", sizes);
   }
-  if (image.original) {
-    attributes.push(`data-original="${escapeAttribute(image.original)}"`);
+  if (resolved.original) {
+    setAttribute(image, "data-original", resolved.original);
   }
-  if (image.source && image.source !== image.original) {
-    attributes.push(`data-source="${escapeAttribute(image.source)}"`);
+  if (resolved.source && resolved.source !== resolved.original) {
+    setAttribute(image, "data-source", resolved.source);
   }
-  next = applyLoading(insertAttributes(next, attributes), isFirst);
+  applyLoading(image, isFirst);
 
-  let markup = next;
-  if (image.sources?.length) {
-    const sources = image.sources
-      .map(
-        (source) =>
-          `<source type="${source.type}" srcset="${escapeAttribute(source.srcset)}" sizes="${sizes}">`,
-      )
-      .join("");
-
-    markup = `<picture>${sources}${next}</picture>`;
+  let wrapper = image;
+  if (resolved.sources?.length) {
+    const sources = resolved.sources.map((source) =>
+      createElement("source", [
+        { name: "type", value: source.type },
+        { name: "srcset", value: source.srcset },
+        { name: "sizes", value: sizes },
+      ]),
+    );
+    const picture = createElement("picture", [], sources);
+    wrapNode(image, picture);
+    wrapper = picture;
   }
 
-  if (linked || !image.original) return markup;
+  if (linked || !resolved.original) return;
 
-  const label = attributeValue(tag, "alt")?.trim() ? "" : ' aria-label="画像を拡大"';
-
-  return `<a data-viewer href="${escapeAttribute(image.original)}"${label}>${markup}</a>`;
+  const anchor = createElement("a", [
+    { name: "data-viewer", value: "" },
+    { name: "href", value: resolved.original },
+    ...(getAttribute(image, "alt")?.trim() ? [] : [{ name: "aria-label", value: "画像を拡大" }]),
+  ]);
+  wrapNode(wrapper, anchor);
 }
 
-function sizesForTag(tag: string): string {
-  const sizes = attributeValue(tag, "sizes");
+function sizesForImage(image: Element): string {
+  const sizes = getAttribute(image, "sizes");
   if (sizes) return sizes;
 
-  const width = numericAttribute(tag, "width");
+  const width = numericAttribute(image, "width");
   if (width) return `${width}px`;
 
-  const classes = attributeValue(tag, "class")?.split(/\s+/) ?? [];
+  const classes = getAttribute(image, "class")?.split(/\s+/) ?? [];
   return classes.includes("link-card-image") ? CARD_SIZES : ARTICLE_SIZES;
 }
 
-function dimensionAttributes(tag: string, image: ResolvedImage): string[] {
-  if (!image.width || !image.height) return [];
+function applyDimensions(image: Element, resolved: ResolvedImage): void {
+  if (!resolved.width || !resolved.height) return;
 
-  const currentWidth = numericAttribute(tag, "width");
-  const currentHeight = numericAttribute(tag, "height");
-  const attributes: string[] = [];
+  const currentWidth = numericAttribute(image, "width");
+  const currentHeight = numericAttribute(image, "height");
 
   if (!currentWidth && !currentHeight) {
-    attributes.push(`width="${image.width}"`, `height="${image.height}"`);
-    return attributes;
+    ensureAttribute(image, "width", String(resolved.width));
+    ensureAttribute(image, "height", String(resolved.height));
+    return;
   }
 
   if (currentWidth && !currentHeight) {
-    attributes.push(`height="${Math.round((currentWidth * image.height) / image.width)}"`);
+    ensureAttribute(
+      image,
+      "height",
+      String(Math.round((currentWidth * resolved.height) / resolved.width)),
+    );
   } else if (currentHeight && !currentWidth) {
-    attributes.push(`width="${Math.round((currentHeight * image.width) / image.height)}"`);
+    ensureAttribute(
+      image,
+      "width",
+      String(Math.round((currentHeight * resolved.width) / resolved.height)),
+    );
   }
-
-  return attributes;
 }
 
-function applyLoading(tag: string, isFirst: boolean): string {
-  let next = tag;
-
+function applyLoading(image: Element, isFirst: boolean): void {
   if (isFirst) {
-    next = setAttribute(next, "loading", "eager");
-    next = setAttribute(next, "fetchpriority", "high");
-  } else if (!hasAttribute(next, "loading")) {
-    next = insertAttributes(next, ['loading="lazy"']);
+    setAttribute(image, "loading", "eager");
+    setAttribute(image, "fetchpriority", "high");
+  } else {
+    ensureAttribute(image, "loading", "lazy");
   }
 
-  if (!hasAttribute(next, "decoding")) {
-    next = insertAttributes(next, ['decoding="async"']);
-  }
-
-  return next;
+  ensureAttribute(image, "decoding", "async");
 }
 
-function firstContentImage(matches: readonly RegExpMatchArray[], html: string): number {
-  const article = /<article\b[^>]*>/i.exec(html);
-  const index = /<main\b[^>]*class="[^"]*\bindex\b[^"]*"[^>]*>/i.exec(html);
-  const scope = article ?? index;
-  if (!scope) return -1;
+function firstContentImage(root: ParentNode): Element | undefined {
+  const article = findElement(root, (element) => element.tagName === "article");
+  if (article) return findElement(article, (element) => element.tagName === "img");
 
-  const start = scope.index ?? 0;
-  const end = html.indexOf(article ? "</article>" : "</main>", start);
+  const index = findElement(
+    root,
+    (element) => element.tagName === "main" && hasClass(element, "index"),
+  );
+  if (index) return findElement(index, (element) => element.tagName === "img");
 
-  return matches.findIndex((match) => {
-    const position = match.index ?? -1;
-    return position > start && (end < 0 || position < end);
+  return undefined;
+}
+
+function insideLink(image: Element): boolean {
+  let node: ParentNode | null = image.parentNode;
+
+  while (node) {
+    if (isElement(node) && node.tagName === "a") return true;
+    node = "parentNode" in node ? node.parentNode : null;
+  }
+
+  return false;
+}
+
+function collectImages(root: ParentNode): Element[] {
+  const images: Element[] = [];
+
+  walk(root, (node) => {
+    if (isElement(node) && node.tagName === "img") images.push(node);
   });
+
+  return images;
 }
 
-function insideLink(html: string, index: number): boolean {
-  if (index < 0) return false;
+function findElement(
+  root: ParentNode,
+  predicate: (element: Element) => boolean,
+): Element | undefined {
+  let found: Element | undefined;
 
-  const links = /<a\b[^>]*>|<\/a>/gi;
-  let depth = 0;
-  let match: RegExpExecArray | null;
+  walk(root, (node) => {
+    if (found || !isElement(node) || !predicate(node)) return;
+    found = node;
+  });
 
-  while ((match = links.exec(html)) !== null && match.index < index) {
-    depth = Math.max(0, depth + (match[0].startsWith("</") ? -1 : 1));
+  return found;
+}
+
+function walk(node: ParentNode, visit: (node: ChildNode) => void): void {
+  for (const child of node.childNodes) {
+    visit(child);
+    if ("childNodes" in child) walk(child, visit);
   }
-
-  return depth > 0;
 }
 
-function numericAttribute(tag: string, name: string): number | undefined {
-  const value = attributeValue(tag, name)?.trim();
+function isElement(node: ChildNode | ParentNode): node is Element {
+  return "tagName" in node;
+}
+
+function hasClass(element: Element, name: string): boolean {
+  return (getAttribute(element, "class")?.split(/\s+/) ?? []).includes(name);
+}
+
+function numericAttribute(element: Element, name: string): number | undefined {
+  const value = getAttribute(element, name)?.trim();
   return value && /^\d+$/.test(value) ? Number(value) : undefined;
 }
 
-interface MaskedHtml {
-  value: string;
-  restore(value: string): string;
+function imageSource(image: Element): string | undefined {
+  return getAttribute(image, "src");
 }
 
-/**
- * `<script>` / `<style>` / `<template>` / `<textarea>` の中は `<img>` ではない。
- * 中身を退避してから置換し、最後に戻す。
- */
-function maskProtected(html: string): MaskedHtml {
-  const chunks: string[] = [];
-  const prefix = `__MEDIA_PROTECTED_${Date.now().toString(36)}_`;
-  const token = (index: number): string => `${prefix}${index}__`;
-
-  const value = html.replace(PROTECTED, (match) => {
-    const index = chunks.length;
-    chunks.push(match);
-    return token(index);
-  });
-
-  return {
-    value,
-    restore(rewritten: string): string {
-      let restored = rewritten;
-      for (let index = 0; index < chunks.length; index += 1) {
-        restored = restored.replace(token(index), chunks[index]!);
-      }
-      return restored;
-    },
-  };
+function getAttribute(element: Element, name: string): string | undefined {
+  return element.attrs.find((attribute) => attribute.name === name)?.value;
 }
 
-function imageSource(tag: string): string | undefined {
-  const match = SRC_ATTRIBUTE.exec(tag);
-  const value = match?.[1] ?? match?.[2];
-  return value ? decodeEntities(value) : undefined;
+function hasAttribute(element: Element, name: string): boolean {
+  return element.attrs.some((attribute) => attribute.name === name);
 }
 
-/** URL に効く実体参照だけ戻す。`&amp;` はクエリで普通に現れる。 */
-function decodeEntities(value: string): string {
-  return value.replaceAll("&amp;", "&").replaceAll("&#38;", "&").replaceAll("&#x26;", "&");
+function setAttribute(element: Element, name: string, value: string): void {
+  const attribute = element.attrs.find((current) => current.name === name);
+  if (attribute) attribute.value = value;
+  else element.attrs.push({ name, value });
 }
 
-function escapeAttribute(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
+function ensureAttribute(element: Element, name: string, value: string): void {
+  if (!hasAttribute(element, name)) setAttribute(element, name, value);
+}
+
+function createElement(
+  tagName: string,
+  attrs: { name: string; value: string }[],
+  children: ChildNode[] = [],
+): Element {
+  const element = defaultTreeAdapter.createElement(tagName, htmlSyntax.NS.HTML, attrs);
+
+  for (const child of children) {
+    element.childNodes.push(child);
+    child.parentNode = element;
+  }
+
+  return element;
+}
+
+function wrapNode(node: ChildNode, wrapper: Element): void {
+  const parent = node.parentNode;
+  if (!parent) return;
+
+  const index = parent.childNodes.indexOf(node);
+  if (index < 0) return;
+
+  parent.childNodes[index] = wrapper;
+  wrapper.parentNode = parent;
+  wrapper.childNodes.push(node);
+  node.parentNode = wrapper;
+}
+
+function removeNode(node: ChildNode): void {
+  const parent = node.parentNode;
+  if (!parent) return;
+
+  const index = parent.childNodes.indexOf(node);
+  if (index < 0) return;
+
+  parent.childNodes.splice(index, 1);
+  node.parentNode = null;
 }

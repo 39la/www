@@ -12,6 +12,7 @@ import {
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { fileTypeFromBuffer, fileTypeFromFile } from "file-type";
 import { globSync } from "tinyglobby";
 import { createIgnoreMatcher } from "../content/ignore";
 import { normalizeKey } from "../key";
@@ -45,24 +46,7 @@ const SVG: ImageType = { mime: "image/svg+xml", extension: "svg" };
 const BMP: ImageType = { mime: "image/bmp", extension: "bmp" };
 const ICO: ImageType = { mime: "image/x-icon", extension: "ico" };
 
-const BY_MIME: Record<string, ImageType> = {
-  "image/png": PNG,
-  "image/apng": PNG,
-  "image/jpeg": JPEG,
-  "image/jpg": JPEG,
-  "image/pjpeg": JPEG,
-  "image/gif": GIF,
-  "image/webp": WEBP,
-  "image/avif": AVIF,
-  "image/jxl": JXL,
-  "image/svg+xml": SVG,
-  "image/bmp": BMP,
-  "image/x-ms-bmp": BMP,
-  "image/x-icon": ICO,
-  "image/vnd.microsoft.icon": ICO,
-};
-
-const BY_EXTENSION: Record<string, ImageType> = {
+const TYPES: Record<string, ImageType> = {
   png: PNG,
   apng: PNG,
   jpg: JPEG,
@@ -77,60 +61,46 @@ const BY_EXTENSION: Record<string, ImageType> = {
   ico: ICO,
 };
 
-export function detectImageType(
+const BY_MIME: Record<string, ImageType> = Object.fromEntries(
+  Object.values(TYPES).map((type) => [type.mime, type]),
+);
+BY_MIME["image/jpg"] = JPEG;
+BY_MIME["image/pjpeg"] = JPEG;
+BY_MIME["image/x-ms-bmp"] = BMP;
+BY_MIME["image/vnd.microsoft.icon"] = ICO;
+
+export async function detectImageType(
   bytes: Uint8Array,
   contentType: string | null,
-): ImageType | undefined {
-  const magic = sniff(bytes);
-  if (magic) return magic;
+): Promise<ImageType | undefined> {
+  const detected = await fileTypeFromBuffer(bytes).catch(() => undefined);
+  const type = detected ? TYPES[detected.ext] : undefined;
+  if (type) return type;
+  if (isSvg(bytes)) return SVG;
 
   const mime = contentType?.split(";", 1)[0]?.trim().toLowerCase();
-  if (mime && BY_MIME[mime]) return BY_MIME[mime];
-
-  return undefined;
+  return mime ? BY_MIME[mime] : undefined;
 }
 
 export function typeFromExtension(extension: string): ImageType | undefined {
-  return BY_EXTENSION[extension.toLowerCase()];
+  return TYPES[extension.toLowerCase()];
 }
 
-function sniff(bytes: Uint8Array): ImageType | undefined {
-  if (startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return PNG;
-  if (startsWith(bytes, [0xff, 0xd8, 0xff])) return JPEG;
-  if (startsWith(bytes, [0x47, 0x49, 0x46, 0x38])) return GIF;
-  if (startsWith(bytes, [0x42, 0x4d])) return BMP;
-  if (startsWith(bytes, [0x00, 0x00, 0x01, 0x00])) return ICO;
+async function detectImageTypeFromFile(filePath: string): Promise<ImageType | undefined> {
+  const detected = await fileTypeFromFile(filePath).catch(() => undefined);
+  const type = detected ? TYPES[detected.ext] : undefined;
+  if (type) return type;
 
-  if (ascii(bytes, 0, 4) === "RIFF" && ascii(bytes, 8, 4) === "WEBP") return WEBP;
-
-  // ISO BMFF: size(4) + "ftyp" + major_brand(4)
-  if (ascii(bytes, 4, 4) === "ftyp") {
-    const brand = ascii(bytes, 8, 4);
-    if (brand === "avif" || brand === "avis") return AVIF;
+  try {
+    return isSvg(new Uint8Array(await readFile(filePath))) ? SVG : undefined;
+  } catch {
+    return undefined;
   }
-
-  // JPEG XL: コンテナ（12 バイトの署名ボックス）か裸の codestream。
-  if (startsWith(bytes, [0x00, 0x00, 0x00, 0x0c, 0x4a, 0x58, 0x4c, 0x20])) return JXL;
-  if (startsWith(bytes, [0xff, 0x0a])) return JXL;
-
-  const text = new TextDecoder().decode(bytes.subarray(0, 1024)).trimStart();
-  if (text.startsWith("<svg") || (text.startsWith("<?xml") && text.includes("<svg"))) return SVG;
-
-  return undefined;
 }
 
-function startsWith(bytes: Uint8Array, signature: readonly number[]): boolean {
-  if (bytes.length < signature.length) return false;
-  return signature.every((value, index) => bytes[index] === value);
-}
-
-function ascii(bytes: Uint8Array, offset: number, length: number): string {
-  if (bytes.length < offset + length) return "";
-  let value = "";
-  for (let index = 0; index < length; index += 1) {
-    value += String.fromCharCode(bytes[offset + index]!);
-  }
-  return value;
+function isSvg(bytes: Uint8Array): boolean {
+  const text = new TextDecoder().decode(bytes.subarray(0, 4096)).trimStart();
+  return text.startsWith("<svg") || (text.startsWith("<?xml") && text.includes("<svg"));
 }
 
 export const MEDIA_ROOT = path.join(process.cwd(), ".cache", "media");
@@ -224,7 +194,7 @@ interface CacheEntry {
 const cache = new Map<string, CacheEntry>();
 const sourceCache = new Map<string, string | null>();
 
-export function ingestLocalImage(filePath: string): string | null {
+export function ingestLocalImage(filePath: string, type: ImageType): string | null {
   const absolute = path.resolve(filePath);
 
   let stat;
@@ -239,17 +209,15 @@ export function ingestLocalImage(filePath: string): string | null {
     return cached.pathname;
   }
 
-  const pathname = storeImage(absolute, stat);
+  const pathname = storeImage(absolute, stat, type);
   cache.set(absolute, { mtimeMs: stat.mtimeMs, size: stat.size, pathname });
   return pathname;
 }
 
-function storeImage(absolute: string, stat: Stats): string | null {
+function storeImage(absolute: string, stat: Stats, type: ImageType): string | null {
   if (!stat.isFile() || stat.size === 0 || stat.size > MAX_MEDIA_BYTES) return null;
 
-  const bytes = readFileSync(absolute);
-  const type = detectImageType(bytes, null);
-  return type ? storeMediaBytes(bytes, type) : null;
+  return storeMediaBytes(readFileSync(absolute), type);
 }
 
 /** content の `_media` に置いた画像を、`.cache/media` に取り込む。 */
@@ -302,6 +270,7 @@ interface ContentImage {
   absolutePath: string;
   directory: string;
   relativePath: string;
+  type: ImageType;
 }
 
 interface ImageFile {
@@ -314,25 +283,29 @@ export interface ContentImageIndex {
   resolveLocal(url: string, fileURL: URL | undefined): string | undefined;
 }
 
-export function createContentImageIndex(
+export async function createContentImageIndex(
   sources: readonly ContentSource[] = getContent().sources,
-): ContentImageIndex {
+): Promise<ContentImageIndex> {
   const byBase = new Map<string, ContentImage[]>();
   const byPath = new Map<string, ContentImage[]>();
-  const byAbsolute = new Map<string, string[]>();
+  const byAbsolute = new Map<string, ContentImage[]>();
 
   for (const source of sources) {
     for (const file of collectImages(source)) {
       const key = absoluteKey(file.absolutePath);
       const known = byAbsolute.get(key);
-      if (known?.includes(file.absolutePath)) continue;
-      add(byAbsolute, key, file.absolutePath);
+      if (known?.some((image) => image.absolutePath === file.absolutePath)) continue;
+
+      const type = await detectImageTypeFromFile(file.absolutePath);
+      if (!type) continue;
 
       const image: ContentImage = {
         absolutePath: file.absolutePath,
         directory: path.dirname(file.absolutePath),
         relativePath: file.relativePath,
+        type,
       };
+      add(byAbsolute, key, image);
       const basename = normalizeKey(path.posix.basename(file.relativePath));
       add(byBase, basename, image);
       add(byBase, basename.replace(IMAGE_EXTENSION, ""), image);
@@ -393,7 +366,7 @@ function collectImages(source: ContentSource): ImageFile[] {
 
 function nearest(candidates: readonly ContentImage[] | undefined, fileURL: URL | undefined) {
   if (!candidates || candidates.length === 0) return undefined;
-  if (candidates.length === 1) return candidates[0]!.absolutePath;
+  if (candidates.length === 1) return candidates[0];
   if (!fileURL) return undefined;
 
   const directory = path.dirname(fileURLToPath(fileURL));
@@ -404,12 +377,12 @@ function nearest(candidates: readonly ContentImage[] | undefined, fileURL: URL |
   const [first, second] = ranked;
   if (!first) return undefined;
   if (second && second.distance === first.distance) return undefined;
-  return first.candidate.absolutePath;
+  return first.candidate;
 }
 
-function localize(file: string | undefined): string | undefined {
-  if (!file) return undefined;
-  return ingestLocalImage(file) ?? undefined;
+function localize(image: ContentImage | undefined): string | undefined {
+  if (!image) return undefined;
+  return ingestLocalImage(image.absolutePath, image.type) ?? undefined;
 }
 
 function add<T>(map: Map<string, T[]>, key: string, value: T): void {

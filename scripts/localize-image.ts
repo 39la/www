@@ -60,7 +60,7 @@ async function localize(url: string): Promise<{ name: string; files: string[] }>
     if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
     bytes = new Uint8Array(await response.arrayBuffer());
   }
-  const type = detectImageType(bytes, null);
+  const type = await detectImageType(bytes, null);
   if (!type) throw new Error("画像として判定できませんでした");
 
   const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 24);

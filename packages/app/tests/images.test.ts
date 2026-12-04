@@ -28,7 +28,25 @@ async function write(file: string, body: string | Uint8Array): Promise<void> {
 
 function png(seed: string): Uint8Array {
   const tail = new TextEncoder().encode(seed);
-  const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...tail]);
+  const bytes = new Uint8Array([
+    0x89,
+    0x50,
+    0x4e,
+    0x47,
+    0x0d,
+    0x0a,
+    0x1a,
+    0x0a,
+    0x00,
+    0x00,
+    0x00,
+    0x0d,
+    0x49,
+    0x48,
+    0x44,
+    0x52,
+    ...tail,
+  ]);
   return bytes;
 }
 
@@ -41,7 +59,7 @@ function fileURL(file: string): URL {
   return pathToFileURL(path.join(root, file));
 }
 
-function index() {
+async function index() {
   const source: ContentSource = { name: "test", dir: root };
   return createContentImageIndex([source]);
 }
@@ -49,7 +67,7 @@ function index() {
 describe("resolveAttachment", () => {
   test("ベース名とパスの両方で解決する", async () => {
     await write("a/photo.png", png("a/photo.png"));
-    const images = index();
+    const images = await index();
 
     expect(images.resolveAttachment("photo.png")).toBe(mediaPath("a/photo.png"));
     expect(images.resolveAttachment("a/photo.png")).toBe(mediaPath("a/photo.png"));
@@ -57,13 +75,13 @@ describe("resolveAttachment", () => {
 
   test("拡張子を省いても解決する", async () => {
     await write("a/photo.png", png("a/photo.png"));
-    expect(index().resolveAttachment("a/photo")).toBe(mediaPath("a/photo.png"));
+    expect((await index()).resolveAttachment("a/photo")).toBe(mediaPath("a/photo.png"));
   });
 
   test("大文字小文字と NFC の差を吸収する", async () => {
     await write("a/PHOTO.PNG", png("a/PHOTO.PNG"));
     await write("a/post.md", "");
-    const images = index();
+    const images = await index();
 
     expect(images.resolveAttachment("photo.png")).toBe(mediaPath("a/PHOTO.PNG"));
     expect(images.resolveLocal("./photo.png", fileURL("a/post.md"))).toBe(mediaPath("a/PHOTO.PNG"));
@@ -71,7 +89,7 @@ describe("resolveAttachment", () => {
 
   test("パーセントエンコードと NFC を吸収する", async () => {
     await write("a/画像 1.png", png("a/画像 1.png"));
-    const images = index();
+    const images = await index();
 
     expect(images.resolveAttachment("a/画像 1.png")).toBe(mediaPath("a/画像 1.png"));
     expect(images.resolveAttachment("a/%E7%94%BB%E5%83%8F%201.png")).toBe(
@@ -86,7 +104,7 @@ describe("resolveAttachment", () => {
     await write("b/post.md", "");
     await write("post.md", "");
     await write("a/unique.png", png("unique"));
-    const images = index();
+    const images = await index();
 
     expect(images.resolveAttachment("same.png")).toBeUndefined();
     expect(images.resolveAttachment("same.png", fileURL("a/post.md"))).toBe(mediaPath("a"));
@@ -97,9 +115,9 @@ describe("resolveAttachment", () => {
 
   test("見つからなければ undefined", async () => {
     await write("a/photo.png", png("a/photo.png"));
-    expect(index().resolveAttachment("missing.png")).toBeUndefined();
-    expect(index().resolveAttachment("a/missing.png")).toBeUndefined();
-    expect(index().resolveAttachment("")).toBeUndefined();
+    expect((await index()).resolveAttachment("missing.png")).toBeUndefined();
+    expect((await index()).resolveAttachment("a/missing.png")).toBeUndefined();
+    expect((await index()).resolveAttachment("")).toBeUndefined();
   });
 
   test("ignore されたファイルは解決しない", async () => {
@@ -107,7 +125,7 @@ describe("resolveAttachment", () => {
     await write("secret/img.png", png("secret"));
     await write("ignored.png", png("ignored"));
     await write("ok.png", png("ok"));
-    const images = index();
+    const images = await index();
 
     expect(images.resolveAttachment("img.png")).toBeUndefined();
     expect(images.resolveAttachment("secret/img.png")).toBeUndefined();
@@ -117,7 +135,7 @@ describe("resolveAttachment", () => {
 
   test("画像でないファイルは解決しない", async () => {
     await write("fake.png", "not an image");
-    expect(index().resolveAttachment("fake.png")).toBeUndefined();
+    expect((await index()).resolveAttachment("fake.png")).toBeUndefined();
   });
 });
 
@@ -125,7 +143,7 @@ describe("resolveLocal", () => {
   test("同じ階層と親階層の相対パスを解決する", async () => {
     await write("notes/photo.png", png("notes/photo.png"));
     await write("photo.png", png("photo.png"));
-    const images = index();
+    const images = await index();
     const note = fileURL("notes/post.md");
 
     expect(images.resolveLocal("./photo.png", note)).toBe(mediaPath("notes/photo.png"));
@@ -137,7 +155,7 @@ describe("resolveLocal", () => {
     await write("notes/画像 1.png", png("notes/画像 1.png"));
     const note = fileURL("notes/post.md");
 
-    expect(index().resolveLocal("%E7%94%BB%E5%83%8F%201.png", note)).toBe(
+    expect((await index()).resolveLocal("%E7%94%BB%E5%83%8F%201.png", note)).toBe(
       mediaPath("notes/画像 1.png"),
     );
   });
@@ -146,7 +164,7 @@ describe("resolveLocal", () => {
     await write(".contentignore", "notes/ignored.png\n");
     await write("notes/ignored.png", png("notes/ignored.png"));
     await write("notes/ok.png", png("notes/ok.png"));
-    const images = index();
+    const images = await index();
     const note = fileURL("notes/post.md");
 
     expect(images.resolveLocal("./ignored.png", note)).toBeUndefined();
@@ -155,7 +173,7 @@ describe("resolveLocal", () => {
 
   test("相対パス以外と fileURL 無しは解決しない", async () => {
     await write("photo.png", png("photo.png"));
-    const images = index();
+    const images = await index();
     const note = fileURL("post.md");
 
     expect(images.resolveLocal("https://example.com/photo.png", note)).toBeUndefined();
@@ -167,13 +185,13 @@ describe("resolveLocal", () => {
 
   test("content の外へ出る相対パスは解決しない", async () => {
     await write("photo.png", png("photo.png"));
-    const images = index();
+    const images = await index();
 
     expect(images.resolveLocal("../../photo.png", fileURL("notes/post.md"))).toBeUndefined();
   });
 
   test("見つからなければ undefined", async () => {
-    const images = index();
+    const images = await index();
     expect(images.resolveLocal("./missing.png", fileURL("post.md"))).toBeUndefined();
   });
 });

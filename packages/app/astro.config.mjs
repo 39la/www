@@ -26,7 +26,7 @@ const projectRoot = fileURLToPath(new URL(".", import.meta.url));
 // 索引を config 側で作り直さないので、可視性も重複も描画と同じ規則になる。
 await ensureFilesystemCatalog();
 const catalog = createCatalogResolver();
-const images = createContentImageIndex();
+const images = await createContentImageIndex();
 
 // dev では非表示区間を「削除」ではなく「属性付きで残す」。切り替え UI が
 // CSS で出し分けるため。ビルドでは必ず削除する。
