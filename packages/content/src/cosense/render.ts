@@ -309,7 +309,7 @@ function tocEntryForLine(line: LineBlock, headings: CosenseHeading[]): string | 
   if (line.quote || line.monospace || line.children.length !== 1) return undefined;
 
   const [node] = line.children;
-  if (node.type !== "decoration" || node.sizeLevel < 1) return undefined;
+  if (!node || node.type !== "decoration" || node.sizeLevel < 1) return undefined;
 
   const text = plainTextOf(node.children).trim();
   if (!text) return undefined;

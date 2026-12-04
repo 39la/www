@@ -174,25 +174,32 @@ async function collectText(): Promise<string> {
   const chunks: string[] = [];
 
   for (const match of mdx.matchAll(/<pre class="fl-code"><code>\{`([\s\S]*?)`\}<\/code><\/pre>/g)) {
-    chunks.push(match[1]);
+    const chunk = match[1];
+    if (chunk !== undefined) chunks.push(chunk);
   }
   for (const match of mdx.matchAll(/<p class="fl-ja">([\s\S]*?)<\/p>/g)) {
-    chunks.push(match[1]);
+    const chunk = match[1];
+    if (chunk !== undefined) chunks.push(chunk);
   }
   for (const match of mdx.matchAll(/<p class="fl-kana">\{`([\s\S]*?)`\}<\/p>/g)) {
-    chunks.push(match[1]);
+    const chunk = match[1];
+    if (chunk !== undefined) chunks.push(chunk);
   }
   for (const match of mdx.matchAll(/<p class="fl-glyph">[\s\S]*?\{`([\s\S]*?)`\}<\/p>/g)) {
-    chunks.push(match[1]);
+    const chunk = match[1];
+    if (chunk !== undefined) chunks.push(chunk);
   }
   for (const match of mdx.matchAll(/<pre class="fl-ruler-code">\{`([\s\S]*?)`\}<\/pre>/g)) {
-    chunks.push(match[1]);
+    const chunk = match[1];
+    if (chunk !== undefined) chunks.push(chunk);
   }
   for (const match of mdx.matchAll(/<p class="fl-style-sample">\{`([\s\S]*?)`\}<\/p>/g)) {
-    chunks.push(match[1]);
+    const chunk = match[1];
+    if (chunk !== undefined) chunks.push(chunk);
   }
   for (const match of mdx.matchAll(/<p class="fl-style-ja">([\s\S]*?)<\/p>/g)) {
-    chunks.push(match[1]);
+    const chunk = match[1];
+    if (chunk !== undefined) chunks.push(chunk);
   }
 
   const chars = new Set<string>();

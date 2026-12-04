@@ -13,10 +13,6 @@ export const PAGE_TYPES = [
 
 export type PageExtension = (typeof PAGE_TYPES)[number]["extension"];
 
-const EXTENSION_FORMAT: Readonly<Record<string, PageFormat>> = Object.fromEntries(
-  PAGE_TYPES.map(({ extension, format }) => [extension, format]),
-);
-
 const EXTENSION_RE = /\.([^./\\]+)$/;
 
 export const PAGE_EXTENSION = new RegExp(
@@ -31,7 +27,13 @@ const DEFAULT_INCLUDE: Record<ContentFormat, readonly string[]> = {
 };
 
 export function isPageExtension(value: string): value is PageExtension {
-  return value in EXTENSION_FORMAT;
+  return PAGE_TYPES.some(({ extension }) => extension === value);
+}
+
+function formatOf(extension: PageExtension): PageFormat {
+  const type = PAGE_TYPES.find((entry) => entry.extension === extension);
+  if (!type) throw new Error(`未知の拡張子です: ${extension}`);
+  return type.format;
 }
 
 export function pageExtension(filePath: string): PageExtension | undefined {
@@ -46,7 +48,7 @@ export interface PageType {
 
 export function pageType(filePath: string): PageType | undefined {
   const extension = pageExtension(filePath);
-  return extension ? { extension, format: EXTENSION_FORMAT[extension] } : undefined;
+  return extension ? { extension, format: formatOf(extension) } : undefined;
 }
 
 export function pageFormat(filePath: string): PageFormat | undefined {

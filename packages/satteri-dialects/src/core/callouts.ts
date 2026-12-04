@@ -63,6 +63,7 @@ export function transformCallout(
   if (!match) return;
 
   const rawType = match[1];
+  if (rawType === undefined) return;
   const fold = match[2] ?? "";
   const lowerType = rawType.toLowerCase();
 
@@ -167,8 +168,10 @@ function splitTitleAndBody(inline: PhrasingContent[]): {
 function trimBodyStart(children: PhrasingContent[]): PhrasingContent[] {
   const body = [...children];
 
-  while (body.length > 0 && body[0].type === "text") {
-    const value = body[0].value.trimStart();
+  while (body.length > 0) {
+    const first = body[0];
+    if (!first || first.type !== "text") break;
+    const value = first.value.trimStart();
 
     if (value === "") {
       body.shift();

@@ -48,6 +48,9 @@ export function parseLinkTarget(source: string, sitePath: string): string {
   }
 
   const [raw] = lines;
+  if (raw === undefined) {
+    throw new Error(`.ln に移動先の slug を書いてください: ${sitePath}`);
+  }
 
   if (/^\[\[?[^\]]*\]\]?$/.test(raw)) {
     throw new Error(`.ln にブラケットは書きません。slug だけを書いてください: ${sitePath}`);

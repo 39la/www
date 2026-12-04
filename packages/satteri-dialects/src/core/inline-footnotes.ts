@@ -125,7 +125,7 @@ function collectSpans(
 ): void {
   for (let index = 0; index < children.length; index += 1) {
     const child = children[index];
-    if (!isText(child)) continue;
+    if (!child || !isText(child)) continue;
 
     const range = sourceRange(child);
     if (!range) continue;
@@ -184,7 +184,7 @@ function findClose(
 
   for (let index = startIndex; index < children.length; index += 1) {
     const child = children[index];
-    if (!isText(child)) continue;
+    if (!child || !isText(child)) continue;
 
     const range = sourceRange(child);
     if (!range) continue;
@@ -352,6 +352,7 @@ function rewriteParent(parent: MdastTarget, spans: Span[], context: MdastVisitor
     if (removed.has(index)) continue;
 
     const child = children[index];
+    if (!child) continue;
 
     if (isText(child) && (starts.has(index) || closers.has(index))) {
       next.push(...rewriteText(child, index, spans, closers.has(index)));
