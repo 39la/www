@@ -16,7 +16,7 @@ import { staticJsxAnchorsPlugin } from "./src/lib/links/mdx-anchors.ts";
 import { createCatalogResolver } from "./src/lib/content/catalog-manifest.ts";
 import { ensureFilesystemCatalog } from "./src/lib/content/catalog-files.ts";
 import { isTypedRef } from "./src/lib/content/catalog.ts";
-import { createContentImageIndex } from "./src/lib/media/store.ts";
+import { createContentImageIndex } from "./src/lib/content/images.ts";
 import { softBreakMdastPlugin } from "./src/lib/markdown/softbreak.ts";
 import { codeBlockA11yPlugin } from "./src/lib/markdown/code-blocks.ts";
 

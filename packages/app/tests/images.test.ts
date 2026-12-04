@@ -4,7 +4,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ContentSource } from "../src/lib/site/config";
-import { createContentImageIndex } from "../src/lib/media/store";
+import { createContentImageIndex } from "../src/lib/content/images";
 
 const workspace = path.resolve(import.meta.dir, "../../..");
 const sandbox = path.join(workspace, ".tmp", "images-test");
