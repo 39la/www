@@ -6,7 +6,6 @@ import path from "node:path";
 import { Renderer } from "@takumi-rs/core";
 import { escapeHtml } from "@cosense-toolbox/parser/html";
 import { render, setGlyphCacheMaxBytes } from "takumi-js";
-import { OG_THEME } from "./theme";
 import { OG_IMAGE } from "./image";
 import { pageViewModel, type PageEntry } from "../content/pages";
 import { SITE_HOST, SITE_LANGUAGE, SITE_NAME } from "../site";
@@ -24,6 +23,11 @@ const TITLE_SIZE_MAX = 86;
 const TITLE_SIZE_MIN = 32;
 /** 行幅の見積もりに余裕を持たせ、ブラウザ側で折り返されないようにする。 */
 const TITLE_SAFETY = 0.96;
+
+export const OG_THEME = {
+  paper: "#d6d7dc",
+  blue: "#1463e4",
+} as const;
 
 /**
  * 描画オプション。画像の見た目の一部なので、URL の hash に含める。

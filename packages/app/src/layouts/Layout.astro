@@ -16,9 +16,8 @@ interface Props {
 const { descriptor } = Astro.props;
 const client = getClient();
 
-// Discord は最後の theme-color をアクセントに使うので、cobalt の primary 1色に固定。
-const THEME_COLOR = "#1463E4";
-
+// Discordのembedが使う
+const THEME_COLOR = "#391aFF";
 const IMAGE_FALLBACK_SCRIPT = `addEventListener("error", (event) => { const target = event.target; if (target instanceof HTMLImageElement) target.remove(); }, true)`;
 ---
 

@@ -19,7 +19,6 @@ import { createCatalogResolver } from "./src/lib/content/catalog-manifest.ts";
 import { ensureFilesystemCatalog } from "./src/lib/content/catalog-files.ts";
 import { isTypedRef } from "@saqula/content/catalog";
 import { createContentImageIndex } from "./src/lib/content/images.ts";
-import { softBreakMdastPlugin } from "./src/lib/markdown/softbreak.ts";
 import { codeBlockA11yPlugin } from "./src/lib/markdown/code-blocks.ts";
 
 const projectRoot = fileURLToPath(new URL(".", import.meta.url));
@@ -102,7 +101,6 @@ export default defineConfig({
             },
           },
         }),
-        softBreakMdastPlugin(),
       ],
       hastPlugins: [...linkHandlingPlugins(siteUrl), satteriDialectsHast(), codeBlockA11yPlugin()],
     }),

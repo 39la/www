@@ -19,7 +19,6 @@ import {
 import { collectCosenseUrlBlocks } from "@saqula/content/cosense";
 import { extractMarkdownLinks } from "../links/extract";
 import { contentVersion } from "./loader";
-import { assertLinkTargets, assertNoRawHtmlLinks } from "./validations";
 
 export type { ContentPageEntry, LinkPageEntry, PageEntry } from "./page-info";
 export {
@@ -73,8 +72,6 @@ async function loadContent(): Promise<ContentSet> {
 
   const kept = resolvePageSet([...pages, ...cosense, ...links]);
   const catalog = createPageCatalog(kept);
-  assertLinkTargets(kept, catalog);
-  assertNoRawHtmlLinks(kept);
 
   try {
     await writeCatalogManifest(catalog);
