@@ -1,4 +1,4 @@
-export const EMBED_PROVIDERS = [
+const EMBED_PROVIDERS = [
   "youtube",
   "spotify",
   "soundcloud",

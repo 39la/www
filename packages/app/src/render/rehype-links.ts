@@ -1,6 +1,5 @@
-import { urlOnlyParagraph } from "./lib/links/markdown";
-import { urlBlockHast } from "./lib/links/render";
-import { linkAttributes } from "./lib/links/url";
+import { urlBlockHast } from "../links/render";
+import { linkAttributes, sameUrl } from "../links/url";
 
 type Node = {
   type: string;
@@ -22,6 +21,40 @@ function shouldSkip(ancestors: readonly Node[]): boolean {
       (node.tagName === "blockquote" ||
         (node.tagName === "section" && hasClass(node, "footnotes"))),
   );
+}
+
+function linkText(node: Readonly<Node>): string | null {
+  let text = "";
+  for (const child of node.children ?? []) {
+    if (child.type !== "text") return null;
+    text += child.value ?? "";
+  }
+  return text;
+}
+
+function urlOnlyParagraph(node: Readonly<Node>): string[] | null {
+  const hrefs: string[] = [];
+
+  for (const child of node.children ?? []) {
+    if (child.type === "text") {
+      if (child.value?.trim()) return null;
+      continue;
+    }
+
+    if (child.type !== "element") return null;
+    if (child.tagName === "br") continue;
+    if (child.tagName !== "a") return null;
+
+    const href = child.properties?.href;
+    if (typeof href !== "string" || !href) return null;
+
+    const text = linkText(child);
+    if (text === null || !sameUrl(text.trim(), href)) return null;
+
+    hrefs.push(href);
+  }
+
+  return hrefs.length > 0 ? hrefs : null;
 }
 
 export function rehypeLinks(siteUrl: string) {

@@ -3,8 +3,7 @@ import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises"
 import path from "node:path";
 import { promisify } from "node:util";
 import sharp from "sharp";
-import { fileExists } from "../cache";
-import { contentMediaSource, ingestContentMedia } from "./store";
+import { fileExists } from "../shared/cache";
 
 /**
  * 自前ホスティング画像の変種（解像度 × 形式）。
@@ -26,23 +25,23 @@ const MAX_HEIGHT = 6000;
 const WIDTHS = [400, 800, 1600] as const;
 
 /** 幅ごとの設定。`fallback` は `img` が使う。 */
-export const VARIANT_SETTINGS = {
+const VARIANT_SETTINGS = {
   jxl: { quality: 70, effort: 6 },
   avif: { quality: 45, effort: 4 },
   webp: { quality: 82, effort: 4 },
 } as const;
 
-export type VariantFormat = keyof typeof VARIANT_SETTINGS;
+type VariantFormat = keyof typeof VARIANT_SETTINGS;
 const FORMAT_ORDER: readonly VariantFormat[] = ["jxl", "avif", "webp"];
 
-export interface Variant {
+interface Variant {
   format: VariantFormat;
   width: number;
   /** `/media/<sha>-<width>q<quality>.<ext>` */
   path: string;
 }
 
-export interface VariantSet {
+interface VariantSet {
   /** 元画像（向きを直したあと）の寸法。 */
   width: number;
   height: number;
@@ -140,7 +139,7 @@ function hasJxl(): Promise<boolean> {
 }
 
 /** 元画像のローカルパス（`/media/...`）を、全変種の集合にする。 */
-export function ensureVariants(pathname: string): Promise<VariantSet | null> {
+function ensureVariants(pathname: string): Promise<VariantSet | null> {
   if (resolved.has(pathname)) return Promise.resolve(resolved.get(pathname) ?? null);
 
   const running = pending.get(pathname);
@@ -256,7 +255,7 @@ async function ensureVariantsNow(pathname: string): Promise<VariantSet | null> {
 }
 
 /** 元の幅から、生成する幅を決める。拡大はしない。 */
-export function variantWidths(sourceWidth: number): number[] {
+function variantWidths(sourceWidth: number): number[] {
   if (sourceWidth < MIN_WIDTH) return [];
 
   const widths: number[] = WIDTHS.filter((width) => width < sourceWidth);
@@ -330,7 +329,7 @@ async function encodeVariant(
 }
 
 /** 配列を、指定した同時実行数で処理する。結果の順序は入力と同じ。 */
-export async function mapLimit<T, R>(
+async function mapLimit<T, R>(
   items: readonly T[],
   limit: number,
   task: (item: T, index: number) => Promise<R>,
@@ -818,7 +817,7 @@ function scanImages(html: string): ImageTag[] {
 /** `<img>` を解決する。既定はリモート画像のローカル化と変種の生成。 */
 export async function rewriteHtmlImages(
   html: string,
-  resolve: ImageResolver = localizeImage,
+  resolve: ImageResolver,
 ): Promise<ImageRewrite> {
   profile.calls += 1;
   if (!/<img\b/i.test(html)) return { html, used: new Set() };
@@ -906,16 +905,8 @@ export async function rewriteHtmlImages(
   return { html: next, used };
 }
 
-/** 1 枚の画像を、そのまま読める URL にする。 */
-export async function localizeImage(src: string): Promise<ResolvedImage | null> {
-  if (!src.startsWith("/media/")) return { src };
-
-  const name = path.basename(src);
-  ingestContentMedia(name);
-  return withVariants(src, contentMediaSource(name));
-}
-
-async function withVariants(
+/** `/media/...` を変種込みの画像情報にする。 */
+export async function resolveMedia(
   pathname: string | null,
   remoteSource?: string,
 ): Promise<ResolvedImage | null> {

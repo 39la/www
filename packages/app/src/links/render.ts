@@ -55,7 +55,7 @@ export function el(
 }
 
 /** HTML 文字列にする。属性とテキストはここでエスケープする。 */
-export function renderMarkupHtml(node: MarkupChild | readonly MarkupChild[]): string {
+function renderMarkupHtml(node: MarkupChild | readonly MarkupChild[]): string {
   return asArray(node).map(renderHtmlNode).join("");
 }
 
@@ -72,7 +72,7 @@ function renderHtmlNode(node: MarkupChild): string {
 }
 
 /** hast にする。Markdown / MDX は生 HTML ではなく要素として受け取る必要がある。 */
-export function renderMarkupHast(node: MarkupChild | readonly MarkupChild[]): HastContent[] {
+function renderMarkupHast(node: MarkupChild | readonly MarkupChild[]): HastContent[] {
   return asArray(node).map(renderHastNode);
 }
 
@@ -156,7 +156,7 @@ function renderResolution(resolved: LinkResolution): MarkupElement | null {
   });
 }
 
-export function cardMarkup(card: CardView): MarkupElement | null {
+function cardMarkup(card: CardView): MarkupElement | null {
   const href = safeHref(card.href);
   if (!href) return null;
 

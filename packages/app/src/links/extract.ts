@@ -3,16 +3,16 @@ import type { MdastNode, MdastTarget, MdxJsxFlowElement, MdxJsxTextElement } fro
 import { isRecord } from "./json";
 import { sameUrl } from "./url";
 
-export type LinkEdge =
+type LinkEdge =
   | { kind: "wiki"; target: string; label?: string }
   | { kind: "markdown"; target: string; href: string; label?: string };
 
-export interface LinkIssue {
+interface LinkIssue {
   kind: "dynamic-jsx" | "raw-html";
   target: string;
 }
 
-export interface ExtractedLinks {
+interface ExtractedLinks {
   edges: LinkEdge[];
   /** URL だけの段落。prefetch 用に出現順で持つ。 */
   urlBlocks: string[][];

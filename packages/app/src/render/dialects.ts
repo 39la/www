@@ -6,14 +6,17 @@ import rehypeSlug from "rehype-slug";
 import rehypeStringify from "rehype-stringify";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
-import { transformCallout } from "../../satteri-dialects/src/core/callouts";
-import { transformContainer } from "../../satteri-dialects/src/core/containers";
-import { resolveCalloutOptions, resolveContainerOptions } from "../../satteri-dialects/src/options";
-import { getContentImages } from "./content-images";
+import { transformCallout } from "../../../satteri-dialects/src/core/callouts";
+import { transformContainer } from "../../../satteri-dialects/src/core/containers";
+import {
+  resolveCalloutOptions,
+  resolveContainerOptions,
+} from "../../../satteri-dialects/src/options";
+import { getContentImages } from "../content/images";
 import { rehypeShiki } from "./highlight";
 import { rehypeFigures } from "./figures";
-import type { Page } from "./loader";
-import { rehypeLinks } from "./links";
+import type { Page } from "../content/loader";
+import { rehypeLinks } from "./rehype-links";
 import { createVisitor, type Node } from "./visitor";
 
 const TYPED_REF = /^[a-z][a-z0-9+.-]*:/iu;

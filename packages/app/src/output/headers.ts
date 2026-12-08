@@ -1,10 +1,10 @@
-export const CACHE = {
+const CACHE = {
   immutable: "public, max-age=31536000, immutable",
   short: "public, max-age=3600",
   oembed: "public, max-age=86400",
 } as const;
 
-export const SECURITY_HEADERS = {
+const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Permissions-Policy": "camera=(), geolocation=(), microphone=()",
@@ -12,12 +12,12 @@ export const SECURITY_HEADERS = {
   "X-Frame-Options": "DENY",
 } as const;
 
-export interface HeaderRule {
+interface HeaderRule {
   pattern: string;
   headers: Readonly<Record<string, string>>;
 }
 
-export const STATIC_HEADER_RULES: readonly HeaderRule[] = [
+const STATIC_HEADER_RULES: readonly HeaderRule[] = [
   { pattern: "/*", headers: SECURITY_HEADERS },
   {
     pattern: "/media/*",

@@ -12,7 +12,7 @@ import { vimeo } from "./vimeo";
 import { xTwitter } from "./x";
 import { youtube } from "./youtube";
 import { hostOf, providerInfo } from "./shared";
-import type { EmbedContext, EmbedDefinition, EmbedInfo, EmbedProvider } from "./types";
+import type { EmbedContext, EmbedDefinition, EmbedInfo } from "./types";
 
 const EMBED_DEFINITIONS: readonly EmbedDefinition[] = [
   youtube,
@@ -27,10 +27,6 @@ const EMBED_DEFINITIONS: readonly EmbedDefinition[] = [
   speakerDeck,
   bandcamp,
 ];
-
-export function registeredEmbedProviders(): readonly EmbedProvider[] {
-  return EMBED_DEFINITIONS.map((definition) => definition.name);
-}
 
 export function matchEmbed(href: string, siteUrl: string): EmbedInfo | null {
   const found = findProviders(href, siteUrl);

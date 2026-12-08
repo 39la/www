@@ -1,7 +1,7 @@
 import { renderCosense } from "@saqula/content/cosense";
 import { sectionLabel } from "@saqula/content/naming";
 import type { OxContentCustomHostModule } from "@ox-content/vite-plugin/custom-host";
-import { renderDialects } from "./dialects";
+import { renderDialects } from "./render/dialects";
 import {
   renderContent,
   renderIndex,
@@ -12,21 +12,21 @@ import {
   type RelatedView,
   type SiteMeta,
   type TocEntry,
-} from "./layout";
-import { loadPages, type Page } from "./loader";
-import { renderUrlBlockSync } from "./lib/links/render";
-import { linkAttributes } from "./lib/links/url";
-import { buildJsonLd } from "./jsonld";
-import { rewriteMedia } from "./media";
-import { renderMdx } from "./mdx";
+} from "./render/layout";
+import { loadPages, type Page } from "./content/loader";
+import { renderUrlBlockSync } from "./links/render";
+import { linkAttributes } from "./links/url";
+import { buildJsonLd } from "./output/jsonld";
+import { rewriteMedia } from "./build/media";
+import { renderMdx } from "./render/mdx";
 import {
   buildRelatedGraph,
   createCatalog,
   relatedFor,
   resolveLinkPage,
   type RelatedLinks,
-} from "./related";
-import { renderOg } from "./og";
+} from "./content/related";
+import { renderOg } from "./output/og";
 import {
   headersFile,
   linkPreviews,

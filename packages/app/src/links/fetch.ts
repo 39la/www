@@ -32,7 +32,7 @@ interface FetchedHtml {
   finalUrl: string;
 }
 
-export function fetchUrl(input: URL | string, init: RequestInit): Promise<Response> {
+function fetchUrl(input: URL | string, init: RequestInit): Promise<Response> {
   if (typeof Bun !== "undefined" && typeof Bun.fetch === "function") {
     return Bun.fetch(input, init);
   }
@@ -219,7 +219,7 @@ export function parseMetaTags(html: string): Map<string, string> {
   return meta;
 }
 
-export function titleTag(html: string): string | undefined {
+function titleTag(html: string): string | undefined {
   let title: string | undefined;
   const document = parse(html.slice(0, META_HEAD_LIMIT));
 
@@ -243,7 +243,7 @@ export function decodeHtmlEntities(value: string): string {
   return textOf(parseFragment(value));
 }
 
-export function htmlText(value: string | undefined): string {
+function htmlText(value: string | undefined): string {
   if (!value) return "";
   return textOf(parseFragment(value)).replace(/\s+/g, " ").trim();
 }
@@ -254,13 +254,13 @@ function textOf(node: Node): string {
   return node.childNodes.map(textOf).join("");
 }
 
-export function isChallengeHtml(html: string): boolean {
+function isChallengeHtml(html: string): boolean {
   const title = titleTag(html);
   if (title && isChallengeTitle(title)) return true;
   return /(?:cf-chl-|challenge-platform|__cf_chl|cf_chl_opt)/i.test(html);
 }
 
-export function isChallengeTitle(title: string): boolean {
+function isChallengeTitle(title: string): boolean {
   return /^(client challenge|just a moment|attention required|access denied|checking your browser)/i.test(
     title,
   );
@@ -278,7 +278,7 @@ export async function fetchCardMetadata(key: string): Promise<ParsedMetadata | n
   return page ? parseCardMetadata(page.html, page.finalUrl) : null;
 }
 
-export function parseCardMetadata(html: string, finalUrl: string): ParsedMetadata {
+function parseCardMetadata(html: string, finalUrl: string): ParsedMetadata {
   const meta = parseMetaTags(html);
   const url = resolveWebUrl(finalUrl, finalUrl);
   const host = url?.host ?? finalUrl;

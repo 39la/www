@@ -1,6 +1,6 @@
 import type { Child, FC } from "hono/jsx";
 import { raw } from "hono/html";
-import { serializeJsonLd } from "./jsonld";
+import { serializeJsonLd } from "../output/jsonld";
 
 export interface SiteMeta {
   name: string;

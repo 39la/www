@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { writeFileAtomic } from "../cache";
+import { writeFileAtomic } from "../shared/cache";
 import { matchEmbed, resolveEmbedAsync, type EmbedInfo } from "./embeds";
 import { fetchCardMetadata, type ParsedMetadata } from "./fetch";
 import { isRecord } from "./json";
@@ -32,7 +32,6 @@ const CACHE_TTL = 30 * 24 * 60 * 60 * 1000;
 const NEGATIVE_TTL = 7 * 24 * 60 * 60 * 1000;
 const MISS_TTL = 10 * 60 * 1000;
 const CONCURRENCY = 24;
-const PREFETCH_CHUNK = 32;
 const DISABLED = process.env.LINK_CARDS === "off";
 
 const memory = new Map<string, LinkContent>();
@@ -68,27 +67,6 @@ export function resolveLinkSync(href: string, siteUrl: string): LinkResolution {
   return fast.content
     ? { href: fast.href, key: fast.key, content: fast.content }
     : fallbackResolution(href, fast.key);
-}
-
-export async function prefetchLinks(hrefs: readonly string[], siteUrl: string): Promise<void> {
-  const targets = new Map<string, string>();
-  for (const href of hrefs) {
-    const key = cacheKey(href, siteUrl);
-    if (key) targets.set(key, href);
-  }
-
-  const list = [...targets.values()];
-  for (let index = 0; index < list.length; index += PREFETCH_CHUNK) {
-    await Promise.all(
-      list.slice(index, index + PREFETCH_CHUNK).map((href) => resolveLink(href, siteUrl)),
-    );
-  }
-}
-
-export function clearLinkCache(): void {
-  memory.clear();
-  misses.clear();
-  pending.clear();
 }
 
 function fastPath(href: string, siteUrl: string, resolveDirect: boolean): FastPath {

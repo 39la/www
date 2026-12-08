@@ -1,7 +1,7 @@
 import { Feed as FeedWriter, type Item } from "feed";
 import { trimSlashes } from "@saqula/content/slug";
-import { renderHeadersFile } from "./lib/http/policy";
-import type { Page } from "./loader";
+import { renderHeadersFile } from "./headers";
+import type { Page } from "../content/loader";
 
 export interface SiteInfo {
   url: string;

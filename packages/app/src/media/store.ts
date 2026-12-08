@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import {
-  copyFileSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -9,10 +8,9 @@ import {
   writeFileSync,
   type Stats,
 } from "node:fs";
-import { copyFile, mkdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileTypeFromBuffer, fileTypeFromFile } from "file-type";
-import { contentSourceDirs } from "../../content-config";
 
 /**
  * 画像の実体から MIME と拡張子を決める。
@@ -99,10 +97,6 @@ export async function detectImageType(
   return mime ? BY_MIME[mime] : undefined;
 }
 
-export function typeFromExtension(extension: string): ImageType | undefined {
-  return TYPES[extension.toLowerCase()];
-}
-
 export async function detectImageTypeFromFile(filePath: string): Promise<ImageType | undefined> {
   const detected = await fileTypeFromFile(filePath).catch(() => undefined);
   const type = detected ? TYPES[detected.ext] : undefined;
@@ -121,9 +115,9 @@ function isSvg(bytes: Uint8Array): boolean {
 }
 
 export const MEDIA_ROOT = path.join(process.cwd(), ".cache", "media");
-export const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
+const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
 
-export function storeMediaBytes(bytes: Uint8Array, type: ImageType): string {
+function storeMediaBytes(bytes: Uint8Array, type: ImageType): string {
   const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 24);
   const pathname = `/media/${hash}.${type.extension}`;
   const filePath = path.join(MEDIA_ROOT, `${hash}.${type.extension}`);
@@ -138,73 +132,6 @@ export function storeMediaBytes(bytes: Uint8Array, type: ImageType): string {
   return pathname;
 }
 
-/**
- * `/media/...` の実体と、ビルド時のコピー。
- *
- * 実体は `.cache/media`（内容の SHA-256 名）。dev は endpoint が返し、
- * ビルドでは参照されたファイルだけを `dist/media` に写す。
- * 画像の取り込みと圧縮は `scripts/localize-image.ts` と dev/build 時の変種生成で行う。
- */
-
-export interface MediaFile {
-  bytes: Uint8Array<ArrayBuffer>;
-  mime: ImageMime | "application/octet-stream";
-}
-
-/** dev の `/media/[...path]` が返す実体。 */
-export async function readMedia(pathname: string): Promise<MediaFile | null> {
-  const fileName = fileNameOf(pathname);
-  if (!fileName) return null;
-
-  try {
-    const bytes = new Uint8Array(await readFile(path.join(MEDIA_ROOT, fileName)));
-    return { bytes, mime: mimeOfExtension(fileName) };
-  } catch {
-    return null;
-  }
-}
-
-/** ビルドの最後に、参照されたファイルだけを出力先へ写す。 */
-export async function copyMediaTo(outDir: string, paths: Iterable<string>): Promise<number> {
-  const target = path.join(outDir, "media");
-  const unique = [...new Set(paths)];
-  if (unique.length === 0) return 0;
-
-  await mkdir(target, { recursive: true });
-
-  let copied = 0;
-  for (const pathname of unique) {
-    const fileName = fileNameOf(pathname);
-    if (!fileName) continue;
-
-    try {
-      await copyFile(path.join(MEDIA_ROOT, fileName), path.join(target, fileName));
-      copied += 1;
-    } catch {
-      continue;
-    }
-  }
-
-  return copied;
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function fileNameOf(pathname: string): string | null {
-  const match =
-    /^\/media\/([a-f0-9]{24}(?:-\d+q\d+)?)\.(png|jpg|gif|webp|avif|jxl|svg|bmp|ico)$/.exec(
-      pathname,
-    );
-  return match ? `${match[1]}.${match[2]}` : null;
-}
-
-function mimeOfExtension(fileName: string): ImageMime | "application/octet-stream" {
-  const extension = fileName.slice(fileName.lastIndexOf(".") + 1);
-  return typeFromExtension(extension)?.mime ?? "application/octet-stream";
-}
-
 interface CacheEntry {
   mtimeMs: number;
   size: number;
@@ -212,7 +139,6 @@ interface CacheEntry {
 }
 
 const cache = new Map<string, CacheEntry>();
-const sourceCache = new Map<string, string | null>();
 
 export function ingestLocalImage(filePath: string, type: ImageType): string | null {
   const absolute = path.resolve(filePath);
@@ -238,47 +164,4 @@ function storeImage(absolute: string, stat: Stats, type: ImageType): string | nu
   if (!stat.isFile() || stat.size === 0 || stat.size > MAX_MEDIA_BYTES) return null;
 
   return storeMediaBytes(readFileSync(absolute), type);
-}
-
-/** content の `_media` に置いた画像を、`.cache/media` に取り込む。 */
-export function ingestContentMedia(name: string): void {
-  if (!/^[a-f0-9]{24}(?:-\d+q\d+)?\.[a-z0-9]+$/.test(name)) return;
-
-  const target = path.join(MEDIA_ROOT, name);
-  if (existsSync(target)) return;
-
-  for (const dir of contentSourceDirs()) {
-    const source = path.join(dir, "_media", name);
-    try {
-      if (!statSync(source).isFile()) continue;
-      mkdirSync(MEDIA_ROOT, { recursive: true });
-      copyFileSync(source, target);
-      return;
-    } catch {
-      continue;
-    }
-  }
-}
-
-/** `scripts/localize-image.ts` が残した元 URL（ビューワーの「原本を開く」用）。 */
-export function contentMediaSource(name: string): string | undefined {
-  const key = name.slice(0, name.lastIndexOf("."));
-  const cached = sourceCache.get(key);
-  if (cached !== undefined) return cached ?? undefined;
-
-  for (const dir of contentSourceDirs()) {
-    try {
-      const raw = readFileSync(path.join(dir, "_media", `${key}.json`), "utf8");
-      const parsed: unknown = JSON.parse(raw);
-      const source =
-        isRecord(parsed) && typeof parsed.source === "string" ? parsed.source : undefined;
-      sourceCache.set(key, source ?? null);
-      return source;
-    } catch {
-      continue;
-    }
-  }
-
-  sourceCache.set(key, null);
-  return undefined;
 }

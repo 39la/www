@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
 import { cp, readdir, rm } from "node:fs/promises";
 import path from "node:path";
-import { flushMediaMetadata, mediaProfile, rewriteHtmlImages } from "./lib/media/render";
+import { localizeImage } from "../content/media";
+import { flushMediaMetadata, mediaProfile, rewriteHtmlImages } from "../media/render";
 
 const used = new Set<string>();
 let registered = false;
@@ -21,7 +22,7 @@ async function copyUsed(): Promise<void> {
 }
 
 export async function rewriteMedia(html: string): Promise<string> {
-  const { html: next, used: pageUsed } = await rewriteHtmlImages(html);
+  const { html: next, used: pageUsed } = await rewriteHtmlImages(html, localizeImage);
   for (const pathname of pageUsed) used.add(pathname);
 
   if (!registered) {
