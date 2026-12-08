@@ -12,7 +12,7 @@ import {
 import { copyFile, mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileTypeFromBuffer, fileTypeFromFile } from "file-type";
-import { contentSourceDirs } from "../site/config";
+import { contentSourceDirs } from "../../content-config";
 
 /**
  * 画像の実体から MIME と拡張子を決める。

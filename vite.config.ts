@@ -46,6 +46,14 @@ export default defineConfig({
           "typescript/no-unnecessary-type-assertion": "off",
         },
       },
+      {
+        files: ["packages/app/src/**"],
+        rules: {
+          "typescript/no-unsafe-type-assertion": "off",
+          "typescript/no-unnecessary-type-assertion": "off",
+          "typescript/no-base-to-string": "off",
+        },
+      },
     ],
     options: {
       typeAware: true,

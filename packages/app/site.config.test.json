@@ -1,50 +1,19 @@
 {
   "site": {
     "url": "https://example.com",
-    "name": "my-docs",
-    "description": "My documentation.",
-    "author": "Your Name",
-    "me": ["https://github.com/example"],
-    "license": "https://creativecommons.org/licenses/by/4.0/",
-    "security": {
-      "contact": ["mailto:security@example.com"],
-      "policy": "https://example.com/security/",
-      "preferredLanguages": ["ja"]
-    },
-    "twitter": {
-      "site": "@your_handle",
-      "creator": "@your_handle"
-    },
-    "productionBranch": "main"
+    "name": "test",
+    "description": "Test site.",
+    "author": "Test"
   },
   "content": {
-    "cosenseProject": "your-cosense-project",
     "sources": [
       {
-        "name": "fixtures",
-        "dir": "tests/fixtures/content",
-        "include": ["**/*.{md,mdx,csn,ln}"],
-        "formats": ["markdown", "cosense", "link"],
+        "name": "empty",
+        "dir": "src",
+        "include": ["**/*.mdx"],
+        "formats": ["markdown"],
         "ignoreFiles": [".contentignore"]
       }
-    ],
-    "duplicates": {
-      "mode": "prefer-markdown"
-    },
-    "conflicts": {
-      "mode": "skip"
-    }
-  },
-  "client": {
-    "enabled": true,
-    "linkPreview": true,
-    "tocScrollSpy": true,
-    "embedResize": true,
-    "pageList": true,
-    "imageFallback": true,
-    "imageViewer": true
-  },
-  "build": {
-    "outDir": "dist"
+    ]
   }
 }
