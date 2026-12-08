@@ -1,8 +1,8 @@
 import { collectLinks } from "@cosense-toolbox/parser/utils";
-import { getCosensePage } from "@saqula/content/cosense";
-import { PageCatalog, type CatalogResolution } from "@saqula/content/catalog";
+import { getCosensePage } from "@saqula/content";
+import { PageCatalog, type CatalogResolution } from "./catalog";
 import { buildPageGraph, type PageGraph } from "../links/graph";
-import { extractMarkdownLinks } from "../links/extract";
+import { extractMarkdownLinks } from "@saqula/content";
 import type { Page } from "./loader";
 
 export interface TwoHopGroup {

@@ -1,7 +1,7 @@
 import type { EmbedDefinition } from "./types";
 import { tagAttribute } from "../fetch";
 import { fetchJson } from "../fetch";
-import { isRecord, stringValue } from "../json";
+import { isRecord, stringValue } from "@saqula/content";
 import { pathSegments, trustedEmbedSrc } from "./shared";
 
 export const speakerDeck: EmbedDefinition = {

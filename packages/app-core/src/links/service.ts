@@ -4,8 +4,8 @@ import path from "node:path";
 import { writeFileAtomic } from "../shared/cache";
 import { matchEmbed, resolveEmbedAsync, type EmbedInfo } from "./embeds";
 import { fetchCardMetadata, type ParsedMetadata } from "./fetch";
-import { isRecord } from "./json";
-import { fallbackTitle, isSameOrigin, normalizedUrlOf } from "./url";
+import { isRecord } from "@saqula/content";
+import { fallbackTitle, isSameOrigin, normalizedUrlOf } from "@saqula/content";
 
 export type LinkContent = (EmbedInfo & { type: "embed" }) | (ParsedMetadata & { type: "card" });
 

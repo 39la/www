@@ -1,5 +1,5 @@
 import { Feed as FeedWriter, type Item } from "feed";
-import { trimSlashes } from "@saqula/content/slug";
+import { trimSlashes } from "@saqula/content";
 import { renderHeadersFile } from "./headers";
 import type { Page } from "../content/loader";
 

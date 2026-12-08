@@ -3,7 +3,6 @@ import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises"
 import path from "node:path";
 import { promisify } from "node:util";
 import sharp from "sharp";
-import { fileExists } from "../shared/cache";
 
 /**
  * 自前ホスティング画像の変種（解像度 × 形式）。
@@ -947,6 +946,14 @@ async function originalPath(pathname: string, fallback: string): Promise<string>
   }
 
   return fallback;
+}
+
+async function fileExists(file: string): Promise<boolean> {
+  try {
+    return (await stat(file)).isFile();
+  } catch {
+    return false;
+  }
 }
 
 function collectSrcset(srcset: string | undefined, used: Set<string>): void {

@@ -1,7 +1,10 @@
-import { fenceLines } from "./markdown";
-import { cosenseTitle } from "./cosense";
-import { PAGE_EXTENSION, type PageFormat } from "./formats";
-import { trimSlashes } from "./slug";
+import {
+  cosenseTitle,
+  fenceLines,
+  PAGE_EXTENSION,
+  trimSlashes,
+  type PageFormat,
+} from "@saqula/content";
 
 const HEADING_RE = /^ {0,3}#[ \t]+(.*)$/;
 const CLOSING_HASHES_RE = /[ \t]+#+[ \t]*$/;

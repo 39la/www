@@ -1,5 +1,5 @@
-import { renderCosense } from "@saqula/content/cosense";
-import { sectionLabel } from "@saqula/content/naming";
+import { renderCosense } from "@saqula/content";
+import { sectionLabel } from "@saqula/app-core";
 import type { OxContentCustomHostModule } from "@ox-content/vite-plugin/custom-host";
 import { renderDialects } from "./render/dialects";
 import {
@@ -12,11 +12,11 @@ import {
   type RelatedView,
   type TocEntry,
 } from "./render/layout";
-import { loadPages, type Page } from "@saqula/app-core/content/loader";
-import { renderUrlBlockSync } from "@saqula/app-core/links/render";
-import { linkAttributes } from "@saqula/app-core/links/url";
-import { buildJsonLd } from "@saqula/app-core/output/jsonld";
-import { rewriteMedia } from "./build/media";
+import { loadPages, type Page } from "@saqula/app-core";
+import { renderUrlBlockSync } from "@saqula/app-core";
+import { linkAttributes } from "@saqula/content";
+import { buildJsonLd } from "@saqula/app-core";
+import { renderOg, rewriteMedia } from "./build";
 import { renderMdx } from "./render/mdx";
 import {
   buildRelatedGraph,
@@ -24,9 +24,8 @@ import {
   relatedFor,
   resolveLinkPage,
   type RelatedLinks,
-} from "@saqula/app-core/content/related";
-import type { SiteMeta } from "@saqula/app-core/site";
-import { renderOg } from "./output/og";
+} from "@saqula/app-core";
+import type { SiteMeta } from "@saqula/app-core";
 import {
   headersFile,
   linkPreviews,
@@ -40,7 +39,7 @@ import {
   securityTxt,
   siteOembed,
   type SiteInfo,
-} from "@saqula/app-core/output";
+} from "@saqula/app-core";
 
 type RenderContext = {
   assets: { document(input?: unknown): { headHtml: string } };

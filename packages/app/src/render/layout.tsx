@@ -1,7 +1,7 @@
 import type { Child, FC } from "hono/jsx";
 import { raw } from "hono/html";
-import { serializeJsonLd } from "@saqula/app-core/output/jsonld";
-import type { SiteMeta } from "@saqula/app-core/site";
+import { serializeJsonLd } from "@saqula/app-core";
+import type { SiteMeta } from "@saqula/app-core";
 
 export interface PageMetaData {
   title: string;

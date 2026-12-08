@@ -3,7 +3,7 @@
 `saqu.la` で利用しているコードベース。
 現在開発中で、今後も大きな変動があると思います。
 
-Vite + ox-content の custom host で動いています。Markdown は ox-content、MDX は MDX.js + Hono JSX、メディア・リンクカード・content読み込み・出力生成は `packages/app-core` に分離しています。
+Vite + ox-content の custom host で動いています。Markdown は ox-content、MDX は MDX.js + Hono JSX、content構文は `packages/content`、メディアは `packages/app-media`、読み込み・リンク・出力は `packages/app-core`、ox-content/Hono側は `packages/app` に分離しています。
 
 cosense 対応のため `@cosense-toolbox/parser` に依存しています。
 

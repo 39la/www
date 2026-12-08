@@ -2,8 +2,10 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createContentImageIndex } from "@saqula/app-core";
+import { createLocalizeImage } from "@saqula/app-core";
 
-export interface ContentSource {
+interface ContentSource {
   name: string;
   dir: string;
   formats?: string[];
@@ -11,12 +13,10 @@ export interface ContentSource {
   ignoreFiles?: string[];
 }
 
-type Source = ContentSource;
-
 const config = JSON.parse(
-  readFileSync(fileURLToPath(new URL("../../site.config.json", import.meta.url)), "utf8"),
+  readFileSync(fileURLToPath(new URL("../site.config.json", import.meta.url)), "utf8"),
 ) as {
-  content: { sources: Source[] };
+  content: { sources: ContentSource[] };
 };
 
 function resolveDir(value: string): string {
@@ -25,11 +25,11 @@ function resolveDir(value: string): string {
   return path.isAbsolute(value) ? value : path.resolve(value);
 }
 
-export function contentSourceDirs(): string[] {
+function contentSourceDirs(): string[] {
   return config.content.sources.map((source) => resolveDir(source.dir));
 }
 
-export function getContent() {
+function getContent() {
   return {
     sources: config.content.sources.map((source) => ({
       ...source,
@@ -38,6 +38,15 @@ export function getContent() {
   };
 }
 
-export function resolveContentPath(value: string): string {
+function resolveContentPath(value: string): string {
   return resolveDir(value);
 }
+
+let pending: ReturnType<typeof createContentImageIndex> | undefined;
+
+export function getContentImages() {
+  pending ??= createContentImageIndex(getContent().sources, resolveContentPath);
+  return pending;
+}
+
+export const localizeImage = createLocalizeImage(contentSourceDirs);

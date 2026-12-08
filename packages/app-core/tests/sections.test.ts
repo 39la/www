@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { sectionLabel } from "../src/naming";
+import { sectionLabel } from "../src/content/naming";
 
 describe("sectionLabel", () => {
   test("先頭の番号を落として読みやすくする", () => {

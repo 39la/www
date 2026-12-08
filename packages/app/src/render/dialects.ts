@@ -1,21 +1,21 @@
 import { pathToFileURL } from "node:url";
 import { parseInner } from "@osdlc/markdown-link";
 import * as unplugin from "@ox-content/unplugin";
-import { splitFrontmatter } from "@saqula/content/frontmatter";
+import { splitFrontmatter } from "@saqula/content";
 import rehypeSlug from "rehype-slug";
 import rehypeStringify from "rehype-stringify";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
-import { transformCallout } from "../../../satteri-dialects/src/core/callouts";
-import { transformContainer } from "../../../satteri-dialects/src/core/containers";
 import {
   resolveCalloutOptions,
   resolveContainerOptions,
-} from "../../../satteri-dialects/src/options";
-import { getContentImages } from "../content/images";
+  transformCallout,
+  transformContainer,
+} from "@saqula/satteri-dialects";
+import { getContentImages } from "../content";
 import { rehypeShiki } from "./highlight";
 import { rehypeFigures } from "./figures";
-import type { Page } from "@saqula/app-core/content/loader";
+import type { Page } from "@saqula/app-core";
 import { rehypeLinks } from "./rehype-links";
 import { createVisitor, type Node } from "./visitor";
 

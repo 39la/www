@@ -47,7 +47,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["packages/app/src/**", "packages/app-core/src/**"],
+        files: ["packages/app/src/**", "packages/app-core/src/**", "packages/app-media/src/**"],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",
           "typescript/no-unnecessary-type-assertion": "off",

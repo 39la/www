@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { describePage } from "../src/describe-page";
-import { includeForFormats, pageFormat } from "../src/formats";
+import { describePage } from "../src/content/describe-page";
+import { includeForFormats, pageFormat } from "@saqula/content";
 
 describe("pageFormat", () => {
   test("拡張子から形式を決める", () => {

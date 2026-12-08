@@ -25,6 +25,7 @@
         "@ox-content/unplugin": "3.10.2",
         "@ox-content/vite-plugin": "3.10.2",
         "@saqula/app-core": "workspace:*",
+        "@saqula/app-media": "workspace:*",
         "@saqula/content": "workspace:*",
         "@saqula/satteri-dialects": "workspace:*",
         "@shikijs/themes": "^4.6.0",
@@ -47,13 +48,25 @@
       "version": "0.0.1",
       "dependencies": {
         "@cosense-toolbox/parser": "0.1.0-beta.10",
+        "@osdlc/markdown-link": "^0.11.1",
+        "@saqula/app-media": "workspace:*",
         "@saqula/content": "workspace:*",
         "feed": "^6",
-        "file-type": "^22.3.0",
+        "ignore": "^7.0.16",
         "parse5": "^8.1.1",
         "satteri": "^0.11.6",
-        "sharp": "^0.35.6",
         "tinyglobby": "^0.2.17",
+      },
+      "devDependencies": {
+        "@types/node": "^24.0.0",
+      },
+    },
+    "packages/app-media": {
+      "name": "@saqula/app-media",
+      "version": "0.0.1",
+      "dependencies": {
+        "file-type": "^22.3.0",
+        "sharp": "^0.35.6",
       },
       "devDependencies": {
         "@types/node": "^24.0.0",
@@ -591,6 +604,8 @@
     "@saqula/app": ["@saqula/app@workspace:packages/app"],
 
     "@saqula/app-core": ["@saqula/app-core@workspace:packages/app-core"],
+
+    "@saqula/app-media": ["@saqula/app-media@workspace:packages/app-media"],
 
     "@saqula/content": ["@saqula/content@workspace:packages/content"],
 

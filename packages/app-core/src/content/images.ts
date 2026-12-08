@@ -1,10 +1,10 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { globSync } from "tinyglobby";
-import { normalizeKey } from "@saqula/content/key";
-import { detectImageTypeFromFile, ingestLocalImage, type ImageType } from "../media/store";
+import { normalizeKey } from "@saqula/content";
+import { detectImageTypeFromFile, ingestLocalImage, type ImageType } from "@saqula/app-media";
 import type { ContentSource } from "./types";
-import { createIgnoreMatcher } from "@saqula/content/ignore";
+import { createIgnoreMatcher } from "./ignore";
 
 const IMAGE_EXTENSION = /\.(?:png|jpe?g|gif|webp|avif|jxl|svg|bmp|ico)$/i;
 const IMAGE_GLOB = "**/*.{png,jpg,jpeg,gif,webp,avif,jxl,svg,bmp,ico}";

@@ -1,8 +1,13 @@
-import type { Visibility } from "./index";
+import {
+  pageType,
+  PAGE_EXTENSION,
+  routeSlug,
+  type PageExtension,
+  type PageFormat,
+  type Visibility,
+} from "@saqula/content";
 import type { CatalogPage } from "./catalog";
-import { pageType, PAGE_EXTENSION, type PageExtension, type PageFormat } from "./formats";
 import { fileStem, pageTitle, resolveSlug } from "./naming";
-import { routeSlug } from "./slug";
 
 export interface DescribePageInput {
   filePath: string;

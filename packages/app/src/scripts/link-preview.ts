@@ -1,5 +1,3 @@
-import { trimSlashes } from "@saqula/content/slug";
-
 interface PreviewEntry {
   path: string;
   title: string;
@@ -9,6 +7,8 @@ interface PreviewEntry {
 const DATA_URL = `${import.meta.env.BASE_URL}link-previews.json`;
 const PREVIEW_ID = "link-preview";
 const HIDE_DELAY = 120;
+
+const trimSlashes = (value: string): string => value.replace(/^\/+|\/+$/g, "");
 
 const normalizePath = (path: string): string => trimSlashes(path) || "/";
 

@@ -1,7 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { resolveMedia, type ResolvedImage } from "../media/render";
-import { MEDIA_ROOT } from "../media/store";
+import { resolveMedia, type ResolvedImage } from "@saqula/app-media";
+import { MEDIA_ROOT } from "@saqula/app-media";
 
 export function createLocalizeImage(contentSourceDirs: () => string[]) {
   const sourceCache = new Map<string, string | null>();

@@ -1,5 +1,5 @@
 import { el, type MarkupElement } from "../render";
-import { isSameOrigin, normalizeUrl, parseWebUrl, resolveWebUrl } from "../url";
+import { isSameOrigin, normalizeUrl, parseWebUrl, resolveWebUrl } from "@saqula/content";
 import { bandcamp } from "./bandcamp";
 import { instagram } from "./instagram";
 import { internetArchive } from "./internet-archive";

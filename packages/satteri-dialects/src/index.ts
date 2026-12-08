@@ -13,3 +13,7 @@ export type {
   WikiLinkResolution,
   WikiLinksOptions,
 } from "./types";
+
+export { transformCallout } from "./core/callouts";
+export { transformContainer } from "./core/containers";
+export { resolveCalloutOptions, resolveContainerOptions } from "./options";

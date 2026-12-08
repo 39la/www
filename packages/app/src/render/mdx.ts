@@ -1,9 +1,9 @@
 import { compile, run } from "@mdx-js/mdx";
-import { splitFrontmatter } from "@saqula/content/frontmatter";
+import { splitFrontmatter } from "@saqula/content";
 import rehypeSlug from "rehype-slug";
 import * as runtime from "hono/jsx";
 import type { TocEntry } from "./layout";
-import type { Page } from "@saqula/app-core/content/loader";
+import type { Page } from "@saqula/app-core";
 
 function jsx(type: unknown, props: Record<string, unknown> | null, key?: unknown) {
   const { children, ...rest } = props ?? {};

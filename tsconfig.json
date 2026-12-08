@@ -14,6 +14,8 @@
   "include": [
     "packages/app/src/**/*",
     "packages/app-core/src/**/*",
+    "packages/app-core/tests/**/*",
+    "packages/app-media/src/**/*",
     "packages/app/og-template.ts",
     "packages/app/vite.config.ts",
     "packages/app/scripts/**/*",
