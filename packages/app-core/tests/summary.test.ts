@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { stripBareUrls } from "../src/content/summary";
+import { stripBareUrls } from "../src/content/metadata";
 
 describe("stripBareUrls", () => {
   test("裸の URL を落とす", () => {

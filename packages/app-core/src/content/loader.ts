@@ -11,31 +11,15 @@ import {
   type VisibilityConfig,
   type VisibilityInput,
 } from "@saqula/visibility";
-import { cosensePlainText } from "@saqula/cosense";
 import { pageDates } from "./dates";
 import { describePage } from "./describe-page";
-import { includeForFormats, pageType } from "@saqula/content";
 import { createContentImageIndex } from "./images";
 import { parseLinkTarget } from "@saqula/content";
 import { splitFrontmatter } from "@saqula/content";
-import { createIgnoreRules } from "./ignore";
-import {
-  firstContentImage,
-  markdownPlainText,
-  safeImageUrl,
-  stripBareUrls,
-  truncateExcerpt,
-} from "./summary";
-import { glob } from "tinyglobby";
-import { pathToFileURL } from "node:url";
+import { resolvePageMetadata } from "./metadata";
+import { discoverSourceFiles, readSourceFiles, type FileSource } from "./files";
 
-interface SourceConfig {
-  name: string;
-  dir: string;
-  include?: string[];
-  formats?: string[];
-  ignoreFiles?: string[];
-  ignore?: string[];
+interface SourceConfig extends FileSource {
   visibility?: VisibilityInput;
 }
 
@@ -95,8 +79,6 @@ export interface LoadResult {
   client: { enabled: boolean; pageList: boolean };
 }
 
-const DEFAULT_INCLUDE = ["**/*.{md,mdx}"];
-
 function resolveDir(root: string, dir: string): string {
   if (dir === "~") return homedir();
   if (dir.startsWith("~/")) return path.join(homedir(), dir.slice(2));
@@ -128,21 +110,16 @@ export async function loadPages(root: string): Promise<LoadResult> {
   const visibilityResolver = createVisibilityResolver(config.content.visibility ?? {});
   const markers = config.content.visibility?.markers;
 
+  const scanStart = performance.now();
   const sources = await Promise.all(
     config.content.sources.map(async (source) => {
       const dir = resolveDir(root, source.dir);
-      const rules = await createIgnoreRules(
-        dir,
-        source.ignoreFiles,
-        source.ignore ?? config.content.ignore,
-        (file) => warnings.push(`${source.name}: ignore ファイルがありません: ${file}`),
-      );
-      const include =
-        source.include ??
-        (source.formats?.length ? includeForFormats(source.formats as never) : DEFAULT_INCLUDE);
-      return { source, dir, rules, include };
+      const discovered = await discoverSourceFiles(source, dir, config.content.ignore);
+      warnings.push(...discovered.warnings);
+      return { source, dir, rules: discovered.rules, files: discovered.files };
     }),
   );
+  profile.scan += performance.now() - scanStart;
   const rulesBySource = new Map(sources.map(({ source, rules }) => [source.name, rules]));
 
   const imageStart = performance.now();
@@ -153,43 +130,9 @@ export async function loadPages(root: string): Promise<LoadResult> {
   );
   profile.image = performance.now() - imageStart;
 
-  for (const { source, dir, rules, include } of sources) {
-    const scanStart = performance.now();
-    const matches = await glob(include, {
-      cwd: dir,
-      absolute: true,
-      onlyFiles: true,
-      dot: true,
-      followSymbolicLinks: false,
-      caseSensitiveMatch: false,
-      ignore: rules.globIgnore,
-    });
-    profile.scan += performance.now() - scanStart;
-
-    const priority = (file: string): number => {
-      const format = pageType(file)?.format;
-      if (format === "markdown" || format === "mdx") return 0;
-      if (format === "cosense") return 1;
-      return 2;
-    };
-
-    const candidates = matches
-      .sort((a, b) => priority(a) - priority(b) || a.localeCompare(b))
-      .filter((filePath) => !rules.ignores(path.relative(dir, filePath).split(path.sep).join("/")));
-
-    const fileSources = new Map<string, string | Error>();
+  for (const { source, dir, files: candidates } of sources) {
     const readStart = performance.now();
-    for (let index = 0; index < candidates.length; index += 64) {
-      await Promise.all(
-        candidates.slice(index, index + 64).map(async (filePath) => {
-          try {
-            fileSources.set(filePath, await fs.readFile(filePath, "utf8"));
-          } catch (error) {
-            fileSources.set(filePath, error instanceof Error ? error : new Error(String(error)));
-          }
-        }),
-      );
-    }
+    const fileSources = await readSourceFiles(candidates);
     profile.read += performance.now() - readStart;
 
     for (const filePath of candidates) {
@@ -252,20 +195,15 @@ export async function loadPages(root: string): Promise<LoadResult> {
         });
         profile.dates += performance.now() - datesStart;
         const summaryStart = performance.now();
-        const explicitSummary = typeof data.summary === "string" ? data.summary.trim() : "";
-        const plain = stripBareUrls(
-          description.format === "cosense" ? cosensePlainText(body) : markdownPlainText(body),
-        );
-        const summary =
-          explicitSummary || (plain && plain !== description.title ? truncateExcerpt(plain) : "");
-        const fileURL = pathToFileURL(filePath) as unknown as URL;
-        const explicitThumbnail =
-          typeof data.thumbnail === "string" ? data.thumbnail.trim() : undefined;
-        const thumbnail = explicitThumbnail
-          ? (images.resolveLocal(explicitThumbnail, fileURL) ?? safeImageUrl(explicitThumbnail))
-          : firstContentImage(body, description.format === "cosense", (url) =>
-              images.resolveLocal(url, fileURL),
-            );
+        const metadata = resolvePageMetadata({
+          body,
+          format: description.format,
+          title: description.title,
+          filePath,
+          relativePath,
+          data,
+          images,
+        });
         profile.summary += performance.now() - summaryStart;
 
         pages.push({
@@ -285,15 +223,10 @@ export async function loadPages(root: string): Promise<LoadResult> {
           extension: description.extension,
           format: description.format,
           target,
-          section:
-            typeof data.section === "string"
-              ? data.section.trim()
-              : relativePath.includes("/")
-                ? (relativePath.split("/")[0] ?? "")
-                : "",
+          section: metadata.section,
           visibility: resolvedVisibility.visibility,
-          summary,
-          thumbnail,
+          summary: metadata.summary,
+          thumbnail: metadata.thumbnail,
           created: dates.created,
           updated: dates.updated,
         });

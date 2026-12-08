@@ -1,39 +1,88 @@
 import { existsSync, promises as fs, readFileSync, type Dirent } from "node:fs";
 import path from "node:path";
+import { includeForFormats, pageType } from "@saqula/content";
 import ignore, { type Ignore } from "ignore";
+import { glob } from "tinyglobby";
 
-export interface IgnoreSource {
-  ignoreFiles?: readonly string[];
-  ignore?: readonly string[];
+export interface FileSource {
+  name: string;
+  dir: string;
+  include?: string[];
+  formats?: string[];
+  ignoreFiles?: string[];
+  ignore?: string[];
 }
 
-/**
- * コンテンツ側に ignore ファイルが無くても最低限守るもの。
- * ここには特定のノートアプリやディレクトリ構成の知識を置かない。
- */
-const DEFAULT_IGNORE = ["node_modules/", ".git/", ".DS_Store"];
+export interface DiscoveredFiles {
+  files: string[];
+  rules: IgnoreRules;
+  warnings: string[];
+}
 
-/** 省略時に探す ignore ファイル名。 */
-const DEFAULT_IGNORE_NAME = ".contentignore";
+const DEFAULT_INCLUDE = ["**/*.{md,mdx}"];
 
-/** glob のメタ文字を含むパターンは、低速だが確実な matcher 側だけで扱う。 */
-const GLOB_CHARS = /[*?[\]{}()!+@|\\]/;
+export async function discoverSourceFiles(
+  source: FileSource,
+  dir: string,
+  extraIgnore: string[] | undefined,
+): Promise<DiscoveredFiles> {
+  const warnings: string[] = [];
+  const rules = await createIgnoreRules(
+    dir,
+    source.ignoreFiles,
+    source.ignore ?? extraIgnore,
+    (file) => warnings.push(`${source.name}: ignore ファイルがありません: ${file}`),
+  );
+  const include =
+    source.include ??
+    (source.formats?.length ? includeForFormats(source.formats as never) : DEFAULT_INCLUDE);
+  const matches = await glob(include, {
+    cwd: dir,
+    absolute: true,
+    onlyFiles: true,
+    dot: true,
+    followSymbolicLinks: false,
+    caseSensitiveMatch: false,
+    ignore: rules.globIgnore,
+  });
 
-/** 設定評価の同期処理向け。source 直下の ignore ファイルだけを読む。 */
-export function createIgnoreMatcher(directory: string, source: IgnoreSource): Ignore {
-  const matcher = ignore();
-  const files = source.ignoreFiles?.length ? source.ignoreFiles : [DEFAULT_IGNORE_NAME];
+  const priority = (file: string): number => {
+    const format = pageType(file)?.format;
+    if (format === "markdown" || format === "mdx") return 0;
+    if (format === "cosense") return 1;
+    return 2;
+  };
 
-  for (const name of files) {
-    const file = path.join(directory, name);
-    if (!existsSync(file)) continue;
-    matcher.add(readFileSync(file, "utf8"));
+  const files = matches
+    .sort((a, b) => priority(a) - priority(b) || a.localeCompare(b))
+    .filter((filePath) => !rules.ignores(path.relative(dir, filePath).split(path.sep).join("/")));
+
+  return { files, rules, warnings };
+}
+
+export async function readSourceFiles(
+  files: readonly string[],
+): Promise<Map<string, string | Error>> {
+  const sources = new Map<string, string | Error>();
+
+  for (let index = 0; index < files.length; index += 64) {
+    await Promise.all(
+      files.slice(index, index + 64).map(async (filePath) => {
+        try {
+          sources.set(filePath, await fs.readFile(filePath, "utf8"));
+        } catch (error) {
+          sources.set(filePath, error instanceof Error ? error : new Error(String(error)));
+        }
+      }),
+    );
   }
 
-  if (source.ignore?.length) matcher.add(source.ignore);
-
-  return matcher;
+  return sources;
 }
+
+const DEFAULT_IGNORE = ["node_modules/", ".git/", ".DS_Store"];
+const DEFAULT_IGNORE_NAME = ".contentignore";
+const GLOB_CHARS = /[*?[\]{}()!+@|\\]/;
 
 export interface IgnoreRules {
   /** source ルート相対（POSIX）のパスが除外されるか。 */

@@ -1,7 +1,15 @@
 export { createContentImageIndex } from "./content/images";
 export { loadPages, type LoadResult, type Page } from "./content/loader";
-export { createLocalizeImage } from "./content/media";
-export { sectionLabel } from "./content/naming";
+export {
+  createIgnoreRules,
+  discoverSourceFiles,
+  readSourceFiles,
+  type DiscoveredFiles,
+  type FileSource,
+  type IgnoreRules,
+} from "./content/files";
+export { createLocalizeImage } from "./content/metadata";
+export { sectionLabel } from "./content/metadata";
 export {
   buildRelatedGraph,
   createCatalog,

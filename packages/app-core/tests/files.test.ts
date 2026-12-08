@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { createIgnoreRules } from "../src/content/ignore";
+import { createIgnoreRules } from "../src/content/files";
 
 const workspace = path.resolve(import.meta.dir, "../../..");
 const sandbox = path.join(workspace, ".tmp", "ignore-test");

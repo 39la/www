@@ -7,7 +7,7 @@ import {
 } from "@saqula/content";
 import type { Visibility } from "@saqula/visibility";
 import type { CatalogPage } from "./catalog";
-import { fileStem, pageTitle, resolveSlug } from "./naming";
+import { fileStem, pageTitle, resolveSlug } from "./metadata";
 
 export interface DescribePageInput {
   filePath: string;

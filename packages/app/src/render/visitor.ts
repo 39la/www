@@ -1,3 +1,5 @@
+import { visitParents } from "unist-util-visit-parents";
+
 type Node = {
   type: string;
   children?: Node[];
@@ -9,6 +11,24 @@ type Node = {
 };
 
 type Root = Node & { type: "root"; children?: Node[] };
+type NodeInput = Node | readonly Node[];
+
+export function walk(input: NodeInput, visit: (node: Node) => void): void {
+  const nodes = Array.isArray(input) ? input : [input];
+  for (const node of nodes) {
+    visitParents(node as never, (current) => {
+      visit(current as Node);
+    });
+  }
+}
+
+export function collect(input: NodeInput, predicate: (node: Node) => boolean): Node[] {
+  const found: Node[] = [];
+  walk(input, (node) => {
+    if (predicate(node)) found.push(node);
+  });
+  return found;
+}
 
 export interface Diagnostic {
   message: string;
@@ -21,8 +41,10 @@ export function createVisitor(root: Root, source: string, fileURL?: URL) {
 
   const index = (node: Node, parent?: Node): void => {
     if (parent) parents.set(node, parent);
-    if (!Array.isArray(node.children)) return;
-    for (const child of node.children) index(child, node);
+    visitParents(node as never, (current, ancestors) => {
+      const ancestor = ancestors.at(-1);
+      if (ancestor) parents.set(current as Node, ancestor as Node);
+    });
   };
 
   index(root);
@@ -77,6 +99,20 @@ export function createVisitor(root: Root, source: string, fileURL?: URL) {
       return parent?.children?.indexOf(node);
     },
     textContent,
+    walk(visit: (node: Node) => void) {
+      walk(root, visit);
+    },
+    collect(predicate: (node: Node) => boolean) {
+      return collect(root, predicate);
+    },
+    hasAncestor(node: Node, predicate: (ancestor: Node) => boolean) {
+      let ancestor = parents.get(node);
+      while (ancestor) {
+        if (predicate(ancestor)) return true;
+        ancestor = parents.get(ancestor);
+      }
+      return false;
+    },
     wrapNode(node: Node, wrapper: Node) {
       if (!wrapper.children) wrapper.children = [];
       wrapper.children.unshift(node);

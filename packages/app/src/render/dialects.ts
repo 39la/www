@@ -17,7 +17,7 @@ import { rehypeShiki } from "./highlight";
 import { rehypeFigures } from "./figures";
 import type { Page } from "@saqula/app-core";
 import { rehypeLinks } from "./rehype-links";
-import { createVisitor, type Node } from "./visitor";
+import { collect, createVisitor, type Node } from "./visitor";
 
 const TYPED_REF = /^[a-z][a-z0-9+.-]*:/iu;
 const SOFT_BREAK_SKIP = new Set([
@@ -31,12 +31,6 @@ const SOFT_BREAK_SKIP = new Set([
   "mdxJsxFlowElement",
   "mdxJsxTextElement",
 ]);
-
-function walk(node: Node, visit: (node: Node) => void): void {
-  visit(node);
-  if (!Array.isArray(node.children)) return;
-  for (const child of node.children) walk(child, visit);
-}
 
 function normalizeKey(value: string): string {
   return value.normalize("NFC").trim().toLowerCase();
@@ -133,11 +127,7 @@ function applyWikiLinks(
   pages: readonly Page[],
 ): void {
   const index = createWikiIndex(pages);
-  const links: Node[] = [];
-
-  walk(root, (node) => {
-    if (node.type === "link") links.push(node);
-  });
+  const links = context.collect((node) => node.type === "link");
 
   for (const node of links) {
     if (node.type === "link") resolveWikiLink(node, context, index);
@@ -148,10 +138,7 @@ function applyCallouts(root: Node, context: ReturnType<typeof createVisitor>["vi
   const options = resolveCalloutOptions(true);
   if (!options) return;
 
-  const blockquotes: Node[] = [];
-  walk(root, (node) => {
-    if (node.type === "blockquote") blockquotes.push(node);
-  });
+  const blockquotes = context.collect((node) => node.type === "blockquote");
 
   for (const node of blockquotes.reverse()) {
     if (node.type === "blockquote") transformCallout(node as never, context as never, options);
@@ -234,13 +221,6 @@ function findContainerRanges(source: string): ContainerRange[] {
   return ranges.sort((a, b) => b.openLine - a.openLine);
 }
 
-function collectTexts(node: Node, texts: Node[] = []): Node[] {
-  if (node.type === "text") texts.push(node);
-  if (!Array.isArray(node.children)) return texts;
-  for (const child of node.children) collectTexts(child, texts);
-  return texts;
-}
-
 function parseHeader(rest: string): { title: string; attributes: Record<string, string> } {
   const matched = /\{([^}]*)\}\s*$/u.exec(rest);
   const attributes: Record<string, string> = {};
@@ -259,7 +239,7 @@ function parseHeader(rest: string): { title: string; attributes: Record<string, 
 }
 
 function stripOpening(content: Node[], context: ReturnType<typeof createVisitor>["visitor"]): void {
-  for (const text of collectTexts({ type: "root", children: content })) {
+  for (const text of collect(content, (node) => node.type === "text")) {
     if (typeof text.value !== "string") continue;
     const matched = /^ {0,3}:{3,}\s*[A-Za-z][\w-]*[^\n]*(?:\n|$)/u.exec(text.value);
     if (!matched) continue;
@@ -270,7 +250,7 @@ function stripOpening(content: Node[], context: ReturnType<typeof createVisitor>
 }
 
 function stripClosing(content: Node[], context: ReturnType<typeof createVisitor>["visitor"]): void {
-  const texts = collectTexts({ type: "root", children: content });
+  const texts = collect(content, (node) => node.type === "text");
 
   for (let index = texts.length - 1; index >= 0; index -= 1) {
     const text = texts[index];
@@ -352,37 +332,27 @@ function applyInlineFootnotes(
   root: Node,
   context: ReturnType<typeof createVisitor>["visitor"],
 ): void {
-  const texts: Node[] = [];
-
-  walk(root, (node) => {
-    if (
-      node.type === "text" &&
-      typeof node.value === "string" &&
-      /\^\[[^\]\n]*\]/u.test(node.value)
-    ) {
-      texts.push(node);
-    }
-  });
+  const texts = context.collect(
+    (node) =>
+      node.type === "text" && typeof node.value === "string" && /\^\[[^\]\n]*\]/u.test(node.value),
+  );
 
   let count = 0;
 
   for (const node of texts) {
     if (node.type !== "text" || typeof node.value !== "string") continue;
 
-    let parent = context.parent(node);
-    let skip = false;
-    while (parent) {
-      if (
-        SOFT_BREAK_SKIP.has(parent.type) ||
-        parent.type === "link" ||
-        parent.type === "footnoteDefinition"
-      ) {
-        skip = true;
-        break;
-      }
-      parent = context.parent(parent);
+    if (
+      context.hasAncestor(
+        node,
+        (parent) =>
+          SOFT_BREAK_SKIP.has(parent.type) ||
+          parent.type === "link" ||
+          parent.type === "footnoteDefinition",
+      )
+    ) {
+      continue;
     }
-    if (skip) continue;
 
     const match = /\^\[([^\]\n]*)\]/u.exec(node.value);
     if (!match || match.index === undefined) continue;
@@ -407,27 +377,14 @@ function applyInlineFootnotes(
 }
 
 function applySoftBreaks(root: Node, context: ReturnType<typeof createVisitor>["visitor"]): void {
-  const texts: Node[] = [];
-
-  walk(root, (node) => {
-    if (node.type === "text" && typeof node.value === "string" && node.value.includes("\n")) {
-      texts.push(node);
-    }
-  });
+  const texts = context.collect(
+    (node) => node.type === "text" && typeof node.value === "string" && node.value.includes("\n"),
+  );
 
   for (const node of texts) {
     if (node.type !== "text" || typeof node.value !== "string") continue;
 
-    let parent = context.parent(node);
-    let skip = false;
-    while (parent) {
-      if (SOFT_BREAK_SKIP.has(parent.type)) {
-        skip = true;
-        break;
-      }
-      parent = context.parent(parent);
-    }
-    if (skip) continue;
+    if (context.hasAncestor(node, (parent) => SOFT_BREAK_SKIP.has(parent.type))) continue;
 
     const replacement: Node[] = [];
 
@@ -467,11 +424,7 @@ export async function renderDialects(
   const context = createVisitor(tree as never, normalized);
   const images = await getContentImages();
   const fileURL = pathToFileURL(filePath) as unknown as URL;
-  const imageNodes: Node[] = [];
-
-  walk(tree, (node) => {
-    if (node.type === "image") imageNodes.push(node);
-  });
+  const imageNodes = collect(tree, (node) => node.type === "image");
 
   for (const node of imageNodes) {
     const image = node as Node & { url?: string };
