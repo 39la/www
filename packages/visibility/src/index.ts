@@ -297,4 +297,35 @@ function normalizePattern(value: string): string {
 function normalizeRelativePath(value: string): string {
   return value.replace(/\\/g, "/").replace(/^\.\//, "").normalize("NFC");
 }
+export interface VisibilityConfig extends VisibilityRuleSet {
+  markers?: Record<string, FragmentPolicy>;
+}
+
+export function parseVisibilityInput(value: unknown): VisibilityInput | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  const input = value as Record<string, unknown>;
+  const result: VisibilityInput = {};
+
+  if (typeof input.build === "boolean") result.build = input.build;
+  if (typeof input.index === "boolean") result.index = input.index;
+  if (typeof input.noindex === "boolean") result.noindex = input.noindex;
+  if (typeof input.links === "string" && VISIBILITY_LINKS.includes(input.links as never)) {
+    result.links = input.links as VisibilityLinks;
+  }
+  if (typeof input.media === "string" && VISIBILITY_MEDIA.includes(input.media as never)) {
+    result.media = input.media as VisibilityMedia;
+  }
+
+  return Object.keys(result).length > 0 ? result : undefined;
+}
+
+export {
+  filterFragmentBody,
+  planFragments,
+  redactFragmentBody,
+  type FragmentPlan,
+  type FragmentScan,
+  type FragmentSpan,
+  type FragmentSyntax,
+} from "./fragments";
 export { fenceLines, markdownSyntax } from "./markdown";

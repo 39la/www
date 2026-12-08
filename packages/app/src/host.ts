@@ -276,6 +276,7 @@ export default {
       pages,
       duplicates,
       errors,
+      warnings,
       siteUrl,
       siteName,
       siteDescription,
@@ -289,6 +290,7 @@ export default {
       `[host] ${pages.length} pages / ${duplicates.length} duplicates / ${errors.length} errors`,
     );
     for (const error of errors) console.error(`[host] ${error.filePath}: ${error.message}`);
+    for (const warning of warnings) console.warn(`[host] ${warning}`);
 
     const site: SiteInfo = {
       url: siteUrl,

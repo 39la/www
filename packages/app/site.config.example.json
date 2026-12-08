@@ -12,8 +12,28 @@
         "dir": "~/notes",
         "include": ["**/*.{md,mdx,csn,ln}"],
         "formats": ["markdown", "cosense", "link"],
-        "ignoreFiles": [".contentignore"]
+        "ignoreFiles": [".contentignore"],
+        "ignore": ["_drafts/"],
+        "visibility": {
+          "noindex": true
+        }
       }
-    ]
+    ],
+    "ignore": ["**/*.tmp"],
+    "visibility": {
+      "markers": {
+        "private": {
+          "render": false
+        }
+      },
+      "rules": [
+        {
+          "dir": "drafts",
+          "visibility": {
+            "build": false
+          }
+        }
+      ]
+    }
   }
 }

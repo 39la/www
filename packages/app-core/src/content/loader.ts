@@ -1,7 +1,16 @@
 import { promises as fs } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { normalizeVisibility, type Visibility } from "@saqula/visibility";
+import {
+  createVisibilityResolver,
+  filterFragmentBody,
+  markdownSyntax,
+  parseVisibilityInput,
+  planFragments,
+  type Visibility,
+  type VisibilityConfig,
+  type VisibilityInput,
+} from "@saqula/visibility";
 import { cosensePlainText } from "@saqula/cosense";
 import { pageDates } from "./dates";
 import { describePage } from "./describe-page";
@@ -26,6 +35,8 @@ interface SourceConfig {
   include?: string[];
   formats?: string[];
   ignoreFiles?: string[];
+  ignore?: string[];
+  visibility?: VisibilityInput;
 }
 
 interface SiteConfig {
@@ -38,6 +49,8 @@ interface SiteConfig {
   content: {
     sources: SourceConfig[];
     cosenseProject?: string;
+    ignore?: string[];
+    visibility?: VisibilityConfig;
   };
   client?: {
     enabled?: boolean;
@@ -73,6 +86,7 @@ export interface LoadResult {
   pages: Page[];
   duplicates: string[];
   errors: { filePath: string; message: string }[];
+  warnings: string[];
   siteUrl: string;
   siteName: string;
   siteDescription: string;
@@ -106,23 +120,41 @@ export async function loadPages(root: string): Promise<LoadResult> {
     total: 0,
   };
   const totalStart = performance.now();
-  const imageStart = performance.now();
-  const images = await createContentImageIndex(config.content.sources, (dir) =>
-    resolveDir(root, dir),
-  );
-  profile.image = performance.now() - imageStart;
   const pages: Page[] = [];
   const duplicates: string[] = [];
   const errors: { filePath: string; message: string }[] = [];
+  const warnings: string[] = [];
   const seen = new Set<string>();
+  const visibilityResolver = createVisibilityResolver(config.content.visibility ?? {});
+  const markers = config.content.visibility?.markers;
 
-  for (const source of config.content.sources) {
-    const dir = resolveDir(root, source.dir);
+  const sources = await Promise.all(
+    config.content.sources.map(async (source) => {
+      const dir = resolveDir(root, source.dir);
+      const rules = await createIgnoreRules(
+        dir,
+        source.ignoreFiles,
+        source.ignore ?? config.content.ignore,
+        (file) => warnings.push(`${source.name}: ignore ファイルがありません: ${file}`),
+      );
+      const include =
+        source.include ??
+        (source.formats?.length ? includeForFormats(source.formats as never) : DEFAULT_INCLUDE);
+      return { source, dir, rules, include };
+    }),
+  );
+  const rulesBySource = new Map(sources.map(({ source, rules }) => [source.name, rules]));
+
+  const imageStart = performance.now();
+  const images = await createContentImageIndex(
+    config.content.sources,
+    (dir) => resolveDir(root, dir),
+    (source, relativePath) => rulesBySource.get(source.name)?.ignores(relativePath) ?? false,
+  );
+  profile.image = performance.now() - imageStart;
+
+  for (const { source, dir, rules, include } of sources) {
     const scanStart = performance.now();
-    const rules = await createIgnoreRules(dir, source.ignoreFiles);
-    const include =
-      source.include ??
-      (source.formats?.length ? includeForFormats(source.formats as never) : DEFAULT_INCLUDE);
     const matches = await glob(include, {
       cwd: dir,
       absolute: true,
@@ -130,6 +162,7 @@ export async function loadPages(root: string): Promise<LoadResult> {
       dot: true,
       followSymbolicLinks: false,
       caseSensitiveMatch: false,
+      ignore: rules.globIgnore,
     });
     profile.scan += performance.now() - scanStart;
 
@@ -144,15 +177,15 @@ export async function loadPages(root: string): Promise<LoadResult> {
       .sort((a, b) => priority(a) - priority(b) || a.localeCompare(b))
       .filter((filePath) => !rules.ignores(path.relative(dir, filePath).split(path.sep).join("/")));
 
-    const sources = new Map<string, string | Error>();
+    const fileSources = new Map<string, string | Error>();
     const readStart = performance.now();
     for (let index = 0; index < candidates.length; index += 64) {
       await Promise.all(
         candidates.slice(index, index + 64).map(async (filePath) => {
           try {
-            sources.set(filePath, await fs.readFile(filePath, "utf8"));
+            fileSources.set(filePath, await fs.readFile(filePath, "utf8"));
           } catch (error) {
-            sources.set(filePath, error instanceof Error ? error : new Error(String(error)));
+            fileSources.set(filePath, error instanceof Error ? error : new Error(String(error)));
           }
         }),
       );
@@ -163,32 +196,47 @@ export async function loadPages(root: string): Promise<LoadResult> {
       const relativePath = path.relative(dir, filePath).split(path.sep).join("/");
 
       try {
-        const source = sources.get(filePath);
-        if (source instanceof Error) throw source;
-        if (source === undefined) throw new Error(`cannot read ${filePath}`);
+        const fileSource = fileSources.get(filePath);
+        if (fileSource instanceof Error) throw fileSource;
+        if (fileSource === undefined) throw new Error(`cannot read ${filePath}`);
         const frontmatterStart = performance.now();
-        const parsed = splitFrontmatter(source, filePath);
+        const parsed = splitFrontmatter(fileSource, filePath);
         profile.frontmatter += performance.now() - frontmatterStart;
-        const visibility = normalizeVisibility(
-          typeof parsed.data.visibility === "object" && parsed.data.visibility !== null
-            ? (parsed.data.visibility as never)
-            : undefined,
-        );
+        const pageVisibility = parseVisibilityInput(parsed.data.visibility);
+        if (parsed.data.visibility !== undefined && !pageVisibility) {
+          warnings.push(`${relativePath}: visibility の形式が正しくありません`);
+        }
+        const resolvedVisibility = visibilityResolver.resolve({
+          source: source.name,
+          path: relativePath,
+          sourceDefault: source.visibility,
+          page: pageVisibility,
+        });
+        for (const key of resolvedVisibility.ignored) {
+          warnings.push(`${relativePath}: visibility.${key} は親ルールでロックされています`);
+        }
+        if (!resolvedVisibility.visibility.build) continue;
 
-        if (!visibility.build) continue;
+        const fragments = planFragments({
+          body: parsed.body,
+          syntax: markdownSyntax,
+          markers,
+        });
+        warnings.push(...fragments.warnings.map((warning) => `${relativePath}: ${warning}`));
+        const visibleBody = filterFragmentBody(parsed.body, fragments);
 
         const describeStart = performance.now();
         const description = describePage({
           filePath,
           relativePath,
-          body: parsed.body,
+          body: visibleBody,
           data: parsed.data,
         });
         profile.describe += performance.now() - describeStart;
         const target =
-          description.format === "link" ? parseLinkTarget(parsed.body, filePath) : undefined;
+          description.format === "link" ? parseLinkTarget(visibleBody, filePath) : undefined;
         const data = target ? { ...parsed.data, target } : parsed.data;
-        const body = target ? "" : parsed.body;
+        const body = target ? "" : visibleBody;
 
         if (seen.has(description.path)) {
           duplicates.push(`${description.path} ${relativePath}`);
@@ -221,7 +269,7 @@ export async function loadPages(root: string): Promise<LoadResult> {
         profile.summary += performance.now() - summaryStart;
 
         pages.push({
-          source,
+          source: fileSource,
           body,
           data,
           filePath,
@@ -243,7 +291,7 @@ export async function loadPages(root: string): Promise<LoadResult> {
               : relativePath.includes("/")
                 ? (relativePath.split("/")[0] ?? "")
                 : "",
-          visibility,
+          visibility: resolvedVisibility.visibility,
           summary,
           thumbnail,
           created: dates.created,
@@ -269,6 +317,7 @@ export async function loadPages(root: string): Promise<LoadResult> {
     pages,
     duplicates,
     errors,
+    warnings,
     siteUrl,
     siteName: config.site?.name ?? "site",
     siteDescription: config.site?.description ?? "",

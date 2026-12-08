@@ -30,13 +30,14 @@ interface ContentImageIndex {
 export async function createContentImageIndex(
   sources: readonly ContentSource[],
   resolveDir: (value: string) => string,
+  isIgnored?: (source: ContentSource, relativePath: string) => boolean,
 ): Promise<ContentImageIndex> {
   const byBase = new Map<string, ContentImage[]>();
   const byPath = new Map<string, ContentImage[]>();
   const byAbsolute = new Map<string, ContentImage[]>();
 
   for (const source of sources) {
-    for (const file of collectImages(source, resolveDir)) {
+    for (const file of collectImages(source, resolveDir, isIgnored)) {
       const key = absoluteKey(file.absolutePath);
       const known = byAbsolute.get(key);
       if (known?.some((image) => image.absolutePath === file.absolutePath)) continue;
@@ -79,7 +80,11 @@ export async function createContentImageIndex(
   };
 }
 
-function collectImages(source: ContentSource, resolveDir: (value: string) => string): ImageFile[] {
+function collectImages(
+  source: ContentSource,
+  resolveDir: (value: string) => string,
+  isIgnored?: (source: ContentSource, relativePath: string) => boolean,
+): ImageFile[] {
   const directory = resolveDir(source.dir);
 
   let paths: string[];
@@ -102,7 +107,7 @@ function collectImages(source: ContentSource, resolveDir: (value: string) => str
   for (const file of paths) {
     const absolutePath = path.resolve(file);
     const relativePath = path.relative(directory, absolutePath).split(path.sep).join("/");
-    if (ignores.ignores(relativePath)) continue;
+    if (isIgnored ? isIgnored(source, relativePath) : ignores.ignores(relativePath)) continue;
     files.push({ absolutePath, relativePath });
   }
 
