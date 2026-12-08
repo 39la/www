@@ -10,7 +10,6 @@ export {
   type RelatedLinks,
   type TwoHopGroup,
 } from "./content/related";
-export { renderUrlBlockSync, urlBlockHast } from "./links/render";
 export {
   groupPagesBySection,
   headersFile,

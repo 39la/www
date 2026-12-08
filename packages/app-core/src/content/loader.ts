@@ -1,8 +1,8 @@
 import { promises as fs } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { normalizeVisibility, type Visibility } from "@saqula/content";
-import { cosensePlainText } from "@saqula/content";
+import { normalizeVisibility, type Visibility } from "@saqula/visibility";
+import { cosensePlainText } from "@saqula/cosense";
 import { pageDates } from "./dates";
 import { describePage } from "./describe-page";
 import { includeForFormats, pageType } from "@saqula/content";

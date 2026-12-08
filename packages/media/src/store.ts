@@ -114,7 +114,11 @@ function isSvg(bytes: Uint8Array): boolean {
   return text.startsWith("<svg") || (text.startsWith("<?xml") && text.includes("<svg"));
 }
 
-export const MEDIA_ROOT = path.join(process.cwd(), ".cache", "media");
+export let MEDIA_ROOT = path.join(process.cwd(), ".cache", "media");
+
+export function setMediaRoot(root: string): void {
+  MEDIA_ROOT = root;
+}
 const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
 
 function storeMediaBytes(bytes: Uint8Array, type: ImageType): string {

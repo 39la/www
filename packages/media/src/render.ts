@@ -18,7 +18,7 @@ import sharp from "sharp";
 
 type Metadata = Awaited<ReturnType<ReturnType<typeof sharp>["metadata"]>>;
 
-const ROOT = path.join(process.cwd(), ".cache", "media");
+let ROOT = path.join(process.cwd(), ".cache", "media");
 const MIN_WIDTH = 120;
 const MAX_HEIGHT = 6000;
 const WIDTHS = [400, 800, 1600] as const;
@@ -52,11 +52,22 @@ interface VariantSet {
 
 const pending = new Map<string, Promise<VariantSet | null>>();
 const resolved = new Map<string, VariantSet | null>();
-const METADATA_FILE = path.join(path.dirname(ROOT), "media-metadata.json");
+let METADATA_FILE = path.join(path.dirname(ROOT), "media-metadata.json");
 const metadataCache = new Map<string, CachedMetadata>();
 let metadataLoad: Promise<void> | undefined;
 let metadataDirty = false;
 let mediaFiles: Promise<Set<string>> | undefined;
+
+export function setMediaRoot(root: string): void {
+  ROOT = root;
+  METADATA_FILE = path.join(path.dirname(ROOT), "media-metadata.json");
+  pending.clear();
+  resolved.clear();
+  metadataCache.clear();
+  metadataLoad = undefined;
+  metadataDirty = false;
+  mediaFiles = undefined;
+}
 
 type CachedMetadata = Pick<Metadata, "width" | "height" | "orientation" | "pages" | "format">;
 

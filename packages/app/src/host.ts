@@ -1,4 +1,4 @@
-import { renderCosense } from "@saqula/content";
+import { renderCosense } from "@saqula/cosense";
 import { sectionLabel } from "@saqula/app-core";
 import type { OxContentCustomHostModule } from "@ox-content/vite-plugin/custom-host";
 import { renderDialects } from "./render/dialects";
@@ -13,8 +13,8 @@ import {
   type TocEntry,
 } from "./render/layout";
 import { loadPages, type Page } from "@saqula/app-core";
-import { renderUrlBlockSync } from "@saqula/app-core";
-import { linkAttributes } from "@saqula/content";
+import { renderUrlBlockSync } from "@saqula/link-cards";
+import { linkAttributes } from "@saqula/link-cards";
 import { buildJsonLd } from "@saqula/app-core";
 import { renderOg, rewriteMedia } from "./build";
 import { renderMdx } from "./render/mdx";

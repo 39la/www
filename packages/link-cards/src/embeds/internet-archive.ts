@@ -1,6 +1,6 @@
 import type { EmbedDefinition } from "./types";
 import { fetchJson } from "../fetch";
-import { isRecord } from "@saqula/content";
+import { isRecord } from "../json";
 import { pathSegments } from "./shared";
 
 export const internetArchive: EmbedDefinition = {

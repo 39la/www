@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { writeFileAtomic } from "../shared/cache";
+import { writeFileAtomic } from "./cache";
 import { matchEmbed, resolveEmbedAsync, type EmbedInfo } from "./embeds";
 import { fetchCardMetadata, type ParsedMetadata } from "./fetch";
-import { isRecord } from "@saqula/content";
-import { fallbackTitle, isSameOrigin, normalizedUrlOf } from "@saqula/content";
+import { isRecord } from "./json";
+import { fallbackTitle, isSameOrigin, normalizedUrlOf } from "./url";
 
 export type LinkContent = (EmbedInfo & { type: "embed" }) | (ParsedMetadata & { type: "card" });
 
@@ -27,12 +27,12 @@ interface FastPath {
   content?: LinkContent;
 }
 
-const CACHE_ROOT = path.join(process.cwd(), ".cache", "links");
+let cacheRoot = path.join(process.cwd(), ".cache", "links");
 const CACHE_TTL = 30 * 24 * 60 * 60 * 1000;
 const NEGATIVE_TTL = 7 * 24 * 60 * 60 * 1000;
 const MISS_TTL = 10 * 60 * 1000;
 const CONCURRENCY = 24;
-const DISABLED = process.env.LINK_CARDS === "off";
+let disabled = process.env.LINK_CARDS === "off";
 
 const memory = new Map<string, LinkContent>();
 const misses = new Map<string, number>();
@@ -40,6 +40,14 @@ const pending = new Map<string, Promise<LinkResolution>>();
 
 let active = 0;
 const queue: (() => void)[] = [];
+
+export function configureLinkCards(options: { cacheDir?: string; enabled?: boolean } = {}): void {
+  if (options.cacheDir) cacheRoot = options.cacheDir;
+  if (options.enabled !== undefined) disabled = !options.enabled;
+  memory.clear();
+  misses.clear();
+  pending.clear();
+}
 
 export async function resolveLink(href: string, siteUrl: string): Promise<LinkResolution> {
   const fast = fastPath(href, siteUrl, false);
@@ -105,7 +113,7 @@ async function load(href: string, key: string, siteUrl: string): Promise<LinkRes
     return fallbackResolution(href, key);
   }
 
-  if (!DISABLED) {
+  if (!disabled) {
     const embed = await withLimit(() => resolveEmbedAsync(href, siteUrl));
     if (embed) {
       const content: LinkContent = { type: "embed", ...embed };
@@ -118,7 +126,7 @@ async function load(href: string, key: string, siteUrl: string): Promise<LinkRes
   const direct = directEmbed(href, siteUrl, key);
   if (direct) return { href, key, content: direct };
 
-  if (!DISABLED) {
+  if (!disabled) {
     const card = await withLimit(() => fetchCardMetadata(key));
     if (card) {
       const content: LinkContent = { type: "card", ...card };
@@ -134,7 +142,7 @@ async function load(href: string, key: string, siteUrl: string): Promise<LinkRes
   }
 
   misses.set(key, Date.now());
-  if (!DISABLED) await writeCache(key, null);
+  if (!disabled) await writeCache(key, null);
   return fallbackResolution(href, key);
 }
 
@@ -161,7 +169,7 @@ function fallbackResolution(href: string, key: string): LinkResolution {
 
 function cacheFile(key: string): string {
   const hash = createHash("sha256").update(key).digest("hex").slice(0, 32);
-  return path.join(CACHE_ROOT, `${hash}.json`);
+  return path.join(cacheRoot, `${hash}.json`);
 }
 
 async function readCache(

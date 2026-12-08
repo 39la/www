@@ -1,0 +1,25 @@
+{
+  "name": "@saqula/og",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Cache-aware OG image service with an injected renderer",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "build": "vp pack",
+    "typecheck": "vp check --no-fmt --no-lint",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  }
+}

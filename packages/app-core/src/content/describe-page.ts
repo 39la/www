@@ -4,8 +4,8 @@ import {
   routeSlug,
   type PageExtension,
   type PageFormat,
-  type Visibility,
 } from "@saqula/content";
+import type { Visibility } from "@saqula/visibility";
 import type { CatalogPage } from "./catalog";
 import { fileStem, pageTitle, resolveSlug } from "./naming";
 

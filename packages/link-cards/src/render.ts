@@ -2,13 +2,7 @@ import { escapeHtml, safeHref, safeSrc } from "@cosense-toolbox/parser/html";
 import type { HastContent } from "satteri";
 import { embedMarkup } from "./embeds";
 import { resolveLink, resolveLinkSync, type LinkContent, type LinkResolution } from "./service";
-import {
-  EXTERNAL_REL,
-  EXTERNAL_TARGET,
-  fallbackTitle,
-  isExternalUrl,
-  resolveWebUrl,
-} from "@saqula/content";
+import { EXTERNAL_REL, EXTERNAL_TARGET, fallbackTitle, isExternalUrl, resolveWebUrl } from "./url";
 
 /**
  * カードと埋め込みの共通マークアップ。

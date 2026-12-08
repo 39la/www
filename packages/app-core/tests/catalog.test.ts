@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { PageCatalog, type CatalogPage } from "../src/content/catalog";
-import type { Visibility } from "@saqula/content";
+import type { Visibility } from "@saqula/visibility";
 
 const visible: Visibility = {
   build: true,

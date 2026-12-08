@@ -25,8 +25,11 @@
         "@ox-content/unplugin": "3.10.2",
         "@ox-content/vite-plugin": "3.10.2",
         "@saqula/app-core": "workspace:*",
-        "@saqula/app-media": "workspace:*",
         "@saqula/content": "workspace:*",
+        "@saqula/cosense": "workspace:*",
+        "@saqula/link-cards": "workspace:*",
+        "@saqula/media": "workspace:*",
+        "@saqula/og": "workspace:*",
         "@saqula/satteri-dialects": "workspace:*",
         "@shikijs/themes": "^4.6.0",
         "budoux": "^0.10.5",
@@ -49,24 +52,14 @@
       "dependencies": {
         "@cosense-toolbox/parser": "0.1.0-beta.10",
         "@osdlc/markdown-link": "^0.11.1",
-        "@saqula/app-media": "workspace:*",
         "@saqula/content": "workspace:*",
+        "@saqula/cosense": "workspace:*",
+        "@saqula/link-cards": "workspace:*",
+        "@saqula/media": "workspace:*",
+        "@saqula/visibility": "workspace:*",
         "feed": "^6",
         "ignore": "^7.0.16",
-        "parse5": "^8.1.1",
-        "satteri": "^0.11.6",
         "tinyglobby": "^0.2.17",
-      },
-      "devDependencies": {
-        "@types/node": "^24.0.0",
-      },
-    },
-    "packages/app-media": {
-      "name": "@saqula/app-media",
-      "version": "0.0.1",
-      "dependencies": {
-        "file-type": "^22.3.0",
-        "sharp": "^0.35.6",
       },
       "devDependencies": {
         "@types/node": "^24.0.0",
@@ -76,11 +69,47 @@
       "name": "@saqula/content",
       "version": "0.1.0",
       "dependencies": {
-        "@cosense-toolbox/parser": "0.1.0-beta.10",
-        "@osdlc/markdown-link": "^0.11.1",
-        "ignore": "^7.0.16",
-        "satteri": "^0.11.6",
         "yaml": "^2.9.1",
+      },
+    },
+    "packages/cosense": {
+      "name": "@saqula/cosense",
+      "version": "0.0.1",
+      "dependencies": {
+        "@cosense-toolbox/parser": "0.1.0-beta.10",
+      },
+      "devDependencies": {
+        "@types/node": "^24.0.0",
+      },
+    },
+    "packages/link-cards": {
+      "name": "@saqula/link-cards",
+      "version": "0.0.1",
+      "dependencies": {
+        "@cosense-toolbox/parser": "0.1.0-beta.10",
+        "parse5": "^8.1.1",
+        "satteri": "^0.11.6",
+      },
+      "devDependencies": {
+        "@types/node": "^24.0.0",
+      },
+    },
+    "packages/media": {
+      "name": "@saqula/media",
+      "version": "0.0.1",
+      "dependencies": {
+        "file-type": "^22.3.0",
+        "sharp": "^0.35.6",
+      },
+      "devDependencies": {
+        "@types/node": "^24.0.0",
+      },
+    },
+    "packages/og": {
+      "name": "@saqula/og",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@types/node": "^24.0.0",
       },
     },
     "packages/satteri-dialects": {
@@ -95,6 +124,17 @@
       },
       "peerDependencies": {
         "satteri": "^0.11.6",
+      },
+    },
+    "packages/visibility": {
+      "name": "@saqula/visibility",
+      "version": "0.0.1",
+      "dependencies": {
+        "ignore": "^7.0.16",
+        "satteri": "^0.11.6",
+      },
+      "devDependencies": {
+        "@types/node": "^24.0.0",
       },
     },
   },
@@ -605,11 +645,19 @@
 
     "@saqula/app-core": ["@saqula/app-core@workspace:packages/app-core"],
 
-    "@saqula/app-media": ["@saqula/app-media@workspace:packages/app-media"],
-
     "@saqula/content": ["@saqula/content@workspace:packages/content"],
 
+    "@saqula/cosense": ["@saqula/cosense@workspace:packages/cosense"],
+
+    "@saqula/link-cards": ["@saqula/link-cards@workspace:packages/link-cards"],
+
+    "@saqula/media": ["@saqula/media@workspace:packages/media"],
+
+    "@saqula/og": ["@saqula/og@workspace:packages/og"],
+
     "@saqula/satteri-dialects": ["@saqula/satteri-dialects@workspace:packages/satteri-dialects"],
+
+    "@saqula/visibility": ["@saqula/visibility@workspace:packages/visibility"],
 
     "@shikijs/core": ["@shikijs/core@4.6.1", "", { "dependencies": { "@shikijs/primitive": "4.6.1", "@shikijs/types": "4.6.1", "@shikijs/vscode-textmate": "^10.1.0", "@types/hast": "^3.0.5", "hast-util-to-html": "^9.0.6" } }, "sha512-uYEPnOiM5pR40dS6J1GpG3iL36M3VW884FTArGwI9rDqo9rYcEVyHhNHxiXVh/z0K3kcUC/m3cBVlQtzGCO/Ig=="],
 

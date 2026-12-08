@@ -47,7 +47,15 @@ export default defineConfig({
         },
       },
       {
-        files: ["packages/app/src/**", "packages/app-core/src/**", "packages/app-media/src/**"],
+        files: [
+          "packages/app/src/**",
+          "packages/app-core/src/**",
+          "packages/media/src/**",
+          "packages/visibility/src/**",
+          "packages/cosense/src/**",
+          "packages/link-cards/src/**",
+          "packages/og/src/**",
+        ],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",
           "typescript/no-unnecessary-type-assertion": "off",

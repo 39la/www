@@ -1,4 +1,4 @@
-import { cosenseImageUrls } from "@saqula/content";
+import { cosenseImageUrls } from "@saqula/cosense";
 import { displayText } from "@osdlc/markdown-link";
 
 const BARE_URL = /https?:\/\/\S+/giu;

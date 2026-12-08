@@ -1,10 +1,5 @@
-import {
-  normalizeKey,
-  PAGE_EXTENSION,
-  trimSlashes,
-  type PageFormat,
-  type Visibility,
-} from "@saqula/content";
+import { normalizeKey, PAGE_EXTENSION, trimSlashes, type PageFormat } from "@saqula/content";
+import type { Visibility } from "@saqula/visibility";
 
 export type CatalogFormat = PageFormat;
 

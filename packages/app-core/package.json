@@ -19,12 +19,13 @@
   "dependencies": {
     "@cosense-toolbox/parser": "0.1.0-beta.10",
     "@osdlc/markdown-link": "^0.11.1",
-    "@saqula/app-media": "workspace:*",
     "@saqula/content": "workspace:*",
+    "@saqula/cosense": "workspace:*",
+    "@saqula/link-cards": "workspace:*",
+    "@saqula/media": "workspace:*",
+    "@saqula/visibility": "workspace:*",
     "feed": "^6",
     "ignore": "^7.0.16",
-    "parse5": "^8.1.1",
-    "satteri": "^0.11.6",
     "tinyglobby": "^0.2.17"
   },
   "devDependencies": {

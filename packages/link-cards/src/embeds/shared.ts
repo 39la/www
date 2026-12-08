@@ -1,5 +1,5 @@
 import { decodeHtmlEntities } from "../fetch";
-import { resolveWebUrl } from "@saqula/content";
+import { resolveWebUrl } from "../url";
 import type { EmbedDefinition, EmbedInfo, EmbedTarget } from "./types";
 
 export function hostOf(url: URL): string {

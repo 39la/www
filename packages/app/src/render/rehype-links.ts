@@ -1,5 +1,5 @@
-import { urlBlockHast } from "@saqula/app-core";
-import { linkAttributes, sameUrl } from "@saqula/content";
+import { urlBlockHast } from "@saqula/link-cards";
+import { linkAttributes, sameUrl } from "@saqula/link-cards";
 
 type Node = {
   type: string;

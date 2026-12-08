@@ -2,7 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { globSync } from "tinyglobby";
 import { normalizeKey } from "@saqula/content";
-import { detectImageTypeFromFile, ingestLocalImage, type ImageType } from "@saqula/app-media";
+import { detectImageTypeFromFile, ingestLocalImage, type ImageType } from "@saqula/media";
 import type { ContentSource } from "./types";
 import { createIgnoreMatcher } from "./ignore";
 

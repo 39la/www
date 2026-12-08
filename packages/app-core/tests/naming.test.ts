@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cosenseTitle } from "@saqula/content";
+import { cosenseTitle } from "@saqula/cosense";
 import { markdownTitle, resolveSlug, resolveTitle } from "../src/content/naming";
 
 describe("markdownTitle", () => {

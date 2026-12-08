@@ -1,12 +1,17 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, readdir, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { flushMediaMetadata, mediaProfile, rewriteHtmlImages } from "@saqula/app-media";
+import { configureLinkCards } from "@saqula/link-cards";
+import { configureMedia, flushMediaMetadata, mediaProfile, rewriteHtmlImages } from "@saqula/media";
+import { createOg, type OgRenderer } from "@saqula/og";
 import { generateOgImages, resolveOgImageOptions } from "@ox-content/vite-plugin";
 import sharp from "sharp";
 import { localizeImage } from "./content";
+
+configureMedia({ cacheDir: path.resolve(".cache/media") });
+configureLinkCards({ cacheDir: path.resolve(".cache/links") });
 
 const used = new Set<string>();
 let registered = false;
@@ -47,7 +52,7 @@ export async function rewriteMedia(html: string): Promise<string> {
   return next;
 }
 
-const OG_ROOT = path.resolve(".cache/og");
+const OG_RENDER_ROOT = path.resolve(".cache/og-render");
 const TEMPLATE_PATH = path.resolve("og-template.ts");
 const TEMPLATE_HASH = createHash("sha1")
   .update(readFileSync(TEMPLATE_PATH))
@@ -71,21 +76,14 @@ const OG_OPTIONS = resolveOgImageOptions({
   takumi: { fonts: FONT_FILES, systemFontFallback: true },
 });
 
-export async function renderOg(
-  title: string,
-  description: string | undefined,
-  siteName: string,
-): Promise<Uint8Array> {
+const renderOgImage: OgRenderer = async ({ title, description, siteName }) => {
   const key = createHash("sha1")
     .update(`${title}\n${description ?? ""}\n${siteName}\n${TEMPLATE_HASH}`)
     .digest("hex")
     .slice(0, 16);
-  const webpPath = path.join(OG_ROOT, `${key}.webp`);
+  const pngPath = path.join(OG_RENDER_ROOT, `${key}.png`);
 
-  if (existsSync(webpPath)) return new Uint8Array(await readFile(webpPath));
-
-  await mkdir(OG_ROOT, { recursive: true });
-  const pngPath = path.join(OG_ROOT, `${key}.png`);
+  await mkdir(OG_RENDER_ROOT, { recursive: true });
   const [result] = await generateOgImages(
     [{ props: { title, description, siteName }, outputPath: pngPath }],
     OG_OPTIONS,
@@ -96,6 +94,19 @@ export async function renderOg(
 
   const png = await readFile(pngPath);
   const webp = await sharp(png).webp({ lossless: true }).toBuffer();
-  await writeFile(webpPath, webp);
   return new Uint8Array(webp);
+};
+
+const renderOgImageCached = createOg({
+  renderer: renderOgImage,
+  cacheKey: TEMPLATE_HASH,
+  cacheDir: path.resolve(".cache/og"),
+});
+
+export async function renderOg(
+  title: string,
+  description: string | undefined,
+  siteName: string,
+): Promise<Uint8Array> {
+  return renderOgImageCached({ title, description, siteName });
 }

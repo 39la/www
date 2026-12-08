@@ -1,6 +1,6 @@
 import type { EmbedDefinition } from "./types";
 import { fetchJson } from "../fetch";
-import { isRecord, numberValue } from "@saqula/content";
+import { isRecord, numberValue } from "../json";
 import { pathSegments } from "./shared";
 
 export const instagram: EmbedDefinition = {
