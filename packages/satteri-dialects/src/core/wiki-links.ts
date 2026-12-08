@@ -1,6 +1,6 @@
 import { parseInner } from "@osdlc/markdown-link";
 import type { Image, Link } from "mdast";
-import type { MdastVisitorContext } from "satteri";
+import type { DialectContext } from "./context";
 import type { ResolvedWikiLinksOptions } from "../options";
 import type { WikiLinkContext } from "../types";
 import { text } from "./nodes";
@@ -15,7 +15,7 @@ const TYPED_REF = /^[a-z][a-z0-9+.-]*:/iu;
  */
 export function transformWikiLink(
   node: Link,
-  context: MdastVisitorContext,
+  context: DialectContext,
   options: ResolvedWikiLinksOptions,
   fileURL?: URL,
 ): void {
@@ -30,7 +30,7 @@ export function transformWikiLink(
   const label = parsed.alias || parsed.target;
 
   if (resolution && "href" in resolution) {
-    context.setField(node, "url", resolution.href);
+    context.setUrl(node, resolution.href);
     return;
   }
 
@@ -51,14 +51,14 @@ export function transformWikiLink(
     return;
   }
 
-  context.setField(node, "url", options.searchHref(parsed.target));
+  context.setUrl(node, options.searchHref(parsed.target));
   setMissingClass(node, context);
 }
 
 /** `![[...]]` の埋め込み。v1 は画像/添付とノートリンクへのフォールバックだけ。 */
 export function transformWikiImage(
   node: Image,
-  context: MdastVisitorContext,
+  context: DialectContext,
   options: ResolvedWikiLinksOptions,
   fileURL?: URL,
 ): void {
@@ -90,8 +90,8 @@ export function transformWikiImage(
     return;
   }
 
-  context.setField(node, "url", resolution.href);
-  context.setField(node, "alt", parsed.alias && !parsed.size ? parsed.alias : "");
+  context.setUrl(node, resolution.href);
+  context.setAlt(node, parsed.alias && !parsed.size ? parsed.alias : "");
 
   if (parsed.size) {
     const data = nodeData(node);
@@ -100,13 +100,13 @@ export function transformWikiImage(
     properties.width = parsed.size.width;
     if (parsed.size.height !== null) properties.height = parsed.size.height;
 
-    context.setField(node, "data", { ...data, hProperties: properties });
+    context.setData(node, { ...data, hProperties: properties });
   }
 }
 
 function wikiInner(
   node: Link | Image,
-  context: MdastVisitorContext,
+  context: DialectContext,
   prefix: "[[" | "![[",
 ): string | undefined {
   const start = node.position?.start.offset;
@@ -134,7 +134,7 @@ function typedLabel(target: string): string {
   return target.slice(0, target.indexOf(":"));
 }
 
-function setMissingClass(node: Link, context: MdastVisitorContext): void {
+function setMissingClass(node: Link, context: DialectContext): void {
   const data = nodeData(node);
   const properties = dataProperties(data);
   const className = Array.isArray(properties.className)
@@ -144,7 +144,7 @@ function setMissingClass(node: Link, context: MdastVisitorContext): void {
       : [];
 
   properties.className = [...className, "is-missing"];
-  context.setField(node, "data", { ...data, hProperties: properties });
+  context.setData(node, { ...data, hProperties: properties });
 }
 
 function nodeData(node: Link | Image): Record<string, unknown> {

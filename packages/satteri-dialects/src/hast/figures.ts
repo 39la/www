@@ -1,9 +1,20 @@
-import type { HastNode, HastVisitorContext } from "satteri";
+import type { Element, Nodes as HastNode } from "hast";
 
-export type Element = Extract<HastNode, { type: "element" }>;
+export type { Element };
+
 type ElementContent = Element["children"][number];
 
-export function transformFigureHast(node: Element, context: HastVisitorContext): void {
+/**
+ * 画像キャプションの変換が使う hast の編集 API。
+ *
+ * Sätteri の `HastVisitorContext` をそのまま要求しない。
+ * プラグインとして動かすときは `plugin.ts` が適合させる。
+ */
+export interface FigureContext {
+  replaceNode(node: HastNode, replacement: HastNode | HastNode[]): void;
+}
+
+export function transformFigureHast(node: Element, context: FigureContext): void {
   const [media, ...rest] = node.children;
   if (!isMedia(media)) return;
 

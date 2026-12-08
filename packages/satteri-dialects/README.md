@@ -11,6 +11,26 @@ Sätteri の mdast プラグイン。Markdown 方言のうち、次の 5 つを�
 ページ単位の `dialect:` は取らない。構文の具体性と、大文字・小文字・fold の
 有無といった文脈で解釈する。
 
+## Sätteri との境界
+
+サブパスで分けている。
+
+| サブパス | 中身 | Sätteri |
+| -------- | ---- | ------- |
+| `.` | `satteriDialects()` / `satteriDialectsHast()` と、その設定 | 要る |
+| `./core` | mdast / hast の変換とオプション解決 | 要らない |
+
+- `src/plugin.ts` だけが Sätteri を import する。Sätteri の
+  `MdastVisitorContext` / `HastVisitorContext` を `DialectContext` /
+  `FigureContext` に適合させる。
+- `src/core/*`, `src/hast/*` は mdast / hast と `DialectContext` /
+  `FigureContext` だけを使う。Sätteri のクラスやプラグイン型は import しない。
+
+そのため、Sätteri を使わないホストは `@saqula/satteri-dialects/core` から
+変換だけを呼べる。`source` / `replaceNode` / `removeNode` / `appendChild` /
+`setUrl` / `setAlt` / `setData` / `setChildren` / `report` を持つ visitor を
+渡せばよい。ox-content の mdast を自前で編集する場合も同じ。
+
 ## 使い方
 
 ```ts

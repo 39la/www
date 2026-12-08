@@ -1,4 +1,4 @@
-import type { ContainerDirective } from "satteri";
+import type { Directive } from "./nodes";
 
 const CONTAINER_LINE = /^(:{3,})\s*([A-Za-z][\w-]*)(.*)$/u;
 const TRAILING_ATTRIBUTES = /\s*\{[^}]*\}\s*$/u;
@@ -10,7 +10,7 @@ const TRAILING_ATTRIBUTES = /\s*\{[^}]*\}\s*$/u;
  * 続けたトークンは AST に残さない。position は正しいので、その行を
  * 読み直して復元する。
  */
-export function containerRest(node: ContainerDirective, source: string): string {
+export function containerRest(node: Directive, source: string): string {
   const start = node.position?.start;
   if (!start || typeof start.offset !== "number") return "";
 

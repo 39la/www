@@ -1,13 +1,20 @@
 import type { Paragraph } from "mdast";
-import type { MdastVisitorContext, ContainerDirective } from "satteri";
+import type { DialectContext } from "./context";
 import type { ResolvedContainerOptions } from "../options";
 import type { NoteSeverity } from "../types";
-import { element, text, textContent, type ElementProperties, type Node } from "./nodes";
+import {
+  element,
+  text,
+  textContent,
+  type Directive,
+  type ElementProperties,
+  type Node,
+} from "./nodes";
 import { containerRest } from "./source";
 
 export function transformContainer(
-  node: ContainerDirective,
-  context: MdastVisitorContext,
+  node: Directive,
+  context: DialectContext,
   options: ResolvedContainerOptions,
 ): void {
   const name = node.name.toLowerCase();
@@ -49,8 +56,8 @@ export function transformContainer(
 }
 
 function renderMessage(
-  node: ContainerDirective,
-  context: MdastVisitorContext,
+  node: Directive,
+  context: DialectContext,
   rest: string,
   children: Node[],
 ): void {
@@ -71,8 +78,8 @@ function renderMessage(
 }
 
 function renderDetails(
-  node: ContainerDirective,
-  context: MdastVisitorContext,
+  node: Directive,
+  context: DialectContext,
   rest: string,
   children: Node[],
   options: ResolvedContainerOptions,
@@ -94,8 +101,8 @@ function renderDetails(
 }
 
 function renderNote(
-  node: ContainerDirective,
-  context: MdastVisitorContext,
+  node: Directive,
+  context: DialectContext,
   rest: string,
   children: Node[],
 ): void {
@@ -108,8 +115,8 @@ function renderNote(
 }
 
 function renderUnknown(
-  node: ContainerDirective,
-  context: MdastVisitorContext,
+  node: Directive,
+  context: DialectContext,
   name: string,
   children: Node[],
   options: ResolvedContainerOptions,
@@ -137,11 +144,7 @@ function renderUnknown(
   );
 }
 
-function noteSeverity(
-  rest: string,
-  node: ContainerDirective,
-  context: MdastVisitorContext,
-): NoteSeverity {
+function noteSeverity(rest: string, node: Directive, context: DialectContext): NoteSeverity {
   const value = rest.toLowerCase();
 
   if (value === "" || value === "info") return "info";
@@ -171,7 +174,7 @@ function isDirectiveLabel(node: unknown): node is Paragraph {
   );
 }
 
-function directiveLabel(node: ContainerDirective): string | undefined {
+function directiveLabel(node: Directive): string | undefined {
   const first = node.children[0];
 
   if (!isDirectiveLabel(first)) return undefined;

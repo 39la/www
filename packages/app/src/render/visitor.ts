@@ -88,6 +88,18 @@ export function createVisitor(root: Root, source: string, fileURL?: URL) {
     setField(node: Node, key: string, value: unknown) {
       node[key] = value;
     },
+    setUrl(node: { url?: string }, value: string) {
+      node.url = value;
+    },
+    setAlt(node: { alt?: string | null }, value: string) {
+      node.alt = value;
+    },
+    setData(node: object, value: Record<string, unknown>) {
+      Object.assign(node, { data: value });
+    },
+    setChildren(node: object, children: unknown[]) {
+      Object.assign(node, { children });
+    },
     setProperty(node: Node, key: string, value: unknown) {
       node[key] = value;
     },

@@ -1,8 +1,25 @@
-import type { Paragraph, PhrasingContent, Text } from "mdast";
-import type { Custom, MdastTarget } from "satteri";
+import type { Nodes as MdastNode, Paragraph, PhrasingContent, Text } from "mdast";
 
-/** このパッケージが組み立てる mdast ノード。 */
-export type Node = MdastTarget;
+/** mdast に足す、`data.hName` / `data.hProperties` 付きの custom ノード。 */
+export interface Custom {
+  type: string;
+  children?: Node[];
+  value?: string;
+  data?: Record<string, unknown>;
+  position?: MdastNode["position"];
+}
+
+/** このパッケージが扱う mdast ノード。 */
+export type Node = MdastNode | Custom;
+
+/** `:::` で書く directive。Sätteri の directive 型と同じ形。 */
+export interface Directive {
+  type: "containerDirective" | "leafDirective" | "textDirective";
+  name: string;
+  attributes?: Record<string, string | null | undefined> | null;
+  children: Node[];
+  position?: MdastNode["position"];
+}
 
 export type ElementProperties = Record<
   string,

@@ -118,9 +118,10 @@
       "version": "0.1.0",
       "dependencies": {
         "@osdlc/markdown-link": "^0.11.1",
+        "@types/hast": "^3.0.4",
+        "@types/mdast": "^4.0.4",
       },
       "devDependencies": {
-        "@types/mdast": "^4.0.4",
         "satteri": "^0.11.6",
       },
       "peerDependencies": {

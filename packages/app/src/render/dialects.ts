@@ -11,7 +11,7 @@ import {
   resolveContainerOptions,
   transformCallout,
   transformContainer,
-} from "@saqula/satteri-dialects";
+} from "@saqula/satteri-dialects/core";
 import { getContentImages } from "../content";
 import { rehypeShiki } from "./highlight";
 import { rehypeFigures } from "./figures";
@@ -141,7 +141,7 @@ function applyCallouts(root: Node, context: ReturnType<typeof createVisitor>["vi
   const blockquotes = context.collect((node) => node.type === "blockquote");
 
   for (const node of blockquotes.reverse()) {
-    if (node.type === "blockquote") transformCallout(node as never, context as never, options);
+    if (node.type === "blockquote") transformCallout(node as never, context, options);
   }
 }
 
@@ -324,7 +324,7 @@ function applyContainers(root: Node, context: ReturnType<typeof createVisitor>["
 
     root.children?.splice(start, end - start + 1, directive);
     context.reindex();
-    transformContainer(directive as never, context as never, options);
+    transformContainer(directive as never, context, options);
   }
 }
 

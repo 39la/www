@@ -2,6 +2,7 @@ import type { Blockquote, Image, Link } from "mdast";
 import type {
   ContainerDirective,
   HastPluginEntry,
+  HastVisitorContext,
   LeafDirective,
   MdastPluginDefinition,
   MdastPluginEntry,
@@ -11,10 +12,11 @@ import type {
 } from "satteri";
 import { transformCallout } from "./core/callouts";
 import { transformContainer } from "./core/containers";
+import type { DialectContext } from "./core/context";
 import { transformLocalImage } from "./core/local-images";
 import { transformInlineFootnotes } from "./core/inline-footnotes";
 import { transformWikiImage, transformWikiLink } from "./core/wiki-links";
-import { transformFigureHast } from "./hast/figures";
+import { transformFigureHast, type FigureContext } from "./hast/figures";
 import {
   resolveCalloutOptions,
   resolveContainerOptions,
@@ -50,30 +52,33 @@ export function satteriDialects(options: SatteriDialectsOptions = {}): MdastPlug
     return {
       name: "@saqula/satteri-dialects",
       options: { position: true },
-      ...(inlineFootnotes ? { before: transformInlineFootnotes } : {}),
+      ...(inlineFootnotes
+        ? { before: (root, visitor) => transformInlineFootnotes(root, dialectContext(visitor)) }
+        : {}),
       containerDirective:
         mdx || !containers
           ? unwrapDirective(
               mdx ? "MDX では `:::` を要素にできません。" : "`:::` コンテナは無効です。",
             )
           : (node: ContainerDirective, visitor: MdastVisitorContext) =>
-              transformContainer(node, visitor, containers),
+              transformContainer(node, dialectContext(visitor), containers),
       leafDirective: unwrapDirective("`::name[...]` は未対応です。"),
       textDirective: unwrapDirective("`:name[...]` は未対応です。"),
       ...(callouts && !mdx
         ? {
             blockquote: (node: Blockquote, visitor: MdastVisitorContext) =>
-              transformCallout(node, visitor, callouts),
+              transformCallout(node, dialectContext(visitor), callouts),
           }
         : {}),
       ...((wikiLinks || localImages) && {
         ...(wikiLinks && {
           link: (node: Link, visitor: MdastVisitorContext) =>
-            transformWikiLink(node, visitor, wikiLinks, fileURL),
+            transformWikiLink(node, dialectContext(visitor), wikiLinks, fileURL),
         }),
         image: (node: Image, visitor: MdastVisitorContext) => {
-          if (wikiLinks) transformWikiImage(node, visitor, wikiLinks, fileURL);
-          if (localImages) transformLocalImage(node, visitor, localImages, fileURL);
+          const dialect = dialectContext(visitor);
+          if (wikiLinks) transformWikiImage(node, dialect, wikiLinks, fileURL);
+          if (localImages) transformLocalImage(node, dialect, localImages, fileURL);
         },
       }),
     } satisfies MdastPluginDefinition;
@@ -99,6 +104,28 @@ function unwrapDirective(reason: string) {
   };
 }
 
+/**
+ * Sätteri の context を、方言の変換が要求する `DialectContext` に適合させる。
+ *
+ * ここが Sätteri と変換ロジックの境界。core / hast は Sätteri のクラスを知らない。
+ */
+function dialectContext(context: MdastVisitorContext): DialectContext {
+  return {
+    source: context.source,
+    replaceNode: (node, replacement) => context.replaceNode(node, replacement),
+    removeNode: (node) => context.removeNode(node),
+    appendChild: (node, child) => context.appendChild(node, child),
+    setUrl: (node, value) => {
+      if (node.type === "link") context.setField(node, "url", value);
+      else context.setField(node, "url", value);
+    },
+    setAlt: (node, value) => context.setField(node, "alt", value),
+    setData: (node, value) => context.setField(node, "data", value),
+    setChildren: (node, children) => context.setField(node, "children", children),
+    report: (diagnostic) => context.report(diagnostic),
+  };
+}
+
 export function satteriDialectsHast(options: SatteriDialectsOptions = {}): HastPluginEntry {
   const figures = resolveFigureOptions(options.figures);
   if (!figures?.zenn) return null;
@@ -108,8 +135,14 @@ export function satteriDialectsHast(options: SatteriDialectsOptions = {}): HastP
     element: {
       filter: ["p"],
       visit(node, context) {
-        transformFigureHast(node, context);
+        transformFigureHast(node, hastContext(context));
       },
     },
+  };
+}
+
+function hastContext(context: HastVisitorContext): FigureContext {
+  return {
+    replaceNode: (node, replacement) => context.replaceNode(node, replacement),
   };
 }

@@ -1,5 +1,5 @@
 import type { Blockquote, PhrasingContent } from "mdast";
-import type { MdastVisitorContext } from "satteri";
+import type { DialectContext } from "./context";
 import type { ResolvedCalloutOptions } from "../options";
 import type { CalloutKind } from "../types";
 import { element, paragraph, text, type ElementProperties, type Node } from "./nodes";
@@ -48,7 +48,7 @@ const OBSIDIAN_CALLOUTS: Record<string, CalloutKind | undefined> = {
 
 export function transformCallout(
   node: Blockquote,
-  context: MdastVisitorContext,
+  context: DialectContext,
   options: ResolvedCalloutOptions,
 ): void {
   const first = node.children[0];

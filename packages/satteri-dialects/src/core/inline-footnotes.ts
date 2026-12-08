@@ -1,5 +1,6 @@
 import type { PhrasingContent, Root, Text } from "mdast";
-import type { MdastTarget, MdastVisitorContext } from "satteri";
+import type { DialectContext } from "./context";
+import type { Node } from "./nodes";
 
 /**
  * Obsidian / Zenn のインライン脚注 `^[text]` を GFM の脚注に変換する。
@@ -14,7 +15,7 @@ import type { MdastTarget, MdastVisitorContext } from "satteri";
  * 間のノードをそのまま定義に移す。脚注の中の入れ子脚注と、
  * リンク・脚注定義・見出しの中のインライン脚注は対象外。
  */
-export function transformInlineFootnotes(root: Root, context: MdastVisitorContext): void {
+export function transformInlineFootnotes(root: Root, context: DialectContext): void {
   const source = context.source;
   const spans: Span[] = [];
 
@@ -33,7 +34,7 @@ export function transformInlineFootnotes(root: Root, context: MdastVisitorContex
 
   assignIdentifiers(kept, source);
 
-  const byParent = new Map<MdastTarget, Span[]>();
+  const byParent = new Map<Node, Span[]>();
   for (const span of kept) {
     const list = byParent.get(span.parent);
     if (list) list.push(span);
@@ -58,7 +59,7 @@ export function transformInlineFootnotes(root: Root, context: MdastVisitorContex
 }
 
 interface Span {
-  parent: MdastTarget;
+  parent: Node;
   openChildIndex: number;
   openValueIndex: number;
   openSource: number;
@@ -103,7 +104,7 @@ const ENTITY = /^&(?:#[xX][0-9a-fA-F]+|#[0-9]+|[a-zA-Z][a-zA-Z0-9]+);/u;
  */
 const SKIP = new Set(["link", "linkReference", "footnoteDefinition", "heading"]);
 
-function walk(node: MdastTarget, source: string, spans: Span[]): void {
+function walk(node: Node, source: string, spans: Span[]): void {
   const children = childrenOf(node);
   if (!children || SKIP.has(node.type)) return;
 
@@ -112,17 +113,12 @@ function walk(node: MdastTarget, source: string, spans: Span[]): void {
   for (const child of children) walk(child, source, spans);
 }
 
-function childrenOf(node: MdastTarget): MdastTarget[] | undefined {
+function childrenOf(node: Node): Node[] | undefined {
   if (!("children" in node) || !Array.isArray(node.children)) return undefined;
-  return node.children.filter(isMdastTarget);
+  return node.children.filter(isNode);
 }
 
-function collectSpans(
-  parent: MdastTarget,
-  children: MdastTarget[],
-  source: string,
-  spans: Span[],
-): void {
+function collectSpans(parent: Node, children: Node[], source: string, spans: Span[]): void {
   for (let index = 0; index < children.length; index += 1) {
     const child = children[index];
     if (!child || !isText(child)) continue;
@@ -176,7 +172,7 @@ function collectSpans(
  */
 function findClose(
   source: string,
-  children: MdastTarget[],
+  children: Node[],
   startIndex: number,
   openSource: number,
 ): { child: Text; index: number; source: number } | null {
@@ -228,7 +224,7 @@ function isEscaped(source: string, index: number): boolean {
   return count % 2 === 1;
 }
 
-function sourceRange(node: MdastTarget): { start: number; end: number } | null {
+function sourceRange(node: Node): { start: number; end: number } | null {
   const start = node.position?.start.offset;
   const end = node.position?.end.offset;
   if (typeof start !== "number" || typeof end !== "number") return null;
@@ -236,15 +232,15 @@ function sourceRange(node: MdastTarget): { start: number; end: number } | null {
   return { start, end };
 }
 
-function isMdastTarget(value: unknown): value is MdastTarget {
+function isNode(value: unknown): value is Node {
   return typeof value === "object" && value !== null && "type" in value;
 }
 
-function isText(node: MdastTarget): node is Text {
+function isText(node: Node): node is Text {
   return node.type === "text" && "value" in node;
 }
 
-function isPhrasingContent(node: MdastTarget): node is PhrasingContent {
+function isPhrasingContent(node: Node): node is PhrasingContent {
   return PHRASING_TYPES.has(node.type);
 }
 
@@ -324,7 +320,7 @@ function assignIdentifiers(spans: Span[], source: string): void {
  * 複数の脚注が同じテキストノードを共有しても、テキストノードを指す
  * replace を何度も撃たないで済む。
  */
-function rewriteParent(parent: MdastTarget, spans: Span[], context: MdastVisitorContext): void {
+function rewriteParent(parent: Node, spans: Span[], context: DialectContext): void {
   const children = childrenOf(parent);
   if (!children) return;
 
@@ -346,7 +342,7 @@ function rewriteParent(parent: MdastTarget, spans: Span[], context: MdastVisitor
     }
   }
 
-  const next: MdastTarget[] = [];
+  const next: Node[] = [];
 
   for (let index = 0; index < children.length; index += 1) {
     if (removed.has(index)) continue;
@@ -362,7 +358,7 @@ function rewriteParent(parent: MdastTarget, spans: Span[], context: MdastVisitor
     next.push(child);
   }
 
-  context.setField(parent, "children", next);
+  context.setChildren(parent, next);
 }
 
 /**
@@ -371,7 +367,7 @@ function rewriteParent(parent: MdastTarget, spans: Span[], context: MdastVisitor
  * 途中のノードは本文から消えて定義へ移るので、同じオブジェクトを使い回せる。
  * `^[` / `]` と同じテキストノードに収まっている場合は、その範囲を切り出す。
  */
-function innerNodes(span: Span, children: MdastTarget[]): PhrasingContent[] {
+function innerNodes(span: Span, children: Node[]): PhrasingContent[] {
   const open = children[span.openChildIndex];
   const close = children[span.closeChildIndex];
   if (!open || !close || !isText(open) || !isText(close)) return [];
@@ -396,12 +392,7 @@ function innerNodes(span: Span, children: MdastTarget[]): PhrasingContent[] {
   return nodes;
 }
 
-function rewriteText(
-  node: Text,
-  index: number,
-  spans: Span[],
-  startsInside: boolean,
-): MdastTarget[] {
+function rewriteText(node: Text, index: number, spans: Span[], startsInside: boolean): Node[] {
   const cuts: { at: number; open: Span | null; close: Span | null }[] = [];
 
   for (const span of spans) {
@@ -415,7 +406,7 @@ function rewriteText(
 
   cuts.sort((a, b) => a.at - b.at);
 
-  const result: MdastTarget[] = [];
+  const result: Node[] = [];
   let cursor = 0;
   let inside = startsInside;
 
