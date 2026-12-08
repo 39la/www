@@ -1,20 +1,31 @@
 import { renderCosense } from "@saqula/content/cosense";
+import { sectionLabel } from "@saqula/content/naming";
 import type { OxContentCustomHostModule } from "@ox-content/vite-plugin/custom-host";
 import { renderDialects } from "./dialects";
 import {
   renderContent,
   renderIndex,
+  renderLink,
   renderNotFound,
   type PageLink,
   type PageMetaData,
+  type RelatedView,
   type SiteMeta,
   type TocEntry,
 } from "./layout";
 import { loadPages, type Page } from "./loader";
 import { renderUrlBlockSync } from "./lib/links/render";
 import { linkAttributes } from "./lib/links/url";
+import { buildJsonLd } from "./jsonld";
 import { rewriteMedia } from "./media";
 import { renderMdx } from "./mdx";
+import {
+  buildRelatedGraph,
+  createCatalog,
+  relatedFor,
+  resolveLinkPage,
+  type RelatedLinks,
+} from "./related";
 import { renderOg } from "./og";
 import {
   headersFile,
@@ -41,16 +52,59 @@ type RenderContext = {
   };
 };
 
+const ENABLE_OG = process.env.OX_OG !== "off";
+const PROFILE = process.env.OX_PROFILE === "1";
+const profile = {
+  load: 0,
+  graph: 0,
+  render: 0,
+  media: 0,
+  cosense: 0,
+  markdown: 0,
+  mdx: 0,
+  template: 0,
+  count: 0,
+};
+
+if (PROFILE) {
+  process.once("beforeExit", () => {
+    console.log(
+      `[profile] load=${profile.load.toFixed(0)}ms graph=${profile.graph.toFixed(0)}ms render=${profile.render.toFixed(0)}ms cosense=${profile.cosense.toFixed(0)}ms markdown=${profile.markdown.toFixed(0)}ms mdx=${profile.mdx.toFixed(0)}ms template=${profile.template.toFixed(0)}ms media=${profile.media.toFixed(0)}ms count=${profile.count}`,
+    );
+  });
+}
+
+const RESERVED_OUTPUTS = new Set([
+  "_astro",
+  "_headers",
+  ".vite",
+  ".well-known",
+  "404.html",
+  "assets",
+  "atom.xml",
+  "created",
+  "feed.json",
+  "feed.xml",
+  "link-previews.json",
+  "llms-full.txt",
+  "llms.txt",
+  "media",
+  "name",
+  "oembed",
+  "oembed.json",
+  "og.webp",
+  "random",
+  "raw",
+  "robots.txt",
+  "sitemap.xml",
+]);
+
 let fallbackSite: SiteMeta = {
   name: "saq.la",
   description: "",
   url: "https://saq.la",
   author: "saqula",
 };
-
-function normalizeKey(value: string): string {
-  return value.normalize("NFC").trim().toLowerCase();
-}
 
 function tocFromHeadings(
   headings: readonly { depth: number; slug: string; text: string }[],
@@ -71,28 +125,17 @@ function tocFromHeadings(
 
 function renderCosensePage(
   page: Page,
-  pages: readonly Page[],
+  catalog: ReturnType<typeof createCatalog>,
   siteUrl: string,
   project: string | undefined,
 ): { html: string; toc: TocEntry[] } {
-  const index = new Map<string, Page>();
-  for (const item of pages) {
-    const stem = item.relativePath
-      .split("/")
-      .at(-1)
-      ?.replace(/\.[^.]+$/u, "");
-    for (const key of [item.slug, item.title, stem]) {
-      if (!key) continue;
-      const normalized = normalizeKey(key);
-      if (!index.has(normalized)) index.set(normalized, item);
-    }
-  }
-
   const rendered = renderCosense(page.body, {
     project,
     resolveLink(title) {
-      const resolved = index.get(normalizeKey(title));
-      return resolved ? { mode: "link", href: resolved.path } : undefined;
+      const resolution = catalog.resolve(title, "cosense");
+      if (resolution.kind === "page") return { mode: "link", href: resolution.page.path };
+      if (resolution.kind === "text") return { mode: "text" };
+      return undefined;
     },
     linkAttributes: (href) => linkAttributes(href, siteUrl),
     renderUrlBlock: (urls) => renderUrlBlockSync(urls, siteUrl),
@@ -100,6 +143,10 @@ function renderCosensePage(
   });
 
   return { html: rendered.html, toc: tocFromHeadings(rendered.headings) };
+}
+
+async function renderIndexPage(props: Parameters<typeof renderIndex>[0]): Promise<string> {
+  return rewriteMedia(renderIndex(props));
 }
 
 function shuffle<T>(items: readonly T[]): T[] {
@@ -114,7 +161,7 @@ function sourcesOf(page: Page): string[] {
 }
 
 function thumbnailOf(page: Page): string | undefined {
-  return typeof page.data.thumbnail === "string" ? page.data.thumbnail : undefined;
+  return page.thumbnail;
 }
 
 function pageLink(page: Page): PageLink {
@@ -126,29 +173,62 @@ function pageLink(page: Page): PageLink {
   };
 }
 
+function relatedView(related: RelatedLinks): RelatedView {
+  return {
+    outgoing: related.outgoing.map(pageLink),
+    incoming: related.incoming.map(pageLink),
+    twoHop: related.twoHop.map((group, index) => ({
+      key: `two-hop-${index}`,
+      title: group.hub.title,
+      href: group.hub.path,
+      entries: group.entries.map(pageLink),
+    })),
+  };
+}
+
 function pageMeta(page: Page, site: SiteInfo): PageMetaData {
-  const section = page.section && page.section !== "slashpages" ? page.section : undefined;
+  const section =
+    page.section && page.section !== "slashpages" ? sectionLabel(page.section) : undefined;
   const fallback = section
     ? `「${page.title}」は ${site.name} の ${section} ページです。`
     : `「${page.title}」は ${site.name} のページです。`;
+  const ogType = page.section === "slashpages" ? "website" : "article";
+  const description = page.summary || fallback;
+  const image = `${page.url}og.webp`;
 
   return {
     title: page.title,
-    description: page.summary || fallback,
+    description,
     canonical: page.url,
     noindex: page.visibility.noindex,
-    ogImage: `${page.url}og.webp`,
-    ogType: section ? "article" : "website",
+    ogImage: image,
+    ogType,
     ogImageAlt: `${site.name} — ${page.title}`,
     section,
-    published: page.created,
-    modified: page.updated,
+    published: ogType === "article" ? page.created : undefined,
+    modified: ogType === "article" ? page.updated : undefined,
     oembed: new URL(oembedPath(page.path), site.url).href,
     sources: sourcesOf(page),
     raw: {
       href: page.sourceUrl,
       type: "text/markdown",
     },
+    jsonLd: page.visibility.noindex
+      ? undefined
+      : buildJsonLd(
+          {
+            title: page.title,
+            description,
+            url: page.url,
+            kind: ogType,
+            section,
+            image,
+            sources: sourcesOf(page),
+            created: ogType === "article" ? page.created : undefined,
+            updated: ogType === "article" ? page.updated : undefined,
+          },
+          site,
+        ),
   };
 }
 
@@ -164,20 +244,35 @@ function indexMeta(
 ): PageMetaData {
   const path = options.path ?? "/";
   const canonical = new URL(path, `${site.url}/`).href;
+  const title = options.title ?? site.name;
+  const description = options.description ?? site.description;
+  const noindex = options.noindex ?? false;
   return {
-    title: options.title ?? site.name,
-    description: options.description ?? site.description,
+    title,
+    description,
     canonical,
-    noindex: options.noindex ?? false,
+    noindex,
     ogImage: new URL("/og.webp", `${site.url}/`).href,
     ogType: "website",
     ogImageAlt: site.name,
     oembed: options.oembed ? new URL("/oembed.json", `${site.url}/`).href : undefined,
+    jsonLd: noindex
+      ? undefined
+      : buildJsonLd(
+          {
+            title,
+            description,
+            url: canonical,
+            kind: "website",
+          },
+          site,
+        ),
   };
 }
 
 export default {
   async routes(context) {
+    const loadStart = performance.now();
     const {
       pages,
       duplicates,
@@ -187,7 +282,9 @@ export default {
       siteDescription,
       siteAuthor,
       cosenseProject,
+      client,
     } = await loadPages(context.root);
+    profile.load = performance.now() - loadStart;
 
     console.log(
       `[host] ${pages.length} pages / ${duplicates.length} duplicates / ${errors.length} errors`,
@@ -207,7 +304,20 @@ export default {
       author: siteAuthor,
     };
 
-    const listed = pages.filter((page) => page.visibility.build && page.visibility.index);
+    const showSearch = client.enabled && client.pageList;
+    const buildPages = pages.filter((page) => {
+      const segment = page.path.split("/")[1]?.toLowerCase() ?? "";
+      return !RESERVED_OUTPUTS.has(segment);
+    });
+    if (buildPages.length !== pages.length) {
+      console.warn(`[host] reserved output: ${pages.length - buildPages.length} pages skipped`);
+    }
+    const graphStart = performance.now();
+    const catalog = createCatalog(buildPages);
+    const graph = buildRelatedGraph(buildPages);
+    profile.graph = performance.now() - graphStart;
+    const contentPages = buildPages.filter((page) => page.format !== "link");
+    const listed = contentPages.filter((page) => page.visibility.build && page.visibility.index);
     const sortedByTitle = [...listed].sort((a, b) => a.title.localeCompare(b.title, "ja"));
     const sortedByUpdated = [...listed].sort(
       (a, b) =>
@@ -220,13 +330,14 @@ export default {
         a.title.localeCompare(b.title, "ja"),
     );
 
-    const pageRoutes = pages.map((page) => ({
+    const pageRoutes = buildPages.map((page) => ({
       path: page.path,
       inputPath: page.filePath,
       title: page.title,
       source: page.source,
       dependencies: [page.filePath],
       async render(routeContext: RenderContext) {
+        const renderStart = performance.now();
         try {
           const native = page.filePath.endsWith(".mdx");
           let rendered: {
@@ -234,25 +345,41 @@ export default {
             toc: readonly TocEntry[];
             diagnostics?: { message: string }[];
           };
-          if (page.format === "cosense") {
-            const cosense = renderCosensePage(page, pages, siteUrl, cosenseProject);
-            rendered = { html: cosense.html, toc: cosense.toc };
-          } else if (page.format === "link") {
-            const target = page.body.trim();
-            const escaped = target
-              .replace(/&/g, "&amp;")
-              .replace(/</g, "&lt;")
-              .replace(/>/g, "&gt;")
-              .replace(/"/g, "&quot;");
-            rendered = {
-              html: target
-                ? `<p>このページは「${escaped}」に移動しました。</p><p><a href="${escaped}">${escaped}</a></p>`
-                : "<p>リンクページ</p>",
-              toc: [],
+          if (page.format === "link") {
+            const target = resolveLinkPage(page, catalog);
+            if (!target) {
+              throw new Error(`.ln の移動先がありません: ${page.target ?? "(empty)"}`);
+            }
+            const headHtml = routeContext.assets.document({
+              clientEntries: ["src/client.ts"],
+            }).headHtml;
+            return {
+              html: renderLink({
+                site,
+                headHtml,
+                showSearch,
+                title: page.title,
+                description: page.summary || `「${target.title}」への案内ページです。`,
+                ogType: "website",
+                ogImageAlt: `${site.name} — ${page.title}`,
+                summary: page.summary || target.summary,
+                destination: pageLink(target),
+              }),
+              title: page.title,
+              outputPath: `${page.path}index.html`,
             };
+          }
+
+          if (page.format === "cosense") {
+            const cosenseStart = performance.now();
+            const cosense = renderCosensePage(page, catalog, siteUrl, cosenseProject);
+            profile.cosense += performance.now() - cosenseStart;
+            rendered = { html: cosense.html, toc: cosense.toc };
           } else if (native) {
             try {
-              rendered = { html: await renderMdx(page.source, page.filePath, pages), toc: [] };
+              const mdxStart = performance.now();
+              rendered = await renderMdx(page.source, page.filePath, pages);
+              profile.mdx += performance.now() - mdxStart;
             } catch (error) {
               console.warn(`[mdx] ${page.relativePath}: ${String(error)}`);
               const fallback = await routeContext.markdown.render({
@@ -262,7 +389,9 @@ export default {
               rendered = { html: fallback.html, toc: fallback.toc };
             }
           } else {
+            const markdownStart = performance.now();
             rendered = await renderDialects(page.source, page.filePath, pages, siteUrl);
+            profile.markdown += performance.now() - markdownStart;
           }
 
           if (rendered.diagnostics && rendered.diagnostics.length > 0) {
@@ -273,23 +402,32 @@ export default {
             );
           }
 
-          const html = await rewriteMedia(rendered.html);
           const headHtml = routeContext.assets.document({
             clientEntries: ["src/client.ts"],
           }).headHtml;
 
+          const templateStart = performance.now();
+          const pageHtml = renderContent({
+            ...pageMeta(page, site),
+            site: fallbackSite,
+            headHtml,
+            showSearch,
+            html: rendered.html,
+            showTitle: !page.titleFromBody,
+            toc: rendered.toc,
+            created: page.created,
+            updated: page.updated,
+            pageSources: sourcesOf(page),
+            related: relatedView(relatedFor(page, graph)),
+          });
+          profile.template += performance.now() - templateStart;
+
+          const mediaStart = performance.now();
+          const html = await rewriteMedia(pageHtml);
+          profile.media += performance.now() - mediaStart;
+
           return {
-            html: renderContent({
-              ...pageMeta(page, site),
-              site: fallbackSite,
-              headHtml,
-              html,
-              showTitle: !page.titleFromBody,
-              toc: rendered.toc,
-              created: page.created,
-              updated: page.updated,
-              pageSources: sourcesOf(page),
-            }),
+            html,
             title: page.title,
             outputPath: `${page.path}index.html`,
           };
@@ -301,11 +439,14 @@ export default {
             status: 500,
             contentType: "text/html; charset=utf-8",
           };
+        } finally {
+          profile.render += performance.now() - renderStart;
+          profile.count += 1;
         }
       },
     }));
 
-    const rawRoutes = pages.flatMap((page) => [
+    const rawRoutes = buildPages.flatMap((page) => [
       {
         path: `/raw/${page.rawName}`,
         render() {
@@ -332,7 +473,7 @@ export default {
       },
     ]);
 
-    const oembedRoutes = pages.map((page) => ({
+    const oembedRoutes = contentPages.map((page) => ({
       path: oembedPath(page.path),
       render() {
         return {
@@ -342,22 +483,24 @@ export default {
       },
     }));
 
-    const ogRoutes = pages.map((page) => ({
-      path: `${page.path}og.webp`,
-      async render() {
-        return {
-          body: await renderOg(page.title, page.summary, siteName),
-          contentType: "image/webp",
-        };
-      },
-    }));
+    const ogRoutes = ENABLE_OG
+      ? contentPages.map((page) => ({
+          path: `${page.path}og.webp`,
+          async render() {
+            return {
+              body: await renderOg(page.title, page.summary, siteName),
+              contentType: "image/webp",
+            };
+          },
+        }))
+      : [];
 
-    const feeds = renderFeeds(pages, site);
-    const sitemap = renderSitemap(pages, site);
+    const feeds = renderFeeds(contentPages, site);
+    const sitemap = renderSitemap(contentPages, site);
     const robots = renderRobots(site);
-    const llms = renderLlms(pages, site);
-    const llmsFull = renderLlmsFull(pages, site);
-    const previews = JSON.stringify(linkPreviews(pages));
+    const llms = renderLlms(contentPages, site);
+    const llmsFull = renderLlmsFull(contentPages, site);
+    const previews = JSON.stringify(linkPreviews(contentPages));
     const headers = headersFile();
     const security = securityTxt(site);
 
@@ -440,20 +583,21 @@ export default {
           };
         },
       },
-    ];
+    ].filter((route) => ENABLE_OG || route.path !== "/og.webp");
 
     const indexRoutes = [
       {
         path: "/",
-        render(routeContext: RenderContext) {
+        async render(routeContext: RenderContext) {
           const headHtml = routeContext.assets.document({
             clientEntries: ["src/client.ts"],
           }).headHtml;
           return {
-            html: renderIndex({
+            html: await renderIndexPage({
               ...indexMeta(site, { oembed: true }),
               site,
               headHtml,
+              showSearch,
               heading: "更新順のページ一覧",
               order: "updated",
               pages: sortedByUpdated.map(pageLink),
@@ -464,12 +608,12 @@ export default {
       },
       {
         path: "/created/",
-        render(routeContext: RenderContext) {
+        async render(routeContext: RenderContext) {
           const headHtml = routeContext.assets.document({
             clientEntries: ["src/client.ts"],
           }).headHtml;
           return {
-            html: renderIndex({
+            html: await renderIndexPage({
               ...indexMeta(site, {
                 title: "作成順",
                 description: "ページを作った順（古い順）に並べた一覧。",
@@ -477,6 +621,7 @@ export default {
               }),
               site,
               headHtml,
+              showSearch,
               heading: "作成順のページ一覧",
               order: "created",
               pages: sortedByCreated.map(pageLink),
@@ -487,12 +632,12 @@ export default {
       },
       {
         path: "/name/",
-        render(routeContext: RenderContext) {
+        async render(routeContext: RenderContext) {
           const headHtml = routeContext.assets.document({
             clientEntries: ["src/client.ts"],
           }).headHtml;
           return {
-            html: renderIndex({
+            html: await renderIndexPage({
               ...indexMeta(site, {
                 title: "名前順",
                 description: "ページを名前順に並べた一覧。",
@@ -500,6 +645,7 @@ export default {
               }),
               site,
               headHtml,
+              showSearch,
               heading: "名前順のページ一覧",
               order: "name",
               pages: sortedByTitle.map(pageLink),
@@ -510,12 +656,12 @@ export default {
       },
       {
         path: "/random/",
-        render(routeContext: RenderContext) {
+        async render(routeContext: RenderContext) {
           const headHtml = routeContext.assets.document({
             clientEntries: ["src/client.ts"],
           }).headHtml;
           return {
-            html: renderIndex({
+            html: await renderIndexPage({
               ...indexMeta(site, {
                 title: "ランダム順",
                 description: "ページをランダムに並べた一覧。",
@@ -524,6 +670,7 @@ export default {
               }),
               site,
               headHtml,
+              showSearch,
               heading: "ランダム順のページ一覧",
               order: "random",
               pages: shuffle(listed).map(pageLink),
@@ -548,7 +695,7 @@ export default {
             clientEntries: ["src/client.ts"],
           }).headHtml;
           return {
-            html: renderNotFound(fallbackSite, headHtml),
+            html: renderNotFound(fallbackSite, headHtml, showSearch),
             status: 404,
             contentType: "text/html; charset=utf-8",
             title: "404 Not Found",
@@ -558,7 +705,10 @@ export default {
     ];
   },
 
-  notFound() {
+  notFound(context) {
+    const accept = context.request.headers.get("accept") ?? "";
+    if (!accept.includes("text/html")) return undefined;
+
     return {
       html: renderNotFound(fallbackSite),
       status: 404,

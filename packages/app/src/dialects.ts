@@ -10,6 +10,8 @@ import { transformCallout } from "../../satteri-dialects/src/core/callouts";
 import { transformContainer } from "../../satteri-dialects/src/core/containers";
 import { resolveCalloutOptions, resolveContainerOptions } from "../../satteri-dialects/src/options";
 import { getContentImages } from "./content-images";
+import { rehypeShiki } from "./highlight";
+import { rehypeFigures } from "./figures";
 import type { Page } from "./loader";
 import { rehypeLinks } from "./links";
 import { createVisitor, type Node } from "./visitor";
@@ -486,6 +488,8 @@ export async function renderDialects(
     .use(unplugin.oxContentMdast, { gfm: true })
     .use((() => () => tree) as never)
     .use(remarkRehype, { allowDangerousHtml: true })
+    .use(rehypeShiki())
+    .use(rehypeFigures())
     .use(rehypeLinks(siteUrl))
     .use(rehypeSlug)
     .use(rehypeStringify, { allowDangerousHtml: true })

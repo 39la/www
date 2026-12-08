@@ -2,8 +2,8 @@ import { cosenseImageUrls } from "./cosense";
 import { displayText } from "@osdlc/markdown-link";
 
 const BARE_URL = /https?:\/\/\S+/giu;
-const MARKDOWN_IMAGE_RE = /!\[[^\]]*\]\(\s*<?(https?:\/\/[^\s)>"']+)/gi;
-const HTML_IMAGE_RE = /<img\b[^>]*\bsrc\s*=\s*["'](https?:\/\/[^"']+)["']/gi;
+const MARKDOWN_IMAGE_RE = /!\[[^\]]*\]\(\s*<?([^\s)>"']+)/gi;
+const HTML_IMAGE_RE = /<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi;
 const SUMMARY_MAX_CHARS = 140;
 
 /** 裸の URL を空白にし、連続する空白を畳む。 */
@@ -59,11 +59,15 @@ export function safeImageUrl(value: string | undefined): string | undefined {
 }
 
 /** 本文の最初の画像。アイコン画像は除く。 */
-export function firstContentImage(body: string, cosense: boolean): string | undefined {
+export function firstContentImage(
+  body: string,
+  cosense: boolean,
+  resolve?: (url: string) => string | undefined,
+): string | undefined {
   const urls = cosense ? cosenseImageUrls(body) : markdownImageUrls(body);
 
   for (const raw of urls) {
-    const url = safeImageUrl(raw);
+    const url = safeImageUrl(resolve?.(raw) ?? raw);
     if (url && !isIconImage(url)) return url;
   }
 

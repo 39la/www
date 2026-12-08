@@ -1,22 +1,10 @@
 import { execFile } from "node:child_process";
-import { mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import {
-  defaultTreeAdapter,
-  html as htmlSyntax,
-  parse,
-  parseFragment,
-  serialize,
-  type DefaultTreeAdapterTypes,
-} from "parse5";
 import sharp from "sharp";
 import { fileExists } from "../cache";
 import { contentMediaSource, ingestContentMedia } from "./store";
-
-type Element = DefaultTreeAdapterTypes.Element;
-type ChildNode = DefaultTreeAdapterTypes.ChildNode;
-type ParentNode = DefaultTreeAdapterTypes.ParentNode;
 
 /**
  * 自前ホスティング画像の変種（解像度 × 形式）。
@@ -65,7 +53,60 @@ export interface VariantSet {
 }
 
 const pending = new Map<string, Promise<VariantSet | null>>();
-const resolved = new Map<string, VariantSet>();
+const resolved = new Map<string, VariantSet | null>();
+const METADATA_FILE = path.join(path.dirname(ROOT), "media-metadata.json");
+const metadataCache = new Map<string, CachedMetadata>();
+let metadataLoad: Promise<void> | undefined;
+let metadataDirty = false;
+let mediaFiles: Promise<Set<string>> | undefined;
+
+type CachedMetadata = Pick<Metadata, "width" | "height" | "orientation" | "pages" | "format">;
+
+function loadMetadata(): Promise<void> {
+  metadataLoad ??= (async () => {
+    try {
+      const parsed = JSON.parse(await readFile(METADATA_FILE, "utf8")) as Record<
+        string,
+        CachedMetadata
+      >;
+      for (const [name, value] of Object.entries(parsed)) {
+        if (value && typeof value === "object") metadataCache.set(name, value);
+      }
+    } catch {}
+  })();
+  return metadataLoad;
+}
+
+function loadMediaFiles(): Promise<Set<string>> {
+  mediaFiles ??= readdir(ROOT).then(
+    (names) => new Set(names),
+    () => new Set<string>(),
+  );
+  return mediaFiles;
+}
+
+export async function flushMediaMetadata(): Promise<void> {
+  if (!metadataDirty) return;
+  metadataDirty = false;
+  await mkdir(path.dirname(METADATA_FILE), { recursive: true });
+  await writeFile(METADATA_FILE, JSON.stringify(Object.fromEntries(metadataCache)));
+}
+const profile = {
+  calls: 0,
+  withImages: 0,
+  images: 0,
+  parse: 0,
+  resolve: 0,
+  serialize: 0,
+  variants: 0,
+  meta: 0,
+  check: 0,
+  encode: 0,
+};
+
+export function mediaProfile() {
+  return { ...profile, cache: metadataCache.size };
+}
 const execFileAsync = promisify(execFile);
 
 function variantFile(
@@ -100,15 +141,14 @@ function hasJxl(): Promise<boolean> {
 
 /** 元画像のローカルパス（`/media/...`）を、全変種の集合にする。 */
 export function ensureVariants(pathname: string): Promise<VariantSet | null> {
-  const done = resolved.get(pathname);
-  if (done) return Promise.resolve(done);
+  if (resolved.has(pathname)) return Promise.resolve(resolved.get(pathname) ?? null);
 
   const running = pending.get(pathname);
   if (running) return running;
 
   const task = ensureVariantsNow(pathname)
     .then((set) => {
-      if (set) resolved.set(pathname, set);
+      resolved.set(pathname, set);
       return set;
     })
     .finally(() => pending.delete(pathname));
@@ -117,16 +157,32 @@ export function ensureVariants(pathname: string): Promise<VariantSet | null> {
 }
 
 async function ensureVariantsNow(pathname: string): Promise<VariantSet | null> {
+  profile.variants += 1;
   const name = path.basename(pathname);
   const dot = name.lastIndexOf(".");
   if (dot < 0) return null;
 
+  await loadMetadata();
+  const files = await loadMediaFiles();
   const source = path.join(ROOT, name);
-  let meta: Metadata;
-  try {
-    meta = await sharp(source).metadata();
-  } catch {
-    return null;
+  let meta = metadataCache.get(name);
+  if (!meta) {
+    const metaStart = performance.now();
+    try {
+      meta = await sharp(source).metadata();
+    } catch {
+      profile.meta += performance.now() - metaStart;
+      return null;
+    }
+    profile.meta += performance.now() - metaStart;
+    metadataCache.set(name, {
+      width: meta.width,
+      height: meta.height,
+      orientation: meta.orientation,
+      pages: meta.pages,
+      format: meta.format,
+    });
+    metadataDirty = true;
   }
 
   // SVG・アニメ GIF は変換しない。小さい画像（アイコン等）もそのまま。
@@ -157,13 +213,17 @@ async function ensureVariantsNow(pathname: string): Promise<VariantSet | null> {
     const existing: Variant[] = [];
     const missing: { variant: Variant; filePath: string }[] = [];
 
+    const checkStart = performance.now();
     for (const format of formats) {
       const file = variantFile(pathname, actualWidth, format);
-      if (await fileExists(file.filePath)) existing.push(file.variant);
+      if (files.has(path.basename(file.filePath))) existing.push(file.variant);
       else missing.push(file);
     }
+    profile.check += performance.now() - checkStart;
 
     if (missing.length > 0) {
+      if (!(await fileExists(source))) return null;
+      const encodeStart = performance.now();
       const resized = await sharp(source)
         .rotate()
         .resize({ width: actualWidth, withoutEnlargement: true })
@@ -172,8 +232,12 @@ async function ensureVariantsNow(pathname: string): Promise<VariantSet | null> {
 
       for (const file of missing) {
         const variant = await encodeVariant(resized, pathname, actualWidth, file.variant.format);
-        if (variant) existing.push(variant);
+        if (variant) {
+          existing.push(variant);
+          files.add(path.basename(variant.path));
+        }
       }
+      profile.encode += performance.now() - encodeStart;
     }
 
     variants.push(...existing);
@@ -344,57 +408,480 @@ export interface ImageRewrite {
 /** `<img>` を解決する。文字列を返すと src の差し替えだけになる。 */
 export type ImageResolver = (src: string) => Promise<string | ResolvedImage | null>;
 
+type Attribute = {
+  name: string;
+  value?: string;
+  quote?: '"' | "'";
+  raw?: boolean;
+};
+
+type ImageTag = {
+  start: number;
+  end: number;
+  name: string;
+  attrs: Attribute[];
+  selfClosing: boolean;
+  firstContent: boolean;
+  linked: boolean;
+  pageThumb: boolean;
+  insideArticle: boolean;
+  insideIndex: boolean;
+};
+
+type OpenTag = {
+  name: string;
+  articleFirst: boolean;
+  articleNested: boolean;
+  indexFirst: boolean;
+  indexNested: boolean;
+  link: boolean;
+  pageThumb: boolean;
+};
+
+type ScanState = {
+  articleFound: boolean;
+  articleDepth: number;
+  indexFound: boolean;
+  indexDepth: number;
+  linkDepth: number;
+  pageThumbDepth: number;
+};
+
+const VOID_ELEMENTS = new Set([
+  "area",
+  "base",
+  "br",
+  "col",
+  "embed",
+  "hr",
+  "img",
+  "input",
+  "link",
+  "meta",
+  "param",
+  "source",
+  "track",
+  "wbr",
+]);
+
+const RAW_TEXT_ELEMENTS = new Set([
+  "script",
+  "style",
+  "textarea",
+  "title",
+  "xmp",
+  "iframe",
+  "noembed",
+  "noframes",
+]);
+
+function isWhitespace(char: string | undefined): boolean {
+  return char === " " || char === "\n" || char === "\t" || char === "\r" || char === "\f";
+}
+
+function readStartTag(
+  html: string,
+  start: number,
+): { name: string; attrs: Attribute[]; selfClosing: boolean; end: number } | undefined {
+  let index = start + 1;
+  const nameStart = index;
+  while (
+    index < html.length &&
+    !isWhitespace(html[index]) &&
+    html[index] !== ">" &&
+    html[index] !== "/"
+  ) {
+    index += 1;
+  }
+  if (nameStart === index) return undefined;
+
+  const name = html.slice(nameStart, index);
+  const attrs: Attribute[] = [];
+  let selfClosing = false;
+
+  while (index < html.length) {
+    while (index < html.length && isWhitespace(html[index])) index += 1;
+    if (index >= html.length) break;
+
+    if (html[index] === ">") {
+      return { name, attrs, selfClosing, end: index + 1 };
+    }
+    if (html[index] === "/" && html[index + 1] === ">") {
+      selfClosing = true;
+      return { name, attrs, selfClosing, end: index + 2 };
+    }
+
+    const attrStart = index;
+    while (
+      index < html.length &&
+      !isWhitespace(html[index]) &&
+      html[index] !== "=" &&
+      html[index] !== ">" &&
+      html[index] !== "/"
+    ) {
+      index += 1;
+    }
+    if (attrStart === index) {
+      index += 1;
+      continue;
+    }
+
+    const attrName = html.slice(attrStart, index);
+    while (index < html.length && isWhitespace(html[index])) index += 1;
+
+    let value: string | undefined;
+    let quote: '"' | "'" | undefined;
+    if (html[index] === "=") {
+      index += 1;
+      while (index < html.length && isWhitespace(html[index])) index += 1;
+
+      if (html[index] === '"' || html[index] === "'") {
+        quote = html[index] as '"' | "'";
+        index += 1;
+        const valueStart = index;
+        while (index < html.length && html[index] !== quote) index += 1;
+        value = html.slice(valueStart, index);
+        if (index < html.length) index += 1;
+      } else {
+        const valueStart = index;
+        while (index < html.length && !isWhitespace(html[index]) && html[index] !== ">") {
+          index += 1;
+        }
+        value = html.slice(valueStart, index);
+      }
+    }
+
+    attrs.push({ name: attrName, value, quote, raw: true });
+  }
+
+  return { name, attrs, selfClosing, end: index };
+}
+
+function readEndTag(html: string, start: number): { name: string; end: number } | undefined {
+  let index = start + 2;
+  while (index < html.length && isWhitespace(html[index])) index += 1;
+
+  const nameStart = index;
+  while (index < html.length && !isWhitespace(html[index]) && html[index] !== ">") {
+    index += 1;
+  }
+  if (nameStart === index) return undefined;
+
+  const end = html.indexOf(">", index);
+  return { name: html.slice(nameStart, index), end: end < 0 ? html.length : end + 1 };
+}
+
+function skipRawText(html: string, from: number, name: string): number {
+  if (name === "plaintext") return html.length;
+
+  let index = from;
+  while (index < html.length) {
+    const closer = html.indexOf("</", index);
+    if (closer < 0) return html.length;
+
+    const after = closer + 2;
+    if (html.slice(after, after + name.length).toLowerCase() === name) {
+      const next = html[after + name.length];
+      if (next === undefined || isWhitespace(next) || next === ">" || next === "/") {
+        const end = html.indexOf(">", after + name.length);
+        return end < 0 ? html.length : end + 1;
+      }
+    }
+    index = closer + 2;
+  }
+
+  return html.length;
+}
+
+function attributeIndex(attrs: readonly Attribute[], name: string): number {
+  const lower = name.toLowerCase();
+  return attrs.findIndex((attribute) => attribute.name.toLowerCase() === lower);
+}
+
+function getAttribute(attrs: readonly Attribute[], name: string): string | undefined {
+  const index = attributeIndex(attrs, name);
+  return index < 0 ? undefined : attrs[index]?.value;
+}
+
+function hasAttribute(attrs: readonly Attribute[], name: string): boolean {
+  return attributeIndex(attrs, name) >= 0;
+}
+
+function setAttribute(attrs: Attribute[], name: string, value: string): void {
+  const index = attributeIndex(attrs, name);
+  if (index >= 0) {
+    const attribute = attrs[index];
+    if (attribute) {
+      attribute.value = value;
+      attribute.quote = '"';
+      attribute.raw = false;
+    }
+  } else {
+    attrs.push({ name, value, quote: '"', raw: false });
+  }
+}
+
+function ensureAttribute(attrs: Attribute[], name: string, value: string): void {
+  if (!hasAttribute(attrs, name)) setAttribute(attrs, name, value);
+}
+
+function numericAttribute(attrs: readonly Attribute[], name: string): number | undefined {
+  const value = getAttribute(attrs, name)?.trim();
+  return value && /^\d+$/.test(value) ? Number(value) : undefined;
+}
+
+function classList(attrs: readonly Attribute[]): string[] {
+  return getAttribute(attrs, "class")?.split(/\s+/).filter(Boolean) ?? [];
+}
+
+function escapeAttribute(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
+function serializeAttribute(attribute: Attribute): string {
+  if (attribute.value === undefined) return attribute.name;
+  if (attribute.raw && attribute.quote) {
+    return `${attribute.name}=${attribute.quote}${attribute.value}${attribute.quote}`;
+  }
+  return `${attribute.name}="${escapeAttribute(attribute.value)}"`;
+}
+
+function serializeImage(image: ImageTag): string {
+  let html = `<${image.name}`;
+  for (const attribute of image.attrs) html += ` ${serializeAttribute(attribute)}`;
+  return `${html}${image.selfClosing ? " />" : ">"}`;
+}
+
+function closeOpenTag(stack: OpenTag[], state: ScanState, name: string): void {
+  let index = stack.length - 1;
+  while (index >= 0 && stack[index]?.name !== name) index -= 1;
+  if (index < 0) return;
+
+  while (stack.length > index) {
+    const entry = stack.pop();
+    if (!entry) continue;
+    if (entry.articleFirst || entry.articleNested) {
+      state.articleDepth = Math.max(0, state.articleDepth - 1);
+    }
+    if (entry.indexFirst || entry.indexNested) {
+      state.indexDepth = Math.max(0, state.indexDepth - 1);
+    }
+    if (entry.link) state.linkDepth = Math.max(0, state.linkDepth - 1);
+    if (entry.pageThumb) state.pageThumbDepth = Math.max(0, state.pageThumbDepth - 1);
+  }
+}
+
+function openTagState(tag: { name: string; attrs: Attribute[] }, state: ScanState): OpenTag {
+  const name = tag.name.toLowerCase();
+  const classes = classList(tag.attrs);
+  const entry: OpenTag = {
+    name,
+    articleFirst: false,
+    articleNested: false,
+    indexFirst: false,
+    indexNested: false,
+    link: false,
+    pageThumb: false,
+  };
+
+  if (name === "article") {
+    if (!state.articleFound) {
+      state.articleFound = true;
+      state.articleDepth = 1;
+      entry.articleFirst = true;
+    } else if (state.articleDepth > 0) {
+      state.articleDepth += 1;
+      entry.articleNested = true;
+    }
+  }
+
+  if (name === "main" && classes.includes("index")) {
+    if (!state.indexFound) {
+      state.indexFound = true;
+      state.indexDepth = 1;
+      entry.indexFirst = true;
+    } else if (state.indexDepth > 0) {
+      state.indexDepth += 1;
+      entry.indexNested = true;
+    }
+  }
+
+  if (name === "a") {
+    state.linkDepth += 1;
+    entry.link = true;
+  }
+
+  if (classes.includes("page-thumb")) {
+    state.pageThumbDepth += 1;
+    entry.pageThumb = true;
+  }
+
+  return entry;
+}
+
+function scanImages(html: string): ImageTag[] {
+  const images: ImageTag[] = [];
+  const stack: OpenTag[] = [];
+  const state: ScanState = {
+    articleFound: false,
+    articleDepth: 0,
+    indexFound: false,
+    indexDepth: 0,
+    linkDepth: 0,
+    pageThumbDepth: 0,
+  };
+
+  let index = 0;
+  while (index < html.length) {
+    const start = html.indexOf("<", index);
+    if (start < 0) break;
+    index = start;
+
+    if (html.startsWith("<!--", index)) {
+      const end = html.indexOf("-->", index + 4);
+      index = end < 0 ? html.length : end + 3;
+      continue;
+    }
+
+    if (html.startsWith("<![CDATA[", index)) {
+      const end = html.indexOf("]]>", index + 9);
+      index = end < 0 ? html.length : end + 3;
+      continue;
+    }
+
+    if (html.startsWith("<!", index) || html.startsWith("<?", index)) {
+      const end = html.indexOf(">", index + 2);
+      index = end < 0 ? html.length : end + 1;
+      continue;
+    }
+
+    if (html[index + 1] === "/") {
+      const tag = readEndTag(html, index);
+      if (tag) {
+        closeOpenTag(stack, state, tag.name.toLowerCase());
+        index = tag.end;
+      } else {
+        index += 1;
+      }
+      continue;
+    }
+
+    const tag = readStartTag(html, index);
+    if (!tag) {
+      index += 1;
+      continue;
+    }
+
+    const name = tag.name.toLowerCase();
+    if (name === "img") {
+      images.push({
+        start: index,
+        end: tag.end,
+        name: tag.name,
+        attrs: tag.attrs,
+        selfClosing: tag.selfClosing,
+        firstContent: false,
+        linked: state.linkDepth > 0,
+        pageThumb: state.pageThumbDepth > 0,
+        insideArticle: state.articleDepth > 0,
+        insideIndex: state.indexDepth > 0,
+      });
+      index = tag.end;
+      continue;
+    }
+
+    if (RAW_TEXT_ELEMENTS.has(name)) {
+      index = skipRawText(html, tag.end, name);
+      continue;
+    }
+
+    if (VOID_ELEMENTS.has(name) || tag.selfClosing) {
+      index = tag.end;
+      continue;
+    }
+
+    stack.push(openTagState(tag, state));
+    index = tag.end;
+  }
+
+  const first =
+    images.find((image) => image.insideArticle) ?? images.find((image) => image.insideIndex);
+  if (first) first.firstContent = true;
+
+  return images;
+}
+
 /** `<img>` を解決する。既定はリモート画像のローカル化と変種の生成。 */
 export async function rewriteHtmlImages(
   html: string,
   resolve: ImageResolver = localizeImage,
 ): Promise<ImageRewrite> {
+  profile.calls += 1;
   if (!/<img\b/i.test(html)) return { html, used: new Set() };
 
-  const document = /^\s*(?:<!doctype\s|<html[\s>])/i.test(html) ? parse(html) : parseFragment(html);
-  const images = collectImages(document);
+  const parseStart = performance.now();
+  const images = scanImages(html);
+  profile.parse += performance.now() - parseStart;
   if (images.length === 0) return { html, used: new Set() };
+  profile.withImages += 1;
+  profile.images += images.length;
 
   const sources = images
-    .map((image) => imageSource(image))
+    .map((image) => getAttribute(image.attrs, "src"))
     .filter((src): src is string => typeof src === "string" && src.length > 0);
 
   const unique = [...new Set(sources)];
   const resolved = new Map<string, string | ResolvedImage | null>();
 
-  await mapLimit(unique, 8, async (src) => {
+  const resolveStart = performance.now();
+  const resolveOne = async (src: string) => {
     try {
       resolved.set(src, await resolve(src));
     } catch {
       resolved.set(src, null);
     }
-  });
+  };
+  if (unique.length === 1) {
+    await resolveOne(unique[0] as string);
+  } else if (unique.length <= 8) {
+    await Promise.all(unique.map(resolveOne));
+  } else {
+    await mapLimit(unique, 8, resolveOne);
+  }
+  profile.resolve += performance.now() - resolveStart;
 
-  const firstContent = firstContentImage(document);
   const used = new Set<string>();
+  const edits: { start: number; end: number; text: string }[] = [];
 
   for (const image of images) {
-    const src = imageSource(image);
+    const src = getAttribute(image.attrs, "src");
     if (!src) {
-      applyLoading(image, image === firstContent);
+      applyLoading(image.attrs, image.firstContent);
+      edits.push({ start: image.start, end: image.end, text: serializeImage(image) });
       continue;
     }
 
     const result = resolved.get(src);
     if (result === undefined) {
-      applyLoading(image, image === firstContent);
+      applyLoading(image.attrs, image.firstContent);
+      edits.push({ start: image.start, end: image.end, text: serializeImage(image) });
       continue;
     }
 
     if (result === null) {
-      removeNode(image);
+      edits.push({ start: image.start, end: image.end, text: "" });
       continue;
     }
 
     if (typeof result === "string") {
-      if (result !== src) setAttribute(image, "src", result);
+      if (result !== src) setAttribute(image.attrs, "src", result);
       if (result.startsWith("/media/")) used.add(result);
-      applyLoading(image, image === firstContent);
+      applyLoading(image.attrs, image.firstContent);
+      edits.push({ start: image.start, end: image.end, text: serializeImage(image) });
       continue;
     }
 
@@ -403,10 +890,20 @@ export async function rewriteHtmlImages(
     collectSrcset(result.srcset, used);
     for (const source of result.sources ?? []) collectSrcset(source.srcset, used);
 
-    rewriteImage(image, result, image === firstContent, insideLink(image));
+    const text = rewriteImage(image, result);
+    edits.push({ start: image.start, end: image.end, text });
   }
 
-  return { html: serialize(document), used };
+  const serializeStart = performance.now();
+  let next = html;
+  for (let index = edits.length - 1; index >= 0; index -= 1) {
+    const edit = edits[index];
+    if (!edit) continue;
+    next = next.slice(0, edit.start) + edit.text + next.slice(edit.end);
+  }
+  profile.serialize += performance.now() - serializeStart;
+
+  return { html: next, used };
 }
 
 /** 1 枚の画像を、そのまま読める URL にする。 */
@@ -469,230 +966,93 @@ function collectSrcset(srcset: string | undefined, used: Set<string>): void {
   }
 }
 
-/** src を差し替え、寸法と srcset を足す。変種があれば `picture` で包む。 */
-function rewriteImage(
-  image: Element,
-  resolved: ResolvedImage,
-  isFirst: boolean,
-  linked: boolean,
-): void {
+function rewriteImage(image: ImageTag, resolved: ResolvedImage): string {
   const sizes = sizesForImage(image);
-  setAttribute(image, "src", resolved.src);
-  applyDimensions(image, resolved);
+  if (getAttribute(image.attrs, "src") !== resolved.src) {
+    setAttribute(image.attrs, "src", resolved.src);
+  }
+  applyDimensions(image.attrs, resolved);
 
   if (!resolved.src.startsWith("/media/") && (!resolved.width || !resolved.height)) {
-    setAttribute(image, "data-ratio-unknown", "");
+    setAttribute(image.attrs, "data-ratio-unknown", "");
   }
   if (resolved.srcset) {
-    setAttribute(image, "srcset", resolved.srcset);
-    setAttribute(image, "sizes", sizes);
+    setAttribute(image.attrs, "srcset", resolved.srcset);
+    if (getAttribute(image.attrs, "sizes") !== sizes) {
+      setAttribute(image.attrs, "sizes", sizes);
+    }
   }
   if (resolved.original) {
-    setAttribute(image, "data-original", resolved.original);
+    setAttribute(image.attrs, "data-original", resolved.original);
   }
   if (resolved.source && resolved.source !== resolved.original) {
-    setAttribute(image, "data-source", resolved.source);
+    setAttribute(image.attrs, "data-source", resolved.source);
   }
-  applyLoading(image, isFirst);
+  applyLoading(image.attrs, image.firstContent);
 
-  let wrapper = image;
+  const img = serializeImage(image);
+  let wrapper = img;
   if (resolved.sources?.length) {
-    const sources = resolved.sources.map((source) =>
-      createElement("source", [
-        { name: "type", value: source.type },
-        { name: "srcset", value: source.srcset },
-        { name: "sizes", value: sizes },
-      ]),
-    );
-    const picture = createElement("picture", [], sources);
-    wrapNode(image, picture);
-    wrapper = picture;
+    const sources = resolved.sources
+      .map(
+        (source) =>
+          `<source type="${escapeAttribute(source.type)}" srcset="${escapeAttribute(source.srcset)}" sizes="${escapeAttribute(sizes)}">`,
+      )
+      .join("");
+    wrapper = `<picture>${sources}${img}</picture>`;
   }
 
-  if (linked || !resolved.original) return;
+  if (image.linked || !resolved.original) return wrapper;
 
-  const anchor = createElement("a", [
-    { name: "data-viewer", value: "" },
-    { name: "href", value: resolved.original },
-    ...(getAttribute(image, "alt")?.trim() ? [] : [{ name: "aria-label", value: "画像を拡大" }]),
-  ]);
-  wrapNode(wrapper, anchor);
+  const label = getAttribute(image.attrs, "alt")?.trim() ? "" : ' aria-label="画像を拡大"';
+  return `<a data-viewer="" href="${escapeAttribute(resolved.original)}"${label}>${wrapper}</a>`;
 }
 
-function sizesForImage(image: Element): string {
-  const sizes = getAttribute(image, "sizes");
+function sizesForImage(image: ImageTag): string {
+  const sizes = getAttribute(image.attrs, "sizes");
   if (sizes) return sizes;
 
-  const width = numericAttribute(image, "width");
+  const width = numericAttribute(image.attrs, "width");
   if (width) return `${width}px`;
 
-  const classes = getAttribute(image, "class")?.split(/\s+/) ?? [];
-  return classes.includes("link-card-image") ? CARD_SIZES : ARTICLE_SIZES;
+  if (classList(image.attrs).includes("link-card-image") || image.pageThumb) return CARD_SIZES;
+  return ARTICLE_SIZES;
 }
 
-function applyDimensions(image: Element, resolved: ResolvedImage): void {
+function applyDimensions(attrs: Attribute[], resolved: ResolvedImage): void {
   if (!resolved.width || !resolved.height) return;
 
-  const currentWidth = numericAttribute(image, "width");
-  const currentHeight = numericAttribute(image, "height");
+  const currentWidth = numericAttribute(attrs, "width");
+  const currentHeight = numericAttribute(attrs, "height");
 
   if (!currentWidth && !currentHeight) {
-    ensureAttribute(image, "width", String(resolved.width));
-    ensureAttribute(image, "height", String(resolved.height));
+    ensureAttribute(attrs, "width", String(resolved.width));
+    ensureAttribute(attrs, "height", String(resolved.height));
     return;
   }
 
   if (currentWidth && !currentHeight) {
     ensureAttribute(
-      image,
+      attrs,
       "height",
       String(Math.round((currentWidth * resolved.height) / resolved.width)),
     );
   } else if (currentHeight && !currentWidth) {
     ensureAttribute(
-      image,
+      attrs,
       "width",
       String(Math.round((currentHeight * resolved.width) / resolved.height)),
     );
   }
 }
 
-function applyLoading(image: Element, isFirst: boolean): void {
+function applyLoading(attrs: Attribute[], isFirst: boolean): void {
   if (isFirst) {
-    setAttribute(image, "loading", "eager");
-    setAttribute(image, "fetchpriority", "high");
+    setAttribute(attrs, "loading", "eager");
+    setAttribute(attrs, "fetchpriority", "high");
   } else {
-    ensureAttribute(image, "loading", "lazy");
+    ensureAttribute(attrs, "loading", "lazy");
   }
 
-  ensureAttribute(image, "decoding", "async");
-}
-
-function firstContentImage(root: ParentNode): Element | undefined {
-  const article = findElement(root, (element) => element.tagName === "article");
-  if (article) return findElement(article, (element) => element.tagName === "img");
-
-  const index = findElement(
-    root,
-    (element) => element.tagName === "main" && hasClass(element, "index"),
-  );
-  if (index) return findElement(index, (element) => element.tagName === "img");
-
-  return undefined;
-}
-
-function insideLink(image: Element): boolean {
-  let node: ParentNode | null = image.parentNode;
-
-  while (node) {
-    if (isElement(node) && node.tagName === "a") return true;
-    node = "parentNode" in node ? node.parentNode : null;
-  }
-
-  return false;
-}
-
-function collectImages(root: ParentNode): Element[] {
-  const images: Element[] = [];
-
-  walk(root, (node) => {
-    if (isElement(node) && node.tagName === "img") images.push(node);
-  });
-
-  return images;
-}
-
-function findElement(
-  root: ParentNode,
-  predicate: (element: Element) => boolean,
-): Element | undefined {
-  let found: Element | undefined;
-
-  walk(root, (node) => {
-    if (found || !isElement(node) || !predicate(node)) return;
-    found = node;
-  });
-
-  return found;
-}
-
-function walk(node: ParentNode, visit: (node: ChildNode) => void): void {
-  for (const child of node.childNodes) {
-    visit(child);
-    if ("childNodes" in child) walk(child, visit);
-  }
-}
-
-function isElement(node: ChildNode | ParentNode): node is Element {
-  return "tagName" in node;
-}
-
-function hasClass(element: Element, name: string): boolean {
-  return (getAttribute(element, "class")?.split(/\s+/) ?? []).includes(name);
-}
-
-function numericAttribute(element: Element, name: string): number | undefined {
-  const value = getAttribute(element, name)?.trim();
-  return value && /^\d+$/.test(value) ? Number(value) : undefined;
-}
-
-function imageSource(image: Element): string | undefined {
-  return getAttribute(image, "src");
-}
-
-function getAttribute(element: Element, name: string): string | undefined {
-  return element.attrs.find((attribute) => attribute.name === name)?.value;
-}
-
-function hasAttribute(element: Element, name: string): boolean {
-  return element.attrs.some((attribute) => attribute.name === name);
-}
-
-function setAttribute(element: Element, name: string, value: string): void {
-  const attribute = element.attrs.find((current) => current.name === name);
-  if (attribute) attribute.value = value;
-  else element.attrs.push({ name, value });
-}
-
-function ensureAttribute(element: Element, name: string, value: string): void {
-  if (!hasAttribute(element, name)) setAttribute(element, name, value);
-}
-
-function createElement(
-  tagName: string,
-  attrs: { name: string; value: string }[],
-  children: ChildNode[] = [],
-): Element {
-  const element = defaultTreeAdapter.createElement(tagName, htmlSyntax.NS.HTML, attrs);
-
-  for (const child of children) {
-    element.childNodes.push(child);
-    child.parentNode = element;
-  }
-
-  return element;
-}
-
-function wrapNode(node: ChildNode, wrapper: Element): void {
-  const parent = node.parentNode;
-  if (!parent) return;
-
-  const index = parent.childNodes.indexOf(node);
-  if (index < 0) return;
-
-  parent.childNodes[index] = wrapper;
-  wrapper.parentNode = parent;
-  wrapper.childNodes.push(node);
-  node.parentNode = wrapper;
-}
-
-function removeNode(node: ChildNode): void {
-  const parent = node.parentNode;
-  if (!parent) return;
-
-  const index = parent.childNodes.indexOf(node);
-  if (index < 0) return;
-
-  parent.childNodes.splice(index, 1);
-  node.parentNode = null;
+  ensureAttribute(attrs, "decoding", "async");
 }

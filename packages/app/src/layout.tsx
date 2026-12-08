@@ -1,5 +1,6 @@
 import type { Child, FC } from "hono/jsx";
 import { raw } from "hono/html";
+import { serializeJsonLd } from "./jsonld";
 
 export interface SiteMeta {
   name: string;
@@ -22,6 +23,7 @@ export interface PageMetaData {
   oembed?: string;
   sources?: readonly string[];
   raw?: { href: string; type: string };
+  jsonLd?: Record<string, unknown>;
 }
 
 export interface TocEntry {
@@ -36,6 +38,17 @@ export interface PageLink {
   title: string;
   summary: string;
   thumbnail?: string;
+}
+
+export interface RelatedView {
+  outgoing: readonly PageLink[];
+  incoming: readonly PageLink[];
+  twoHop: readonly {
+    key: string;
+    title: string;
+    href: string;
+    entries: readonly PageLink[];
+  }[];
 }
 
 function escapeHtml(value: string): string {
@@ -138,6 +151,7 @@ const SiteFooter = () => {
 
 interface LayoutProps extends PageMetaData {
   site: SiteMeta;
+  showSearch?: boolean;
   headHtml?: string;
   children?: Child;
 }
@@ -182,6 +196,12 @@ const Layout: FC<LayoutProps> = (props) => {
         ))}
         {props.raw && (
           <link rel="alternate" type={props.raw.type} href={props.raw.href} title="Source" />
+        )}
+        {props.jsonLd && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: serializeJsonLd(props.jsonLd) }}
+          />
         )}
         {props.oembed && (
           <link
@@ -233,7 +253,7 @@ const Layout: FC<LayoutProps> = (props) => {
       <body>
         <header>
           <a href="/">{site.name}</a>
-          <SearchForm />
+          {props.showSearch && <SearchForm />}
         </header>
         {children}
         <SiteFooter />
@@ -270,18 +290,18 @@ function tocSections(toc: readonly TocEntry[]): { heading: TocEntry; children: T
   return sections;
 }
 
+const DATE_FORMAT = new Intl.DateTimeFormat("ja-JP", {
+  timeZone: "Asia/Tokyo",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
 function formatDate(value?: string): string | undefined {
   if (!value) return undefined;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return undefined;
-  return new Intl.DateTimeFormat("ja-JP", {
-    timeZone: "Asia/Tokyo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  })
-    .format(date)
-    .replaceAll("/", ".");
+  return DATE_FORMAT.format(date).replaceAll("/", ".");
 }
 
 function PageDates({ created, updated }: { created?: string; updated?: string }) {
@@ -342,6 +362,7 @@ interface ContentProps extends LayoutProps {
   created?: string;
   updated?: string;
   pageSources?: readonly string[];
+  related?: RelatedView;
 }
 
 export function renderContent(props: ContentProps): string {
@@ -358,6 +379,54 @@ export function renderContent(props: ContentProps): string {
     children: (
       <main class="content" id="main">
         <article dangerouslySetInnerHTML={{ __html: body }} />
+        {props.related &&
+          props.related.outgoing.length +
+            props.related.incoming.length +
+            props.related.twoHop.length >
+            0 && (
+            <aside aria-label="関連ページ">
+              {[
+                {
+                  key: "outgoing",
+                  title: "このページからのリンク",
+                  href: undefined,
+                  entries: props.related.outgoing,
+                },
+                {
+                  key: "incoming",
+                  title: "このページへのリンク",
+                  href: undefined,
+                  entries: props.related.incoming,
+                },
+                ...props.related.twoHop,
+              ]
+                .filter((section) => section.entries.length > 0)
+                .map((section) => (
+                  <section
+                    class={`relation-${section.key}`}
+                    aria-labelledby={`link-relations-${section.key}`}
+                  >
+                    <ul class="card-grid">
+                      <li class={section.href ? "box" : undefined}>
+                        <h2 id={`link-relations-${section.key}`} class="label">
+                          {section.href ? (
+                            <a href={section.href}>{section.title}</a>
+                          ) : (
+                            section.title
+                          )}
+                          <span class="label" aria-hidden="true">
+                            {section.entries.length} 件
+                          </span>
+                        </h2>
+                      </li>
+                      {section.entries.map((page) => (
+                        <PageCard page={page} />
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+            </aside>
+          )}
         {hasSide && (
           <div class="page-side">
             <button type="button" popovertarget="side-popover" aria-label={sideLabel}>
@@ -394,6 +463,24 @@ const ORDERS = [
   { key: "random", href: "/random/", label: "ランダム順" },
 ] as const;
 
+function PageCard({ page }: { page: PageLink }) {
+  return (
+    <li class="box">
+      <a href={page.path} aria-label={page.title}>
+        {page.thumbnail && (
+          <span class="page-thumb" aria-hidden="true">
+            <img src={page.thumbnail} alt="" decoding="async" referrerpolicy="no-referrer" />
+          </span>
+        )}
+        <span class="page-card-body">
+          <span class="page-title text-title line-clamp">{page.title}</span>
+          {page.summary && <span class="page-summary text-small line-clamp">{page.summary}</span>}
+        </span>
+      </a>
+    </li>
+  );
+}
+
 export function renderIndex(props: IndexProps): string {
   return documentString({
     ...props,
@@ -421,26 +508,7 @@ export function renderIndex(props: IndexProps): string {
         <p class="index-status" role="status" hidden></p>
         <ul class="card-grid" aria-label="ページ一覧">
           {props.pages.map((page) => (
-            <li class="box">
-              <a href={page.path} aria-label={page.title}>
-                {page.thumbnail && (
-                  <span class="page-thumb" aria-hidden="true">
-                    <img
-                      src={page.thumbnail}
-                      alt=""
-                      decoding="async"
-                      referrerpolicy="no-referrer"
-                    />
-                  </span>
-                )}
-                <span class="page-card-body">
-                  <span class="page-title text-title line-clamp">{page.title}</span>
-                  {page.summary && (
-                    <span class="page-summary text-small line-clamp">{page.summary}</span>
-                  )}
-                </span>
-              </a>
-            </li>
+            <PageCard page={page} />
           ))}
         </ul>
       </main>
@@ -448,7 +516,7 @@ export function renderIndex(props: IndexProps): string {
   });
 }
 
-export function renderNotFound(site: SiteMeta, headHtml?: string): string {
+export function renderNotFound(site: SiteMeta, headHtml?: string, showSearch?: boolean): string {
   return documentString({
     site,
     title: "404 Not Found",
@@ -456,6 +524,7 @@ export function renderNotFound(site: SiteMeta, headHtml?: string): string {
     noindex: true,
     ogType: "website",
     headHtml,
+    showSearch,
     children: (
       <main class="content" id="main">
         <article
@@ -463,6 +532,31 @@ export function renderNotFound(site: SiteMeta, headHtml?: string): string {
             __html: '<h1>404 Not Found</h1><hr><p><a href="/">ページ一覧へ戻る</a></p>',
           }}
         />
+      </main>
+    ),
+  });
+}
+
+interface LinkProps extends LayoutProps {
+  summary?: string;
+  destination: PageLink;
+}
+
+export function renderLink(props: LinkProps): string {
+  return documentString({
+    ...props,
+    noindex: true,
+    children: (
+      <main class="link" id="main">
+        <h1>{props.title}</h1>
+        <p>このページは「{props.destination.title}」に移動しました。</p>
+        {props.summary && <p class="text-small">{props.summary}</p>}
+        <p>
+          <a href={props.destination.path}>
+            <span aria-hidden="true">→</span>
+            {props.destination.title}
+          </a>
+        </p>
       </main>
     ),
   });

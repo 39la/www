@@ -13,20 +13,16 @@
     "deploy": "bun run build && bun run check:html && cf workers versions create ./packages/app/dist",
     "check": "bun run --parallel check:static check:types",
     "verify": "bun run check:static && bun run typecheck && bun run test",
-    "check:static": "vp check --continue-on-error",
-    "check:types": "tsrs -p tsconfig.typecheck.json --noEmit --fast --runExternalCode",
     "typecheck": "tsrs -p tsconfig.typecheck.json --noEmit --fast --runExternalCode",
     "check:html": "bun packages/app/scripts/check-html.ts",
     "lint": "vp lint",
     "format": "vp fmt .",
     "format:check": "vp fmt --check .",
     "test": "bun test",
+    "check:static": "vp check --continue-on-error",
+    "check:types": "tsrs -p tsconfig.typecheck.json --noEmit --fast --runExternalCode",
     "build:packages": "vp run -F '@saqula/*' -F '!@saqula/app' build",
-    "cache:clear": "rm -rf packages/app/.cache/links packages/app/.cache/media",
-    "dev:background": "mkdir -p .tmp && (cd packages/app && (./node_modules/.bin/vite --host 127.0.0.1 --port 4321 > ../../.tmp/dev.log 2>&1 & echo $! > ../../.tmp/dev.pid))",
-    "dev:stop": "test -f .tmp/dev.pid && kill $(cat .tmp/dev.pid) 2>/dev/null || true; rm -f .tmp/dev.pid",
-    "dev:status": "test -f .tmp/dev.pid && kill -0 $(cat .tmp/dev.pid) 2>/dev/null && echo running || echo stopped",
-    "dev:logs": "tail -f .tmp/dev.log"
+    "cache:clear": "rm -rf packages/app/.cache/links packages/app/.cache/media packages/app/.cache/media-metadata.json"
   },
   "devDependencies": {
     "@projectwallace/css-analyzer": "^10.1.0",
