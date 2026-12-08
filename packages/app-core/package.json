@@ -1,0 +1,79 @@
+{
+  "name": "@saqula/app-core",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Framework-independent content, link, media and output pipeline for the site app",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./site": {
+      "types": "./src/site.ts",
+      "default": "./src/site.ts"
+    },
+    "./content/types": {
+      "types": "./src/content/types.ts",
+      "default": "./src/content/types.ts"
+    },
+    "./content/loader": {
+      "types": "./src/content/loader.ts",
+      "default": "./src/content/loader.ts"
+    },
+    "./content/images": {
+      "types": "./src/content/images.ts",
+      "default": "./src/content/images.ts"
+    },
+    "./content/media": {
+      "types": "./src/content/media.ts",
+      "default": "./src/content/media.ts"
+    },
+    "./content/related": {
+      "types": "./src/content/related.ts",
+      "default": "./src/content/related.ts"
+    },
+    "./links/*": {
+      "types": "./src/links/*.ts",
+      "default": "./src/links/*.ts"
+    },
+    "./links/embeds": {
+      "types": "./src/links/embeds/index.ts",
+      "default": "./src/links/embeds/index.ts"
+    },
+    "./media/*": {
+      "types": "./src/media/*.ts",
+      "default": "./src/media/*.ts"
+    },
+    "./output": {
+      "types": "./src/output/index.ts",
+      "default": "./src/output/index.ts"
+    },
+    "./output/*": {
+      "types": "./src/output/*.ts",
+      "default": "./src/output/*.ts"
+    },
+    "./shared/*": {
+      "types": "./src/shared/*.ts",
+      "default": "./src/shared/*.ts"
+    }
+  },
+  "scripts": {
+    "build": "vp pack",
+    "typecheck": "vp check --no-fmt --no-lint",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@cosense-toolbox/parser": "0.1.0-beta.10",
+    "@saqula/content": "workspace:*",
+    "feed": "^6",
+    "file-type": "^22.3.0",
+    "parse5": "^8.1.1",
+    "satteri": "^0.11.6",
+    "sharp": "^0.35.6",
+    "tinyglobby": "^0.2.17"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  }
+}

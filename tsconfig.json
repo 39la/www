@@ -13,6 +13,7 @@
   },
   "include": [
     "packages/app/src/**/*",
+    "packages/app-core/src/**/*",
     "packages/app/og-template.ts",
     "packages/app/vite.config.ts",
     "packages/app/scripts/**/*",

@@ -3,7 +3,7 @@ import { splitFrontmatter } from "@saqula/content/frontmatter";
 import rehypeSlug from "rehype-slug";
 import * as runtime from "hono/jsx";
 import type { TocEntry } from "./layout";
-import type { Page } from "../content/loader";
+import type { Page } from "@saqula/app-core/content/loader";
 
 function jsx(type: unknown, props: Record<string, unknown> | null, key?: unknown) {
   const { children, ...rest } = props ?? {};

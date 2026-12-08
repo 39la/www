@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { cp, readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { localizeImage } from "../content/media";
-import { flushMediaMetadata, mediaProfile, rewriteHtmlImages } from "../media/render";
+import { flushMediaMetadata, mediaProfile, rewriteHtmlImages } from "@saqula/app-core/media/render";
 
 const used = new Set<string>();
 let registered = false;

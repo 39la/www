@@ -1,4 +1,4 @@
-import type { SiteMeta } from "../render/layout";
+import type { SiteMeta } from "../site";
 
 export interface JsonLdInput {
   title: string;

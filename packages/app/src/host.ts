@@ -10,13 +10,12 @@ import {
   type PageLink,
   type PageMetaData,
   type RelatedView,
-  type SiteMeta,
   type TocEntry,
 } from "./render/layout";
-import { loadPages, type Page } from "./content/loader";
-import { renderUrlBlockSync } from "./links/render";
-import { linkAttributes } from "./links/url";
-import { buildJsonLd } from "./output/jsonld";
+import { loadPages, type Page } from "@saqula/app-core/content/loader";
+import { renderUrlBlockSync } from "@saqula/app-core/links/render";
+import { linkAttributes } from "@saqula/app-core/links/url";
+import { buildJsonLd } from "@saqula/app-core/output/jsonld";
 import { rewriteMedia } from "./build/media";
 import { renderMdx } from "./render/mdx";
 import {
@@ -25,7 +24,8 @@ import {
   relatedFor,
   resolveLinkPage,
   type RelatedLinks,
-} from "./content/related";
+} from "@saqula/app-core/content/related";
+import type { SiteMeta } from "@saqula/app-core/site";
 import { renderOg } from "./output/og";
 import {
   headersFile,
@@ -40,7 +40,7 @@ import {
   securityTxt,
   siteOembed,
   type SiteInfo,
-} from "./output";
+} from "@saqula/app-core/output";
 
 type RenderContext = {
   assets: { document(input?: unknown): { headHtml: string } };

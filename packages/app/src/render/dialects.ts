@@ -15,7 +15,7 @@ import {
 import { getContentImages } from "../content/images";
 import { rehypeShiki } from "./highlight";
 import { rehypeFigures } from "./figures";
-import type { Page } from "../content/loader";
+import type { Page } from "@saqula/app-core/content/loader";
 import { rehypeLinks } from "./rehype-links";
 import { createVisitor, type Node } from "./visitor";
 
