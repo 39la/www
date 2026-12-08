@@ -1,0 +1,29 @@
+{
+  "name": "@saqula/media",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Content-addressed media store, image variants and HTML image rewriting",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "build": "vp pack",
+    "typecheck": "vp check --no-fmt --no-lint",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "file-type": "^22.3.0",
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  }
+}

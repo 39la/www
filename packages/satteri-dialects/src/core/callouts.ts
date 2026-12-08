@@ -2,7 +2,7 @@ import type { Blockquote, PhrasingContent } from "mdast";
 import type { MdastVisitorContext } from "satteri";
 import type { ResolvedCalloutOptions } from "../options";
 import type { CalloutKind } from "../types";
-import { element, paragraph, text, type Node } from "./nodes";
+import { element, paragraph, text, type ElementProperties, type Node } from "./nodes";
 
 const MARKER = /^[ \t]*\[!([A-Za-z][\w-]*)\]([-+]?)[ \t]?/u;
 
@@ -120,7 +120,7 @@ export function transformCallout(
     content.length > 0 ? [element("div", { className: "callout-content" }, content)] : [];
 
   if (fold === "-" || fold === "+") {
-    const properties: Record<string, unknown> = { className: classes };
+    const properties: ElementProperties = { className: classes };
 
     if (fold === "+") properties.open = true;
 

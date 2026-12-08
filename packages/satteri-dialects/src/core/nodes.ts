@@ -4,6 +4,11 @@ import type { Custom, MdastTarget } from "satteri";
 /** このパッケージが組み立てる mdast ノード。 */
 export type Node = MdastTarget;
 
+export type ElementProperties = Record<
+  string,
+  string | number | boolean | (string | number)[] | null
+>;
+
 /**
  * `data.hName` / `data.hProperties` で HTML 要素になる custom node を作る。
  *
@@ -12,7 +17,7 @@ export type Node = MdastTarget;
  */
 export function element(
   tag: string,
-  properties: Record<string, unknown> = {},
+  properties: ElementProperties = {},
   children: Node[] = [],
 ): Custom {
   return {

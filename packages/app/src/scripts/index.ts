@@ -11,7 +11,7 @@
  * `html[data-index-order="random"]` が付き、CSS が一覧を隠す。
  */
 
-import { shuffle } from "../lib/shuffle";
+import { shuffle } from "./shuffle";
 
 const main = document.querySelector<HTMLElement>("main.index");
 const list = main?.querySelector<HTMLUListElement>(":scope > ul") ?? null;

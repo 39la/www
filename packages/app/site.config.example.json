@@ -1,83 +1,39 @@
 {
   "site": {
     "url": "https://example.com",
-    "name": "my-docs",
-    "description": "My documentation.",
-    "author": "Your Name",
-    "me": ["https://github.com/example"],
-    "license": "https://creativecommons.org/licenses/by/4.0/",
-    "security": {
-      "contact": ["mailto:security@example.com"],
-      "policy": "https://example.com/security/",
-      "preferredLanguages": ["ja"]
-    },
-    "twitter": {
-      "site": "@your_handle",
-      "creator": "@your_handle"
-    },
-    "productionBranch": "main"
+    "name": "my-site",
+    "description": "My site.",
+    "author": "Your Name"
   },
   "content": {
-    "cosenseProject": "your-cosense-project",
     "sources": [
       {
-        "name": "docs",
-        "dir": "/path/to/docs",
+        "name": "notes",
+        "dir": "~/notes",
         "include": ["**/*.{md,mdx,csn,ln}"],
         "formats": ["markdown", "cosense", "link"],
-        "ignoreFiles": [".contentignore"]
+        "ignoreFiles": [".contentignore"],
+        "ignore": ["_drafts/"],
+        "visibility": {
+          "noindex": true
+        }
       }
     ],
-    "duplicates": {
-      "mode": "prefer-markdown"
-    },
-    "conflicts": {
-      "mode": "skip"
-    },
+    "ignore": ["**/*.tmp"],
     "visibility": {
-      "presets": {
-        "unlisted": {
-          "build": true,
-          "index": false,
-          "noindex": true
-        },
+      "markers": {
         "private": {
-          "build": false
+          "render": false
         }
       },
       "rules": [
         {
-          "source": "docs",
           "dir": "drafts",
-          "preset": "private",
-          "locked": true
-        },
-        {
-          "source": "docs",
-          "match": "drafts/public-*.md",
-          "preset": "unlisted"
+          "visibility": {
+            "build": false
+          }
         }
-      ],
-      "markers": {
-        "private": {
-          "render": false
-        },
-        "offrecord": {
-          "render": false
-        }
-      }
+      ]
     }
-  },
-  "client": {
-    "enabled": true,
-    "linkPreview": true,
-    "tocScrollSpy": true,
-    "embedResize": true,
-    "pageList": true,
-    "imageFallback": true,
-    "imageViewer": true
-  },
-  "build": {
-    "outDir": "dist"
   }
 }

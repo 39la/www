@@ -18,41 +18,13 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
-    "./catalog": {
-      "types": "./src/catalog.ts",
-      "default": "./src/catalog.ts"
-    },
-    "./cosense": {
-      "types": "./src/cosense/index.ts",
-      "default": "./src/cosense/index.ts"
-    },
-    "./cosense/fragments": {
-      "types": "./src/cosense/fragments.ts",
-      "default": "./src/cosense/fragments.ts"
-    },
-    "./dates": {
-      "types": "./src/dates.ts",
-      "default": "./src/dates.ts"
-    },
-    "./describe-page": {
-      "types": "./src/describe-page.ts",
-      "default": "./src/describe-page.ts"
-    },
     "./formats": {
       "types": "./src/formats.ts",
       "default": "./src/formats.ts"
     },
-    "./fragments": {
-      "types": "./src/fragments.ts",
-      "default": "./src/fragments.ts"
-    },
     "./frontmatter": {
       "types": "./src/frontmatter.ts",
       "default": "./src/frontmatter.ts"
-    },
-    "./ignore": {
-      "types": "./src/ignore.ts",
-      "default": "./src/ignore.ts"
     },
     "./key": {
       "types": "./src/key.ts",
@@ -62,25 +34,9 @@
       "types": "./src/links.ts",
       "default": "./src/links.ts"
     },
-    "./markdown": {
-      "types": "./src/markdown.ts",
-      "default": "./src/markdown.ts"
-    },
-    "./naming": {
-      "types": "./src/naming.ts",
-      "default": "./src/naming.ts"
-    },
-    "./satteri": {
-      "types": "./src/satteri.ts",
-      "default": "./src/satteri.ts"
-    },
     "./slug": {
       "types": "./src/slug.ts",
       "default": "./src/slug.ts"
-    },
-    "./summary": {
-      "types": "./src/summary.ts",
-      "default": "./src/summary.ts"
     }
   },
   "publishConfig": {
@@ -92,10 +48,6 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@cosense-toolbox/parser": "0.1.0-beta.10",
-    "@osdlc/markdown-link": "^0.11.1",
-    "ignore": "^7.0.16",
-    "satteri": "^0.11.6",
     "yaml": "^2.9.1"
   },
   "engines": {

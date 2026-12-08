@@ -2,7 +2,7 @@ import type { Paragraph } from "mdast";
 import type { MdastVisitorContext, ContainerDirective } from "satteri";
 import type { ResolvedContainerOptions } from "../options";
 import type { NoteSeverity } from "../types";
-import { element, text, textContent, type Node } from "./nodes";
+import { element, text, textContent, type ElementProperties, type Node } from "./nodes";
 import { containerRest } from "./source";
 
 export function transformContainer(
@@ -80,7 +80,7 @@ function renderDetails(
   const title = rest || options.detailsFallbackTitle;
   const openValue = node.attributes?.open;
   const open = openValue !== undefined && openValue !== "false";
-  const properties: Record<string, unknown> = { className: "details" };
+  const properties: ElementProperties = { className: "details" };
 
   if (open) properties.open = true;
 

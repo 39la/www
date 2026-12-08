@@ -1,0 +1,55 @@
+{
+  "messages": [],
+  "pages": {
+    "music": [
+      {
+        "pattern": "must be the first child",
+        "note": "本文内のページ固有スタイル"
+      },
+      {
+        "pattern": "Style rule",
+        "note": "本文内のページ固有スタイル"
+      },
+      {
+        "pattern": "CSS: \"container\"",
+        "note": "vnu が知らない container プロパティ"
+      },
+      {
+        "pattern": "Property",
+        "note": "vnu が知らない CSS プロパティ"
+      },
+      {
+        "pattern": "Unrecognized at-rule",
+        "note": "vnu が知らない at-rule"
+      }
+    ],
+    "advent-2026": [
+      {
+        "pattern": "must be the first child",
+        "note": "本文内のページ固有スタイル"
+      },
+      {
+        "pattern": "Style rule",
+        "note": "本文内のページ固有スタイル"
+      },
+      {
+        "pattern": "Unrecognized at-rule",
+        "note": "本文内の @container"
+      },
+      {
+        "pattern": "Property",
+        "note": "vnu が知らない CSS プロパティ"
+      }
+    ],
+    "saqu.laのTODO": [
+      {
+        "pattern": "Unclosed element",
+        "note": "本文に含まれる生 HTML"
+      },
+      {
+        "pattern": "End of file seen",
+        "note": "本文に含まれる生 HTML"
+      }
+    ]
+  }
+}
