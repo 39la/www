@@ -1,7 +1,7 @@
 import { pathToFileURL } from "node:url";
 import { parseInner } from "@osdlc/markdown-link";
 import * as unplugin from "@ox-content/unplugin";
-import { splitFrontmatter } from "@saqula/content";
+import { searchHref, splitFrontmatter } from "@saqula/content";
 import rehypeSlug from "rehype-slug";
 import rehypeStringify from "rehype-stringify";
 import remarkRehype from "remark-rehype";
@@ -95,7 +95,7 @@ function resolveWikiLink(
     return;
   }
 
-  context.setField(node, "url", `/?q=${encodeURIComponent(parsed.target)}`);
+  context.setField(node, "url", searchHref(parsed.target));
 
   const data =
     node.data && typeof node.data === "object" && !Array.isArray(node.data) ? node.data : {};

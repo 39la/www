@@ -1,5 +1,4 @@
-import { collectLinks } from "@cosense-toolbox/parser/utils";
-import { getCosensePage } from "@saqula/cosense";
+import { cosenseLinks } from "@saqula/cosense";
 import { PageCatalog, type CatalogResolution } from "./catalog";
 import { buildPageGraph, type PageGraph } from "./graph";
 import { extractMarkdownLinks } from "@saqula/link-cards/plugin";
@@ -64,7 +63,7 @@ function collectTargets(page: Page, catalog: PageCatalog<Page>): Page[] {
   };
 
   if (page.format === "cosense") {
-    for (const target of collectLinks(getCosensePage(page.body))) push(target, "cosense");
+    for (const target of cosenseLinks(page.body)) push(target, "cosense");
   } else if (page.format === "markdown" || page.format === "mdx") {
     const extracted = extractMarkdownLinks(page.body, page.format === "mdx" ? "mdx" : "markdown");
     for (const edge of extracted.edges) {

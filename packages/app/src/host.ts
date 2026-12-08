@@ -132,8 +132,8 @@ function renderCosensePage(
     project,
     resolveLink(title) {
       const resolution = catalog.resolve(title, "cosense");
-      if (resolution.kind === "page") return { mode: "link", href: resolution.page.path };
-      if (resolution.kind === "text") return { mode: "text" };
+      if (resolution.kind === "page") return { href: resolution.page.path };
+      if (resolution.kind === "text") return { text: true };
       return undefined;
     },
     linkAttributes: (href) => linkAttributes(href, siteUrl),

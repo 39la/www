@@ -4,6 +4,8 @@
  * GitHub alerts の 5 種（note / tip / important / warning / caution）と、
  * Obsidian の組込タイプを 1 つの union にしている。
  */
+import type { ResolvedLink } from "@saqula/content";
+
 export type CalloutKind =
   | "note"
   | "tip"
@@ -53,23 +55,10 @@ export interface CalloutOptions {
   showTitle?: boolean;
 }
 
-export type WikiLinkResolution =
-  | {
-      /** 遷移先。サイト内のパスか絶対 URL。 */
-      href: string;
-      /** 画像埋め込みのときの解決先の種類。 */
-      kind?: "note" | "attachment";
-    }
-  | {
-      /** リンクにせずテキストにする（links: text）。 */
-      text: true;
-      label?: string;
-    }
-  | {
-      /** 赤リンクにする（links: missing / build: false）。 */
-      missing: true;
-      label?: string;
-    };
+export type WikiLinkResolution = ResolvedLink<{
+  /** 画像埋め込みのときの解決先の種類。 */
+  kind?: "note" | "attachment";
+}>;
 
 export interface WikiLinkContext {
   target: string;

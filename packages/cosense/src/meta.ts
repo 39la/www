@@ -1,5 +1,5 @@
 import { toPlainText } from "@cosense-toolbox/parser/compile";
-import { collect } from "@cosense-toolbox/parser/utils";
+import { collect, collectLinks } from "@cosense-toolbox/parser/utils";
 import { getCosensePage } from "./page";
 
 const MEDIA_PATH = /\/media\/[a-f0-9]{24}(?:-[0-9]+q[0-9]+)?\.[a-z0-9]+/g;
@@ -15,6 +15,11 @@ export function cosensePlainText(source: string): string {
     .join(" ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+/** 本文中の内部リンクのターゲット。出現順。 */
+export function cosenseLinks(source: string): string[] {
+  return collectLinks(getCosensePage(source));
 }
 
 /** 本文中の画像 URL。出現順。 */

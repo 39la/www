@@ -1,3 +1,4 @@
+import { searchHref as defaultSearchHref } from "@saqula/content";
 import type { CalloutKind, SatteriDialectsOptions, WikiLinksOptions } from "./types";
 
 export interface ResolvedContainerOptions {
@@ -83,7 +84,7 @@ export function resolveWikiLinksOptions(
   return {
     resolve: input.resolve,
     missing: input.missing ?? "link",
-    searchHref: input.searchHref ?? ((target) => `/?q=${encodeURIComponent(target)}`),
+    searchHref: input.searchHref ?? defaultSearchHref,
   };
 }
 

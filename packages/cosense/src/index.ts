@@ -1,8 +1,8 @@
-export { getCosensePage } from "./page";
-export { cosenseImageUrls, cosensePlainText, cosenseTitle } from "./meta";
-export {
-  collectCosenseUrlBlocks,
-  DECORATION_MARKERS,
-  renderCosense,
-  type LinkResolution,
+export { cosenseImageUrls, cosenseLinks, cosensePlainText, cosenseTitle } from "./meta";
+export { collectCosenseUrlBlocks, DECORATION_MARKERS, renderCosense } from "./render";
+export type {
+  CosenseHeading,
+  CosenseRenderOptions,
+  CosenseRenderResult,
+  LinkResolution,
 } from "./render";
