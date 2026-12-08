@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { visibilityMdastPlugin } from "../src/satteri";
+import { visibilityMdastPlugin } from "../src/plugin";
 
 function context(source: string) {
   const removed: unknown[] = [];

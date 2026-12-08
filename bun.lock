@@ -88,11 +88,16 @@
       "version": "0.0.1",
       "dependencies": {
         "@cosense-toolbox/parser": "0.1.0-beta.10",
+        "@types/hast": "^3.0.4",
+        "@types/mdast": "^4.0.4",
         "parse5": "^8.1.1",
-        "satteri": "^0.11.6",
       },
       "devDependencies": {
         "@types/node": "^24.0.0",
+        "satteri": "^0.11.6",
+      },
+      "peerDependencies": {
+        "satteri": "^0.11.6",
       },
     },
     "packages/media": {
@@ -133,10 +138,13 @@
       "version": "0.0.1",
       "dependencies": {
         "ignore": "^7.0.16",
-        "satteri": "^0.11.6",
       },
       "devDependencies": {
         "@types/node": "^24.0.0",
+        "satteri": "^0.11.6",
+      },
+      "peerDependencies": {
+        "satteri": "^0.11.6",
       },
     },
   },

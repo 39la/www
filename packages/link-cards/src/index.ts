@@ -1,4 +1,3 @@
-export { extractMarkdownLinks } from "./extract";
 export {
   EXTERNAL_REL,
   EXTERNAL_TARGET,

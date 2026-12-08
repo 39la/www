@@ -15,10 +15,10 @@ Sätteri の mdast プラグイン。Markdown 方言のうち、次の 5 つを�
 
 サブパスで分けている。
 
-| サブパス | 中身 | Sätteri |
-| -------- | ---- | ------- |
-| `.` | `satteriDialects()` / `satteriDialectsHast()` と、その設定 | 要る |
-| `./core` | mdast / hast の変換とオプション解決 | 要らない |
+| サブパス | 中身                                                       | Sätteri  |
+| -------- | ---------------------------------------------------------- | -------- |
+| `.`      | `satteriDialects()` / `satteriDialectsHast()` と、その設定 | 要る     |
+| `./core` | mdast / hast の変換とオプション解決                        | 要らない |
 
 - `src/plugin.ts` だけが Sätteri を import する。Sätteri の
   `MdastVisitorContext` / `HastVisitorContext` を `DialectContext` /

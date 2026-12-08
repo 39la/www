@@ -9,6 +9,10 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./plugin": {
+      "types": "./src/plugin.ts",
+      "default": "./src/plugin.ts"
     }
   },
   "scripts": {
@@ -17,11 +21,14 @@
     "test": "bun test"
   },
   "dependencies": {
-    "ignore": "^7.0.16",
-    "satteri": "^0.11.6"
+    "ignore": "^7.0.16"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0"
+    "@types/node": "^24.0.0",
+    "satteri": "^0.11.6"
+  },
+  "peerDependencies": {
+    "satteri": "^0.11.6"
   },
   "engines": {
     "node": ">=22.23.4"

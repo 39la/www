@@ -9,6 +9,10 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./plugin": {
+      "types": "./src/plugin.ts",
+      "default": "./src/plugin.ts"
     }
   },
   "scripts": {
@@ -18,11 +22,16 @@
   },
   "dependencies": {
     "@cosense-toolbox/parser": "0.1.0-beta.10",
-    "parse5": "^8.1.1",
-    "satteri": "^0.11.6"
+    "@types/hast": "^3.0.4",
+    "@types/mdast": "^4.0.4",
+    "parse5": "^8.1.1"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0"
+    "@types/node": "^24.0.0",
+    "satteri": "^0.11.6"
+  },
+  "peerDependencies": {
+    "satteri": "^0.11.6"
   },
   "engines": {
     "node": ">=22.23.4"

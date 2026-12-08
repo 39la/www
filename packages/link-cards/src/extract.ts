@@ -1,5 +1,4 @@
-import { mdxToMdast, markdownToMdast } from "satteri";
-import type { MdastNode, MdastTarget, MdxJsxFlowElement, MdxJsxTextElement } from "satteri";
+import type { Nodes as MdastNode } from "mdast";
 import { isRecord } from "./json";
 import { sameUrl } from "./url";
 
@@ -12,17 +11,33 @@ interface LinkIssue {
   target: string;
 }
 
-interface ExtractedLinks {
+export interface ExtractedLinks {
   edges: LinkEdge[];
   /** URL だけの段落。prefetch 用に出現順で持つ。 */
   urlBlocks: string[][];
   issues: LinkIssue[];
 }
 
+interface JsxAttribute {
+  type: string;
+  name?: string;
+  value?: unknown;
+}
+
+interface JsxElement {
+  type: "mdxJsxFlowElement" | "mdxJsxTextElement";
+  name?: string | null;
+  attributes?: readonly JsxAttribute[];
+  children?: Node[];
+  position?: MdastNode["position"];
+}
+
+export type Node = MdastNode | JsxElement;
+
 type LinkNode = Extract<MdastNode, { type: "link" }>;
 type HtmlNode = Extract<MdastNode, { type: "html" }>;
 type ParagraphNode = Extract<MdastNode, { type: "paragraph" }>;
-type JsxNode = MdxJsxFlowElement | MdxJsxTextElement;
+type JsxNode = JsxElement;
 
 interface WalkContext {
   source: string;
@@ -33,18 +48,14 @@ interface WalkContext {
 }
 
 /**
- * Markdown / MDX のリンクを、描画と同じ Sätteri の mdast から抽出する。
+ * Markdown / MDX の mdast からリンクを抽出する。
  *
- * - wiki link は source の `[[` で判別する（Sätteri は通常の link ノードにする）。
+ * - wiki link は source の `[[` で判別する（パーサは通常の link ノードにする）。
  * - MDX の静的 `<a href="...">` は markdown として扱い、動的 href は issue にする。
  * - 生 HTML の `<a>` は issue にする（描画側でも属性を付けない方針）。
  */
-export function extractMarkdownLinks(source: string, format: "markdown" | "mdx"): ExtractedLinks {
+export function extractMarkdownLinksFromTree(tree: Node, source: string): ExtractedLinks {
   const result: ExtractedLinks = { edges: [], urlBlocks: [], issues: [] };
-  const tree =
-    format === "mdx"
-      ? mdxToMdast(source, { features: { wikilinks: true, directive: true } })
-      : markdownToMdast(source, { features: { wikilinks: true, directive: true } });
 
   walk(
     tree,
@@ -63,8 +74,8 @@ export function extractMarkdownLinks(source: string, format: "markdown" | "mdx")
 }
 
 function walk(
-  node: MdastTarget,
-  parent: MdastTarget | undefined,
+  node: Node,
+  parent: Node | undefined,
   context: WalkContext,
   skipUrlBlocks: boolean,
 ): void {
@@ -84,7 +95,7 @@ function walk(
 
 function collectLink(
   node: LinkNode,
-  parent: MdastTarget | undefined,
+  parent: Node | undefined,
   context: WalkContext,
   skipUrlBlocks: boolean,
 ): void {
@@ -103,11 +114,7 @@ function collectLink(
   }
 }
 
-function collectJsxAnchor(
-  node: JsxNode,
-  parent: MdastTarget | undefined,
-  context: WalkContext,
-): void {
+function collectJsxAnchor(node: JsxNode, parent: Node | undefined, context: WalkContext): void {
   const href = attributeValue(node, "href");
   const label = textOf(node);
 
@@ -185,34 +192,32 @@ function attributeValue(node: JsxNode, name: string): unknown {
   )?.value;
 }
 
-function textOf(node: MdastTarget): string {
+function textOf(node: Node): string {
   if ("value" in node && typeof node.value === "string") return node.value;
   return childrenOf(node).map(textOf).join("");
 }
 
-function childrenOf(node: MdastTarget): readonly MdastTarget[] {
-  return "children" in node && Array.isArray(node.children)
-    ? node.children.filter(isMdastTarget)
-    : [];
+function childrenOf(node: Node): readonly Node[] {
+  return "children" in node && Array.isArray(node.children) ? node.children.filter(isNode) : [];
 }
 
-function isMdastTarget(value: unknown): value is MdastTarget {
+function isNode(value: unknown): value is Node {
   return isRecord(value) && typeof value.type === "string";
 }
 
-function isLinkNode(node: MdastTarget): node is LinkNode {
+function isLinkNode(node: Node): node is LinkNode {
   return node.type === "link" && "url" in node;
 }
 
-function isHtmlNode(node: MdastTarget): node is HtmlNode {
+function isHtmlNode(node: Node): node is HtmlNode {
   return node.type === "html" && "value" in node;
 }
 
-function isParagraph(node: MdastTarget | undefined): node is ParagraphNode {
+function isParagraph(node: Node | undefined): node is ParagraphNode {
   return node?.type === "paragraph" && "children" in node;
 }
 
-function isJsxAnchor(node: MdastTarget): node is JsxNode {
+function isJsxAnchor(node: Node): node is JsxNode {
   return (
     (node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement") &&
     "name" in node &&

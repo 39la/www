@@ -1,5 +1,5 @@
 import { escapeHtml, safeHref, safeSrc } from "@cosense-toolbox/parser/html";
-import type { HastContent } from "satteri";
+import type { Element, ElementContent } from "hast";
 import { embedMarkup } from "./embeds";
 import { resolveLink, resolveLinkSync, type LinkContent, type LinkResolution } from "./service";
 import { EXTERNAL_REL, EXTERNAL_TARGET, fallbackTitle, isExternalUrl, resolveWebUrl } from "./url";
@@ -19,8 +19,8 @@ export interface MarkupElement {
 
 export type MarkupChild = MarkupElement | string;
 
-type HastElement = Extract<HastContent, { type: "element" }>;
-type HastRenderNode = Extract<HastContent, { type: "element" | "text" }>;
+type HastElement = Element;
+type HastRenderNode = ElementContent;
 type HastProperties = HastElement["properties"];
 
 const VOID_ELEMENTS = new Set([
@@ -72,7 +72,7 @@ function renderHtmlNode(node: MarkupChild): string {
 }
 
 /** hast にする。Markdown / MDX は生 HTML ではなく要素として受け取る必要がある。 */
-function renderMarkupHast(node: MarkupChild | readonly MarkupChild[]): HastContent[] {
+function renderMarkupHast(node: MarkupChild | readonly MarkupChild[]): ElementContent[] {
   return asArray(node).map(renderHastNode);
 }
 
@@ -127,7 +127,7 @@ export function renderUrlBlockSync(hrefs: readonly string[], siteUrl: string): s
 export async function urlBlockHast(
   hrefs: readonly string[],
   siteUrl: string,
-): Promise<HastContent[] | undefined> {
+): Promise<ElementContent[] | undefined> {
   if (!allExternal(hrefs, siteUrl)) return undefined;
   const resolved = await Promise.all(hrefs.map((href) => resolveLink(href, siteUrl)));
   const markup = urlBlockMarkup(resolved);
