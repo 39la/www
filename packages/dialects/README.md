@@ -1,4 +1,4 @@
-# @saqula/satteri-dialects
+# @saqula/dialects
 
 Sätteri の mdast プラグイン。Markdown 方言のうち、次の 5 つを扱う。
 
@@ -26,7 +26,7 @@ Sätteri の mdast プラグイン。Markdown 方言のうち、次の 5 つを�
 - `src/core/*`, `src/hast/*` は mdast / hast と `DialectContext` /
   `FigureContext` だけを使う。Sätteri のクラスやプラグイン型は import しない。
 
-そのため、Sätteri を使わないホストは `@saqula/satteri-dialects/core` から
+そのため、Sätteri を使わないホストは `@saqula/dialects/core` から
 変換だけを呼べる。`source` / `replaceNode` / `removeNode` / `appendChild` /
 `setUrl` / `setAlt` / `setData` / `setChildren` / `report` を持つ visitor を
 渡せばよい。ox-content の mdast を自前で編集する場合も同じ。
@@ -37,7 +37,7 @@ Sätteri の mdast プラグイン。Markdown 方言のうち、次の 5 つを�
 // astro.config.mjs
 import { defineConfig } from "astro/config";
 import { satteri } from "@astrojs/markdown-satteri";
-import { satteriDialects, satteriDialectsHast } from "@saqula/satteri-dialects";
+import { satteriDialects, satteriDialectsHast } from "@saqula/dialects";
 
 export default defineConfig({
   markdown: {

@@ -50,7 +50,7 @@ export function satteriDialects(options: SatteriDialectsOptions = {}): MdastPlug
     const fileURL = context.fileURL;
 
     return {
-      name: "@saqula/satteri-dialects",
+      name: "@saqula/dialects",
       options: { position: true },
       ...(inlineFootnotes
         ? { before: (root, visitor) => transformInlineFootnotes(root, dialectContext(visitor)) }
@@ -131,7 +131,7 @@ export function satteriDialectsHast(options: SatteriDialectsOptions = {}): HastP
   if (!figures?.zenn) return null;
 
   return {
-    name: "@saqula/satteri-dialects/figures",
+    name: "@saqula/dialects/figures",
     element: {
       filter: ["p"],
       visit(node, context) {

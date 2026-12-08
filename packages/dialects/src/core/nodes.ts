@@ -38,7 +38,7 @@ export function element(
   children: Node[] = [],
 ): Custom {
   return {
-    type: `satteri-dialects:${tag}`,
+    type: `dialects:${tag}`,
     data: { hName: tag, hProperties: properties },
     children,
   };

@@ -1,11 +1,11 @@
 {
-  "name": "@saqula/satteri-dialects",
+  "name": "@saqula/dialects",
   "version": "0.1.0",
-  "description": "Sätteri Markdown plugins for dialect syntax: GitHub alerts, Zenn/Qiita containers, and callouts.",
+  "description": "Markdown dialect plugins: containers, callouts, wiki links, inline footnotes and image captions",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/aluqas/www.git",
-    "directory": "packages/satteri-dialects"
+    "directory": "packages/dialects"
   },
   "files": [
     "src",

@@ -11,7 +11,7 @@ import {
   resolveContainerOptions,
   transformCallout,
   transformContainer,
-} from "@saqula/satteri-dialects/core";
+} from "@saqula/dialects/core";
 import { getContentImages } from "../content";
 import { rehypeShiki } from "./highlight";
 import { rehypeFigures } from "./figures";

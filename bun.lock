@@ -27,10 +27,10 @@
         "@saqula/app-core": "workspace:*",
         "@saqula/content": "workspace:*",
         "@saqula/cosense": "workspace:*",
+        "@saqula/dialects": "workspace:*",
         "@saqula/link-cards": "workspace:*",
         "@saqula/media": "workspace:*",
         "@saqula/og": "workspace:*",
-        "@saqula/satteri-dialects": "workspace:*",
         "@shikijs/themes": "^4.6.0",
         "budoux": "^0.10.5",
         "hono": "^4.13.23",
@@ -83,6 +83,21 @@
         "@types/node": "^24.0.0",
       },
     },
+    "packages/dialects": {
+      "name": "@saqula/dialects",
+      "version": "0.1.0",
+      "dependencies": {
+        "@osdlc/markdown-link": "^0.11.1",
+        "@types/hast": "^3.0.4",
+        "@types/mdast": "^4.0.4",
+      },
+      "devDependencies": {
+        "satteri": "^0.11.6",
+      },
+      "peerDependencies": {
+        "satteri": "^0.11.6",
+      },
+    },
     "packages/link-cards": {
       "name": "@saqula/link-cards",
       "version": "0.0.1",
@@ -116,21 +131,6 @@
       "version": "0.0.1",
       "devDependencies": {
         "@types/node": "^24.0.0",
-      },
-    },
-    "packages/satteri-dialects": {
-      "name": "@saqula/satteri-dialects",
-      "version": "0.1.0",
-      "dependencies": {
-        "@osdlc/markdown-link": "^0.11.1",
-        "@types/hast": "^3.0.4",
-        "@types/mdast": "^4.0.4",
-      },
-      "devDependencies": {
-        "satteri": "^0.11.6",
-      },
-      "peerDependencies": {
-        "satteri": "^0.11.6",
       },
     },
     "packages/visibility": {
@@ -659,13 +659,13 @@
 
     "@saqula/cosense": ["@saqula/cosense@workspace:packages/cosense"],
 
+    "@saqula/dialects": ["@saqula/dialects@workspace:packages/dialects"],
+
     "@saqula/link-cards": ["@saqula/link-cards@workspace:packages/link-cards"],
 
     "@saqula/media": ["@saqula/media@workspace:packages/media"],
 
     "@saqula/og": ["@saqula/og@workspace:packages/og"],
-
-    "@saqula/satteri-dialects": ["@saqula/satteri-dialects@workspace:packages/satteri-dialects"],
 
     "@saqula/visibility": ["@saqula/visibility@workspace:packages/visibility"],
 

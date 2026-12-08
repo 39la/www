@@ -26,8 +26,8 @@
     "packages/app/scripts/**/*",
     "packages/content/src/**/*",
     "packages/content/tests/**/*",
-    "packages/satteri-*/src/**/*",
-    "packages/satteri-*/tests/**/*"
+    "packages/dialects/src/**/*",
+    "packages/dialects/tests/**/*"
   ],
   "exclude": ["**/dist", "docs"]
 }

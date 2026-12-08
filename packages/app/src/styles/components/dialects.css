@@ -1,5 +1,5 @@
 /* Markdown 方言のブロック。`:::` コンテナと `> [!TYPE]` callout を同じ契約で扱う。
-   クラスは @saqula/satteri-dialects が出力する。 */
+   クラスは @saqula/dialects が出力する。 */
 @layer components {
   article {
     :where(.message, .note, .callout, .details) {
