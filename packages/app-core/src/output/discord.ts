@@ -1,6 +1,5 @@
-import { absoluteUrl, SITE_DESCRIPTION, SITE_NAME } from "../site";
+import type { SiteInfo } from "../site";
 
-/** cobalt の primary（#1463E4）。Discord の Container は 10 進数の RGB を取る。 */
 const ACCENT_COLOR = 0x1463e4;
 
 export interface DiscordTextDisplay {
@@ -52,16 +51,11 @@ export interface DiscordComponentEmbed {
   };
 }
 
-/**
- * トップページ用の Discord Component Embed。
- *
- * Discord はこの JSON があると通常の OG カードの代わりに独自レイアウトを出す。
- * 失敗時は OG カードにフォールバックするので、通常の meta も必ず併用する。
- * 3,000 バイト制限があるため、トップだけに限定して小さく保つ。
- */
-export function homeDiscordEmbed(): DiscordComponentEmbed {
-  const site = absoluteUrl("/");
+function absolute(site: SiteInfo, pathname: string): string {
+  return new URL(pathname, `${site.url}/`).href;
+}
 
+export function homeDiscordEmbed(site: SiteInfo): DiscordComponentEmbed {
   return {
     component: {
       type: 17,
@@ -72,13 +66,13 @@ export function homeDiscordEmbed(): DiscordComponentEmbed {
           components: [
             {
               type: 10,
-              content: `# ${SITE_NAME}\n${SITE_DESCRIPTION}`,
+              content: `# ${site.name}\n${site.description}`,
             },
           ],
           accessory: {
             type: 11,
-            media: { url: absoluteUrl("/apple-touch-icon.png") },
-            description: SITE_NAME,
+            media: { url: absolute(site, "/apple-touch-icon.png") },
+            description: site.name,
           },
         },
         { type: 14, divider: true, spacing: 1 },
@@ -86,9 +80,9 @@ export function homeDiscordEmbed(): DiscordComponentEmbed {
         {
           type: 1,
           components: [
-            { type: 2, style: 5, label: "更新順", url: site },
-            { type: 2, style: 5, label: "作成順", url: absoluteUrl("/created/") },
-            { type: 2, style: 5, label: "名前順", url: absoluteUrl("/name/") },
+            { type: 2, style: 5, label: "更新順", url: absolute(site, "/") },
+            { type: 2, style: 5, label: "作成順", url: absolute(site, "/created/") },
+            { type: 2, style: 5, label: "名前順", url: absolute(site, "/name/") },
           ],
         },
       ],

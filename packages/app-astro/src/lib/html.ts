@@ -1,11 +1,4 @@
-export function hasAttribute(tag: string, name: string): boolean {
-  return new RegExp(`\\s${name}(?=[\\s=>/])`, "i").test(tag);
-}
-
-export function attributeValue(tag: string, name: string): string | undefined {
-  const match = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i").exec(tag);
-  return match?.[1] ?? match?.[2];
-}
+import type { MiddlewareHandler } from "astro";
 
 export function insertAttributes(tag: string, attributes: string[]): string {
   if (attributes.length === 0) return tag;
@@ -20,18 +13,32 @@ export function insertAttributes(tag: string, attributes: string[]): string {
   return missing.length === 0 ? tag : `${body} ${missing.join(" ")}${closing}`;
 }
 
-export function setAttribute(tag: string, name: string, value: string): string {
-  const pattern = new RegExp(`\\s${name}\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s>]+)`, "i");
-
-  if (pattern.test(tag)) return tag.replace(pattern, ` ${name}="${value}"`);
-
-  return insertAttributes(tag, [`${name}="${value}"`]);
-}
-
 export function removeAttribute(tag: string, name: string): string {
   const pattern = new RegExp(
     `\\s${name}(?=[\\s=>/])(?:\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s>]+))?`,
     "i",
   );
   return tag.replace(pattern, "");
+}
+
+export function htmlResponse(
+  transform: (html: string) => string | Promise<string>,
+): MiddlewareHandler {
+  return async (_context, next) => {
+    const response = await next();
+    const contentType = response.headers.get("content-type") ?? "";
+
+    if (!contentType.includes("text/html") || !response.body) return response;
+
+    const html = await transform(await response.text());
+
+    const headers = new Headers(response.headers);
+    headers.delete("content-length");
+
+    return new Response(html, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  };
 }

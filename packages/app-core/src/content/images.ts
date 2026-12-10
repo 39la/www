@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { globSync } from "tinyglobby";
 import { normalizeKey } from "@saqula/content";
 import { detectImageTypeFromFile, ingestLocalImage, type ImageType } from "@saqula/media";
-import type { ContentSource } from "./types";
+import type { FileSource } from "./files";
 
 const IMAGE_EXTENSION = /\.(?:png|jpe?g|gif|webp|avif|jxl|svg|bmp|ico)$/i;
 const IMAGE_GLOB = "**/*.{png,jpg,jpeg,gif,webp,avif,jxl,svg,bmp,ico}";
@@ -27,9 +27,9 @@ interface ContentImageIndex {
 }
 
 export async function createContentImageIndex(
-  sources: readonly ContentSource[],
+  sources: readonly FileSource[],
   resolveDir: (value: string) => string,
-  isIgnored: (source: ContentSource, relativePath: string) => boolean,
+  isIgnored: (source: FileSource, relativePath: string) => boolean,
 ): Promise<ContentImageIndex> {
   const byBase = new Map<string, ContentImage[]>();
   const byPath = new Map<string, ContentImage[]>();
@@ -94,9 +94,9 @@ export async function createContentImageIndex(
 }
 
 function collectImages(
-  source: ContentSource,
+  source: FileSource,
   resolveDir: (value: string) => string,
-  isIgnored: (source: ContentSource, relativePath: string) => boolean,
+  isIgnored: (source: FileSource, relativePath: string) => boolean,
 ): ImageFile[] {
   const directory = resolveDir(source.dir);
 

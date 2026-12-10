@@ -1,13 +1,14 @@
 ---
 import IndexLayout from "../layouts/IndexLayout.astro";
-import { getListedPages, sortPagesByUpdated } from "../lib/content/pages";
-import { indexDescriptor } from "../lib/site/page-descriptor";
+import { getListedPages, sortPagesByUpdated } from "../lib/pages";
+import { indexDescriptor } from "@saqula/app-core";
+import { siteInfo } from "../lib/site";
 
 const pages = await sortPagesByUpdated(await getListedPages());
 ---
 
 <IndexLayout
-  descriptor={indexDescriptor({ oembed: true, discordEmbed: true })}
+  descriptor={indexDescriptor(siteInfo, { oembed: true, discordEmbed: true })}
   pages={pages}
   order="updated"
 />

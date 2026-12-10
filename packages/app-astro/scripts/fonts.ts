@@ -5,8 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { SubsetFontOptions } from "subset-font";
 import { glob } from "tinyglobby";
 import { fontFaceRule, subsetWoff2, writeWoff2 } from "./lib/font-face";
-import { writeFileAtomic } from "../src/lib/cache";
-import { discoverSourceFiles, readSourceFiles } from "@saqula/app-core";
+import { discoverSourceFiles, readSourceFiles, writeFileAtomic } from "@saqula/app-core";
 import { getContent, getSite, resolveContentPath } from "../src/lib/site/config";
 
 const packageDir = fileURLToPath(new URL("..", import.meta.url));

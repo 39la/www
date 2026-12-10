@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { APIRoute, AstroIntegration } from "astro";
 import { createLocalizeImage } from "@saqula/app-core";
 import { MEDIA_ROOT, rewriteHtmlImages, syncMediaFiles } from "@saqula/media";
-import { htmlResponse } from "../html-response";
+import { htmlResponse } from "../html";
 import { respond } from "../http/response";
 import { contentSourceDirs } from "../site/config";
 

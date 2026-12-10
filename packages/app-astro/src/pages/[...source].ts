@@ -1,7 +1,7 @@
 import type { APIRoute, GetStaticPaths } from "astro";
-import { getPublishedPages, pageInfo, type PageEntry } from "../lib/content/pages";
+import { getPublishedPages, pageInfo, type PageEntry } from "../lib/pages";
 import { trimSlashes } from "@saqula/content";
-import { rawResponse } from "../lib/output/raw";
+import { rawResponse } from "../lib/output";
 
 export const getStaticPaths = (async () => {
   const pages = await getPublishedPages();

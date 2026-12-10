@@ -4,3 +4,5 @@ export interface SiteMeta {
   url: string;
   author: string;
 }
+
+export type SiteInfo = SiteMeta;

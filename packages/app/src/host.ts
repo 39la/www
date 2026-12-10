@@ -21,6 +21,7 @@ import { renderMdx } from "./render/mdx";
 import {
   buildRelatedGraph,
   createCatalog,
+  isReservedOutputPath,
   relatedFor,
   resolveLinkPage,
   type RelatedLinks,
@@ -79,31 +80,6 @@ if (PROFILE) {
     );
   });
 }
-
-const RESERVED_OUTPUTS = new Set([
-  "_astro",
-  "_headers",
-  ".vite",
-  ".well-known",
-  "404.html",
-  "assets",
-  "atom.xml",
-  "created",
-  "feed.json",
-  "feed.xml",
-  "link-previews.json",
-  "llms-full.txt",
-  "llms.txt",
-  "media",
-  "name",
-  "oembed",
-  "oembed.json",
-  "og.webp",
-  "random",
-  "raw",
-  "robots.txt",
-  "sitemap.xml",
-]);
 
 let fallbackSite: SiteMeta = {
   name: "saq.la",
@@ -313,10 +289,7 @@ export default {
     };
 
     const showSearch = client.enabled && client.pageList;
-    const buildPages = pages.filter((page) => {
-      const segment = page.path.split("/")[1]?.toLowerCase() ?? "";
-      return !RESERVED_OUTPUTS.has(segment);
-    });
+    const buildPages = pages.filter((page) => !isReservedOutputPath(page.path));
     if (buildPages.length !== pages.length) {
       console.warn(`[host] reserved output: ${pages.length - buildPages.length} pages skipped`);
     }

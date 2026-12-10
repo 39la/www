@@ -3,7 +3,7 @@ import type { APIRoute, GetStaticPaths } from "astro";
 import { image } from "../../lib/http/response";
 import { getOutDir } from "../../lib/site/config";
 import { ensureOgImage, OG_IMAGE, writeOgImages } from "../../lib/og";
-import { getPublishedPages, pageInfo, type PageEntry } from "../../lib/content/pages";
+import { getPublishedPages, pageInfo, type PageEntry } from "../../lib/pages";
 
 const ENABLE_OG = process.env.OX_OG !== "off";
 

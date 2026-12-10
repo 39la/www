@@ -1,3 +1,3 @@
-import { feedEndpoint } from "../lib/output/feed";
+import { feedEndpoint } from "../lib/output";
 
 export const GET = feedEndpoint("rss");

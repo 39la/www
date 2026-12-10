@@ -1,8 +1,8 @@
 import { createReadStream, existsSync } from "node:fs";
 import path from "node:path";
+import { rotateOutDir } from "./src/dist";
 import { oxContentCustomHost } from "@ox-content/vite-plugin";
 import { defineConfig, type Plugin } from "vite";
-import { rotateOutDir } from "./src/dist";
 
 const MEDIA_MIME: Record<string, string> = {
   avif: "image/avif",

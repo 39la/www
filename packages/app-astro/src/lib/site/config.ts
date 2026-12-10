@@ -4,25 +4,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { FragmentPolicy, VisibilityInput, VisibilityRule } from "@saqula/visibility";
 import {
-  DEFAULT_FORMATS,
   clientSettingsSchema,
   siteConfigFileSchema,
   type ClientSettings,
-  type ContentFormat,
   type ContentSource,
   type SiteConfigFile,
   type SiteSettings,
 } from "./config-schema";
 
-export type {
-  ClientSettings,
-  ConflictPolicy,
-  ContentFormat,
-  ContentSource,
-  DuplicateMode,
-  DuplicatePolicy,
-  SiteSettings,
-} from "./config-schema";
+export type { ClientSettings } from "./config-schema";
 
 const CONFIG_FILE = "site.config.json";
 const CONFIG_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -45,14 +35,14 @@ export function getClient(): ClientSettings {
   return (clientCache ??= clientSettingsSchema.parse(getLoaded().data.client ?? {}));
 }
 
-export type VisibilitySettings = {
+type VisibilitySettings = {
   default?: VisibilityInput;
   presets: Record<string, VisibilityInput>;
   rules: VisibilityRule[];
   markers: Record<string, FragmentPolicy>;
 };
 
-export type ContentSettings = Omit<SiteConfigFile["content"], "sources" | "visibility"> & {
+type ContentSettings = Omit<SiteConfigFile["content"], "sources" | "visibility"> & {
   sources: ContentSource[];
   visibility: VisibilitySettings;
 };
@@ -75,15 +65,6 @@ export function getContent(): ContentSettings {
     cosenseProject: loaded.data.content.cosenseProject,
   };
   return contentCache;
-}
-
-/** 設定されている source が使う形式の一覧。 */
-export function contentFormats(): ContentFormat[] {
-  const formats = new Set<ContentFormat>();
-  for (const source of getContent().sources) {
-    for (const format of source.formats ?? DEFAULT_FORMATS) formats.add(format);
-  }
-  return [...formats];
 }
 
 /** `~` と相対パスを実パスに直す。 */

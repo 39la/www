@@ -1,6 +1,6 @@
 import type { APIRoute, GetStaticPaths } from "astro";
-import { getPublishedPages, pageInfo, type PageEntry } from "../../lib/content/pages";
-import { rawResponse } from "../../lib/output/raw";
+import { getPublishedPages, pageInfo, type PageEntry } from "../../lib/pages";
+import { rawResponse } from "../../lib/output";
 
 export const getStaticPaths = (async () => {
   const pages = await getPublishedPages();

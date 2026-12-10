@@ -1,32 +1,10 @@
 import type { APIRoute } from "astro";
-import { getPublishedPages, pageViewModel } from "../lib/content/pages";
+import { linkPreviews } from "@saqula/app-core";
+import { getPublishedPages, pageOf } from "../lib/pages";
 import { json } from "../lib/http/response";
-import { trimSlashes } from "@saqula/content";
-import { SITE_URL } from "../lib/site";
-
-interface PreviewEntry {
-  path: string;
-  title: string;
-  summary: string;
-}
-
-const normalizePath = (path: string): string => trimSlashes(path) || "/";
 
 export const GET: APIRoute = async () => {
   const pages = await getPublishedPages();
-  const entries = new Map<string, PreviewEntry>();
 
-  for (const page of pages) {
-    const view = pageViewModel(page);
-    if (view.visibility.links !== "resolve") continue;
-
-    const path = normalizePath(new URL(view.path, SITE_URL).pathname);
-    entries.set(path, {
-      path,
-      title: view.title,
-      summary: view.summary,
-    });
-  }
-
-  return json([...entries.values()], { "Cache-Control": "public, max-age=3600" });
+  return json(linkPreviews(pages.map(pageOf)), { "Cache-Control": "public, max-age=3600" });
 };

@@ -1,8 +1,7 @@
 import type { AstroIntegration } from "astro";
-import { PREVIEW_ENDPOINT, PREVIEW_ICON } from "./contract";
 import { fontLab } from "./font-lab";
-import { previewHeadScript } from "./head-script";
-import { rememberViteServer } from "./route-cache";
+import { previewHeadScript } from "./html";
+import { PREVIEW_ENDPOINT, PREVIEW_ICON, rememberViteServer } from "./state";
 
 /**
  * dev 専用のプレビュー切り替え。

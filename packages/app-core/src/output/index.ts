@@ -2,18 +2,28 @@ import { Feed as FeedWriter, type Item } from "feed";
 import { trimSlashes } from "@saqula/content";
 import { renderHeadersFile } from "./headers";
 import type { Page } from "../content/loader";
+import type { SiteInfo } from "../site";
 
-export interface SiteInfo {
-  url: string;
-  name: string;
-  description: string;
-  author: string;
-}
+export type { SiteInfo } from "../site";
 
 const FEED_LIMIT = 50;
-const OG_WIDTH = 1200;
-const OG_HEIGHT = 630;
 const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
+
+export type FeedKind = "rss" | "atom" | "json";
+
+const FEEDS = {
+  rss: { file: "feed.xml", type: "application/rss+xml" },
+  atom: { file: "atom.xml", type: "application/atom+xml" },
+  json: { file: "feed.json", type: "application/feed+json" },
+} as const satisfies Record<FeedKind, { file: string; type: string }>;
+
+export function feedPath(kind: FeedKind): string {
+  return `/${FEEDS[kind].file}`;
+}
+
+export function feedContentType(kind: FeedKind): string {
+  return `${FEEDS[kind].type}; charset=utf-8`;
+}
 
 function absolute(site: SiteInfo, pathname: string): string {
   return new URL(pathname, `${site.url}/`).href;
@@ -241,49 +251,6 @@ export function renderLlmsFull(pages: readonly Page[], site: SiteInfo): string {
   return lines.join("\n");
 }
 
-export interface OembedResponse {
-  version: "1.0";
-  type: "link";
-  title: string;
-  author_name: string;
-  author_url: string;
-  provider_name: string;
-  provider_url: string;
-  thumbnail_url: string;
-  thumbnail_width: number;
-  thumbnail_height: number;
-  cache_age: number;
-}
-
-export function oembedPath(pagePath: string): string {
-  const trimmed = trimSlashes(pagePath);
-  return trimmed ? `/oembed/${trimmed}.json` : "/oembed.json";
-}
-
-export function siteOembed(site: SiteInfo): OembedResponse {
-  return {
-    version: "1.0",
-    type: "link",
-    author_name: site.author,
-    author_url: absolute(site, "/about/"),
-    provider_name: site.name,
-    provider_url: absolute(site, "/"),
-    thumbnail_width: OG_WIDTH,
-    thumbnail_height: OG_HEIGHT,
-    cache_age: 86400,
-    title: site.name,
-    thumbnail_url: absolute(site, "/og.webp"),
-  };
-}
-
-export function pageOembed(page: Page, site: SiteInfo): OembedResponse {
-  return {
-    ...siteOembed(site),
-    title: page.title,
-    thumbnail_url: absolute(site, `${page.path}og.webp`),
-  };
-}
-
 export function linkPreviews(pages: readonly Page[]) {
   const entries = new Map<string, { path: string; title: string; summary: string }>();
 
@@ -293,17 +260,44 @@ export function linkPreviews(pages: readonly Page[]) {
     entries.set(path, { path, title: page.title, summary: page.summary });
   }
 
-  return [...entries.values()];
+  return [...entries.values()].sort((a, b) => a.path.localeCompare(b.path, "ja"));
 }
 
 export function headersFile(): string {
   return renderHeadersFile();
 }
 
-export function securityTxt(site: SiteInfo): string {
+export interface SecurityOptions {
+  contact?: readonly string[];
+  expires?: string;
+  policy?: string;
+  preferredLanguages?: readonly string[];
+  canonical?: string;
+}
+
+function validDate(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    console.warn(`[security.txt] Expires を日付として読めません: ${value}`);
+    return undefined;
+  }
+  return parsed.toISOString();
+}
+
+export function securityTxt(site: SiteInfo, options: SecurityOptions = {}): string {
+  const contacts = options.contact?.length ? options.contact : [absolute(site, "/")];
+  const expires = validDate(options.expires) ?? new Date(Date.now() + ONE_YEAR_MS).toISOString();
+
   return [
-    `Contact: ${absolute(site, "/")}`,
-    `Expires: ${new Date(Date.now() + ONE_YEAR_MS).toISOString()}`,
+    ...contacts.map((contact) => `Contact: ${contact}`),
+    `Expires: ${expires}`,
+    ...(options.policy ? [`Policy: ${options.policy}`] : []),
+    ...(options.preferredLanguages?.length
+      ? [`Preferred-Languages: ${options.preferredLanguages.join(", ")}`]
+      : []),
+    ...(options.canonical ? [`Canonical: ${options.canonical}`] : []),
     "",
   ].join("\n");
 }

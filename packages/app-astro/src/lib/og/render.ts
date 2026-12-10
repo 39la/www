@@ -6,10 +6,37 @@ import path from "node:path";
 import { Renderer } from "@takumi-rs/core";
 import { escapeHtml } from "@cosense-toolbox/parser/html";
 import { render, setGlyphCacheMaxBytes } from "takumi-js";
-import { OG_THEME } from "./theme";
-import { OG_IMAGE } from "./image";
-import { pageViewModel, type PageEntry } from "../content/pages";
+import { pageInfo, type PageEntry } from "../pages";
 import { SITE_HOST, SITE_LANGUAGE, SITE_NAME } from "../site";
+
+/**
+ * 配信する OG 画像の形式。
+ *
+ * 形式も含めて `OG_RENDER_OPTIONS` が URL の hash に入るので、ここを変えれば
+ * 全ページの `og:image` が自然に別 URL になる。版を手で上げる必要はない。
+ *
+ * 形式の選定理由は docs/proposals/asset-pipeline.md。WebP lossless は
+ * 文字が劣化せず、PNG より小さく、takumi が追加依存なしで出せる。
+ */
+export const OG_IMAGE = {
+  format: "webp",
+  mime: "image/webp",
+  extension: "webp",
+  width: 1200,
+  height: 630,
+} as const;
+
+/**
+ * OGP カードの固定テーマ。
+ *
+ * OGP 画像はサイトのパレットに追従させず、共有されたときの見た目を固定する。
+ * 紙と青の 2 色だけ。半透明・グレー・第三色は使わず、階層は大きさと面で作る。
+ * ここを変えると生成される HTML が変わり、画像の内容も変わる。
+ */
+const OG_THEME = {
+  paper: "#d6d7dc",
+  blue: "#1463e4",
+} as const;
 
 const FONT_FAMILY = "Noto Sans JP";
 const TITLE_MAX_CHARS = 45;
@@ -193,7 +220,7 @@ function parseUnicodeRange(spec: string): [number, number][] {
  * 右は紙の空白だけ。文字は題とドメイン、色は紙と青の 2 色。
  */
 export function ogHtml(entry: PageEntry): string {
-  return ogMarkup(pageViewModel(entry).title);
+  return ogMarkup(pageInfo(entry).title);
 }
 
 /** サイト共通の OG。トップ・404・oEmbed が使う。 */

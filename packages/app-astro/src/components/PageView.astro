@@ -2,18 +2,19 @@
 import { render } from "astro:content";
 import ContentLayout from "../layouts/ContentLayout.astro";
 import { renderCosense, type LinkResolution } from "@saqula/cosense";
-import { getRelatedLinks } from "../lib/content/related";
+import { getRelatedLinks } from "../lib/pages";
 import { linkAttributes, prefetchLinks, renderUrlBlockSync } from "../lib/links";
 import {
   getPageCatalog,
   isCosensePage,
   pageInfo,
+  pageOf,
   pageUrlBlocks,
   type ContentPageEntry,
-} from "../lib/content/pages";
-import { articleDescriptor } from "../lib/site/page-descriptor";
-import { SITE_URL } from "../lib/site";
+} from "../lib/pages";
+import { SITE_URL, siteInfo } from "../lib/site";
 import { getContent } from "../lib/site/config";
+import { articleDescriptor } from "@saqula/app-core";
 
 interface Props {
   entry: ContentPageEntry;
@@ -26,7 +27,7 @@ let cosenseHtml: string | undefined;
 let Content: Awaited<ReturnType<typeof render>>["Content"] | undefined;
 let headings: Awaited<ReturnType<typeof render>>["headings"] = [];
 
-const body = pageInfo(entry).visibleBody;
+const body = pageInfo(entry).body;
 
 // Cosense は同期レンダリングなので、Markdown/Cosense とも描画前に取得を済ませる。
 await prefetchLinks(pageUrlBlocks(entry), SITE_URL);
@@ -53,7 +54,7 @@ if (isCosensePage(entry)) {
   headings = rendered.headings;
 }
 
-const descriptor = await articleDescriptor(entry);
+const descriptor = articleDescriptor(pageOf(entry), siteInfo);
 const related = await getRelatedLinks(entry);
 const dates = descriptor.dates;
 const { title, titleFromBody } = pageInfo(entry);

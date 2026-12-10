@@ -6,7 +6,7 @@ import {
   PREVIEW_ICON,
   PREVIEW_MODES,
   type PreviewMode,
-} from "./contract";
+} from "./state";
 
 interface ToolbarEventTarget extends EventTarget {
   toggleNotification(options: { state: boolean; level?: "info" | "warning" | "error" }): void;

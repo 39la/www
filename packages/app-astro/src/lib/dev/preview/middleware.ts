@@ -1,4 +1,4 @@
-import { htmlResponse } from "../../html-response";
+import { htmlResponse } from "../../html";
 import { injectPreviewMode, removeHiddenTocEntries, stripHiddenFragments } from "./html";
 import { previewMode } from "./state";
 

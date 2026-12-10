@@ -7,7 +7,7 @@ import Topbar from "../components/Topbar.astro";
 import { serializeJsonLd } from "@saqula/app-core";
 import { SITE_LANGUAGE } from "../lib/site";
 import { getClient } from "../lib/site/config";
-import type { PageDescriptor } from "../lib/site/page-descriptor";
+import type { PageDescriptor } from "@saqula/app-core";
 
 interface Props {
   descriptor: PageDescriptor;

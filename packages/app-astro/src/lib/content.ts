@@ -2,7 +2,13 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Loader } from "astro/loaders";
-import { loadPages, type Page } from "@saqula/app-core";
+import {
+  createContentImageIndex as createIndex,
+  createIgnoreRules,
+  loadPages,
+  type Page,
+} from "@saqula/app-core";
+import { getContent, resolveContentPath } from "./site/config";
 
 type LoaderFormat = "markdown" | "cosense" | "link";
 
@@ -77,9 +83,34 @@ export function createContentLoader(format: LoaderFormat): Loader {
         if (!ids.has(id)) store.delete(id);
       }
 
-      for (const source of new Set(entries.map((page) => page.source))) {
+      for (const source of new Set(entries.map((page) => page.filePath))) {
         watcher?.add(source);
       }
     },
   };
+}
+
+let pendingImages: ReturnType<typeof createIndex> | undefined;
+
+async function buildImageIndex() {
+  const content = getContent();
+  const rules = new Map<string, Awaited<ReturnType<typeof createIgnoreRules>>>();
+
+  for (const source of content.sources) {
+    rules.set(
+      source.name,
+      await createIgnoreRules(resolveContentPath(source.dir), source.ignoreFiles, source.ignore),
+    );
+  }
+
+  return createIndex(
+    content.sources,
+    resolveContentPath,
+    (source, relativePath) => rules.get(source.name)?.ignores(relativePath) ?? false,
+  );
+}
+
+export function createContentImageIndex() {
+  pendingImages ??= buildImageIndex();
+  return pendingImages;
 }

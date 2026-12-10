@@ -1,20 +1,67 @@
 import { getCollection } from "astro:content";
+import type { CollectionEntry } from "astro:content";
 import { collectCosenseUrlBlocks } from "@saqula/cosense";
-import { createCatalog, type Page } from "@saqula/app-core";
+import {
+  buildRelatedGraph,
+  comparePagesByCreated,
+  comparePagesByTitle,
+  comparePagesByUpdated,
+  createCatalog,
+  isReservedPage,
+  pageDetails,
+  relatedFor,
+  type Page,
+  type PageDetails,
+  type PageGraph,
+} from "@saqula/app-core";
 import type { Visibility } from "@saqula/visibility";
-import { isCosensePage, pageInfo, pageOf, type LinkPageEntry, type PageEntry } from "./page-info";
 
-export type { ContentPageEntry, LinkPageEntry, PageEntry } from "./page-info";
-export {
-  entryPath,
-  isCosensePage,
-  pageOf,
-  isLinkPage,
-  pageInfo,
-  pageViewModel,
-  type PageInfo,
-  type PageView,
-} from "./page-info";
+export type MarkdownPageEntry = CollectionEntry<"pages">;
+export type CosensePageEntry = CollectionEntry<"cosense">;
+export type LinkPageEntry = CollectionEntry<"links">;
+export type ContentPageEntry = MarkdownPageEntry | CosensePageEntry;
+export type PageEntry = ContentPageEntry | LinkPageEntry;
+
+function isPage(value: unknown): value is Page {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "path" in value &&
+    "title" in value &&
+    "body" in value
+  );
+}
+
+export function pageOf(entry: PageEntry): Page {
+  const page: unknown = entry.data.page;
+  if (!isPage(page)) throw new Error("ページのデータが壊れています");
+  return page;
+}
+
+export function isCosensePage(entry: PageEntry): entry is CosensePageEntry {
+  return entry.collection === "cosense";
+}
+
+export function isLinkPage(entry: PageEntry): entry is LinkPageEntry {
+  return entry.collection === "links";
+}
+
+export interface PageInfo extends PageDetails {
+  entry: PageEntry;
+  page: Page;
+}
+
+const infoCache = new WeakMap<PageEntry, PageInfo>();
+
+export function pageInfo(entry: PageEntry): PageInfo {
+  const cached = infoCache.get(entry);
+  if (cached) return cached;
+
+  const page = pageOf(entry);
+  const info: PageInfo = { entry, page, ...pageDetails(page) };
+  infoCache.set(entry, info);
+  return info;
+}
 
 let snapshot: Promise<PageEntry[]> | undefined;
 let entryOfPage: Map<Page, PageEntry> | undefined;
@@ -69,7 +116,7 @@ export async function getPageCatalog() {
 function filterPages(keep: (visibility: Visibility, page: Page) => boolean): Promise<PageEntry[]> {
   return getPages().then((entries) =>
     entries.filter(
-      (entry) => !isReserved(pageOf(entry)) && keep(pageInfo(entry).visibility, pageOf(entry)),
+      (entry) => !isReservedPage(pageOf(entry)) && keep(pageInfo(entry).visibility, pageOf(entry)),
     ),
   );
 }
@@ -82,38 +129,6 @@ function isListed(visibility: Visibility): boolean {
   return visibility.build && visibility.index;
 }
 
-function isIndexable(visibility: Visibility): boolean {
-  return visibility.build && !visibility.noindex;
-}
-
-const RESERVED = new Set([
-  "_astro",
-  "_headers",
-  ".well-known",
-  "404",
-  "assets",
-  "atom.xml",
-  "created",
-  "feed.json",
-  "feed.xml",
-  "link-previews.json",
-  "llms-full.txt",
-  "llms.txt",
-  "media",
-  "name",
-  "oembed",
-  "oembed.json",
-  "og.webp",
-  "random",
-  "raw",
-  "robots.txt",
-  "sitemap.xml",
-]);
-
-function isReserved(page: Page): boolean {
-  return RESERVED.has(page.slug);
-}
-
 export function getRoutablePages(): Promise<PageEntry[]> {
   return filterPages(isPublished);
 }
@@ -124,10 +139,6 @@ export function getPublishedPages(): Promise<PageEntry[]> {
 
 export function getListedPages(): Promise<PageEntry[]> {
   return filterPages((visibility, page) => isListed(visibility) && page.format !== "link");
-}
-
-export function getIndexablePages(): Promise<PageEntry[]> {
-  return filterPages((visibility, page) => isIndexable(visibility) && page.format !== "link");
 }
 
 const urlBlockCache = new WeakMap<PageEntry, readonly string[]>();
@@ -156,50 +167,53 @@ export async function resolveLinkTarget(entry: LinkPageEntry): Promise<PageEntry
 }
 
 export function pageRedactedBody(entry: PageEntry): { body: string; removed: number } {
-  return { body: pageInfo(entry).visibleBody, removed: 0 };
+  return { body: pageInfo(entry).body, removed: 0 };
 }
-
-const titleCollator = new Intl.Collator("ja");
 
 export function sortPagesByTitle(pages: PageEntry[]): PageEntry[] {
-  return [...pages].sort(comparePagesByTitle);
+  return [...pages].sort((a, b) => comparePagesByTitle(pageOf(a), pageOf(b)));
 }
 
-export async function sortPagesByUpdated(pages: PageEntry[]): Promise<PageEntry[]> {
-  return sortPagesByDate(pages, "updated", "desc");
+export function sortPagesByUpdated(pages: PageEntry[]): PageEntry[] {
+  return [...pages].sort((a, b) => comparePagesByUpdated(pageOf(a), pageOf(b)));
 }
 
-export async function sortPagesByCreated(pages: PageEntry[]): Promise<PageEntry[]> {
-  return sortPagesByDate(pages, "created", "asc");
+export function sortPagesByCreated(pages: PageEntry[]): PageEntry[] {
+  return [...pages].sort((a, b) => comparePagesByCreated(pageOf(a), pageOf(b)));
 }
 
-function comparePagesByTitle(a: PageEntry, b: PageEntry): number {
-  return titleCollator.compare(pageInfo(a).title, pageInfo(b).title);
+export interface TwoHopGroup {
+  hub: PageEntry;
+  entries: readonly PageEntry[];
 }
 
-function timeOf(value: string | undefined): number | undefined {
-  if (!value) return undefined;
-  const time = Date.parse(value);
-  return Number.isNaN(time) ? undefined : time;
+export interface RelatedLinks {
+  outgoing: readonly PageEntry[];
+  incoming: readonly PageEntry[];
+  twoHop: TwoHopGroup[];
 }
 
-function sortPagesByDate(
-  pages: PageEntry[],
-  key: "created" | "updated",
-  direction: "asc" | "desc",
-): PageEntry[] {
-  const dated = pages
-    .map((entry) => ({ entry, time: timeOf(pageInfo(entry).dates[key]) }))
-    .filter((item): item is { entry: PageEntry; time: number } => item.time !== undefined);
+let graphCache: { pages: PageEntry[]; graph: PageGraph<Page> } | undefined;
 
-  dated.sort((a, b) => {
-    const delta = direction === "desc" ? b.time - a.time : a.time - b.time;
-    return delta || comparePagesByTitle(a.entry, b.entry);
-  });
+async function getLinkGraph(entries: PageEntry[]): Promise<PageGraph<Page>> {
+  if (graphCache?.pages === entries) return graphCache.graph;
 
-  const undated = pages
-    .filter((entry) => timeOf(pageInfo(entry).dates[key]) === undefined)
-    .sort(comparePagesByTitle);
+  const graph = buildRelatedGraph(entries.map((entry) => pageInfo(entry).page));
+  graphCache = { pages: entries, graph };
+  return graph;
+}
 
-  return [...dated.map((item) => item.entry), ...undated];
+export async function getRelatedLinks(entry: PageEntry): Promise<RelatedLinks> {
+  const pages = await getPages();
+  const graph = await getLinkGraph(pages);
+  const related = relatedFor(pageInfo(entry).page, graph);
+
+  return {
+    outgoing: related.outgoing.map(entryFor),
+    incoming: related.incoming.map(entryFor),
+    twoHop: related.twoHop.map((group) => ({
+      hub: entryFor(group.hub),
+      entries: group.entries.map(entryFor),
+    })),
+  };
 }

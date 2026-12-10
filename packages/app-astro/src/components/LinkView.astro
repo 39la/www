@@ -1,7 +1,8 @@
 ---
+import { linkDescriptor } from "@saqula/app-core";
 import LinkLayout from "../layouts/LinkLayout.astro";
-import { pageInfo, resolveLinkTarget, type LinkPageEntry } from "../lib/content/pages";
-import { linkDescriptor } from "../lib/site/page-descriptor";
+import { pageInfo, pageOf, resolveLinkTarget, type LinkPageEntry } from "../lib/pages";
+import { siteInfo } from "../lib/site";
 
 interface Props {
   entry: LinkPageEntry;
@@ -12,8 +13,8 @@ const target = await resolveLinkTarget(entry);
 ---
 
 <LinkLayout
-  descriptor={linkDescriptor(entry, target)}
+  descriptor={linkDescriptor(pageOf(entry), pageOf(target), siteInfo)}
   title={pageInfo(entry).title}
-  summary={entry.data.summary ?? pageInfo(target).summary}
+  summary={pageInfo(entry).summary || pageInfo(target).summary}
   destination={pageInfo(target)}
 />

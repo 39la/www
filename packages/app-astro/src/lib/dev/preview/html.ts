@@ -1,5 +1,5 @@
-import { insertAttributes, removeAttribute } from "../../html-attribute";
-import { PREVIEW_ATTRIBUTE, type PreviewMode } from "./contract";
+import { insertAttributes, removeAttribute } from "../../html";
+import { DEFAULT_PREVIEW_MODE, PREVIEW_ATTRIBUTE, type PreviewMode } from "./state";
 
 const HTML_TAG = /<html\b([^>]*)>/i;
 
@@ -176,4 +176,26 @@ function collectHeadingIds(fragment: string, ids: Set<string>): void {
   for (const match of fragment.matchAll(HEADING_ID)) {
     if (match[1]) ids.add(match[1]);
   }
+}
+
+export function previewHeadScript(): string {
+  return `(() => {
+  const attribute = ${JSON.stringify(PREVIEW_ATTRIBUTE)};
+  const fallback = ${JSON.stringify(DEFAULT_PREVIEW_MODE)};
+
+  if (!document.documentElement.hasAttribute(attribute)) {
+    document.documentElement.setAttribute(attribute, fallback);
+  }
+
+  const style = document.createElement("style");
+  style.textContent = ${JSON.stringify(previewStyle())};
+  document.head.append(style);
+})();`;
+}
+
+function previewStyle(): string {
+  return [
+    "x-visibility-hidden{display:contents}",
+    `html[${PREVIEW_ATTRIBUTE}="visibility"] x-visibility-hidden{display:none!important}`,
+  ].join("");
 }

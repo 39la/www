@@ -1,9 +1,10 @@
 ---
 import ContentLayout from "../layouts/ContentLayout.astro";
-import { notFoundDescriptor } from "../lib/site/page-descriptor";
+import { notFoundDescriptor } from "@saqula/app-core";
+import { siteInfo } from "../lib/site";
 ---
 
-<ContentLayout descriptor={notFoundDescriptor()} title="404 Not Found">
+<ContentLayout descriptor={notFoundDescriptor(siteInfo)} title="404 Not Found">
   <hr />
 
   <p>

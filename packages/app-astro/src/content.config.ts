@@ -1,6 +1,6 @@
 import { defineCollection } from "astro:content";
 import { z } from "astro/zod";
-import { createContentLoader } from "./lib/content/loader";
+import { createContentLoader } from "./lib/content";
 
 const pageSchema = z.object({
   page: z.any(),

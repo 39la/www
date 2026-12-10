@@ -3,8 +3,7 @@ import { fileURLToPath } from "node:url";
 import mdx from "@astrojs/mdx";
 import { defineConfig } from "astro/config";
 import { searchForWorkspaceRoot } from "vite";
-import { contentSourceDirs, getOutDir, getSite } from "./src/lib/site/config.ts";
-import { siteMarkers } from "./src/lib/site/visibility.ts";
+import { contentSourceDirs, getContent, getOutDir, getSite } from "./src/lib/site/config.ts";
 import { clientScripts } from "./src/lib/client/integration.ts";
 import { devPreview } from "./src/lib/dev/preview/integration.ts";
 import { media } from "./src/lib/media/index.ts";
@@ -12,14 +11,10 @@ import { staticHeaders } from "./src/lib/http/integration.ts";
 import { satteri } from "@astrojs/markdown-satteri";
 import { visibilityMdastPlugin } from "@saqula/visibility/plugin";
 import { satteriDialects, satteriDialectsHast } from "@saqula/dialects";
-import { linkHandlingPlugins } from "./src/lib/links/markdown.ts";
-import { staticJsxAnchorsPlugin } from "./src/lib/links/markdown.ts";
-import { createCatalog, isTypedRef } from "@saqula/app-core";
-import { loadedPages } from "./src/lib/content/loader.ts";
-import { createContentImageIndex } from "./src/lib/content/images.ts";
-import { softBreakMdastPlugin } from "./src/lib/markdown/softbreak.ts";
-import { codeBlockA11yPlugin } from "./src/lib/markdown/code-blocks.ts";
-import { rotateOutDir } from "./src/lib/dist.ts";
+import { linkHandlingPlugins, staticJsxAnchorsPlugin } from "./src/lib/links.ts";
+import { createCatalog, isTypedRef, rotateOutDir } from "@saqula/app-core";
+import { createContentImageIndex, loadedPages } from "./src/lib/content.ts";
+import { codeBlockA11yPlugin, softBreakMdastPlugin } from "./src/lib/markdown.ts";
 import path from "node:path";
 
 const projectRoot = fileURLToPath(new URL(".", import.meta.url));
@@ -87,7 +82,7 @@ export default defineConfig({
         gfm: { footnotes: { label: "脚注", backLabel: "参照{reference}に戻る" } },
       },
       mdastPlugins: [
-        visibilityMdastPlugin({ markers: siteMarkers, markHidden: dev }),
+        visibilityMdastPlugin({ markers: getContent().visibility.markers, markHidden: dev }),
         staticJsxAnchorsPlugin(),
         satteriDialects({
           // `^[...]` のインライン脚注（Obsidian / Zenn）。
@@ -124,7 +119,7 @@ export default defineConfig({
       alias: [
         {
           find: /^\.\.\/\.\.\/packages\/app\/src\/lib\/content\/pages$/,
-          replacement: fileURLToPath(new URL("./src/lib/content/pages.ts", import.meta.url)),
+          replacement: fileURLToPath(new URL("./src/lib/pages.ts", import.meta.url)),
         },
       ],
     },

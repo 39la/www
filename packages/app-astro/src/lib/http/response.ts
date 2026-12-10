@@ -1,4 +1,4 @@
-import { SECURITY_HEADERS } from "./policy";
+import { SECURITY_HEADERS } from "@saqula/app-core";
 
 export type JsonValue =
   | string
