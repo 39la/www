@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { PAGE_EXTENSION, trimSlashes, type PageFormat } from "@saqula/content";
@@ -184,6 +184,7 @@ export function sectionLabel(section: string): string {
 
 export function createLocalizeImage(contentSourceDirs: () => string[]) {
   const sourceCache = new Map<string, string | null>();
+  let sourceIndex: Map<string, string> | undefined;
 
   function ingestContentMedia(name: string): void {
     if (!/^[a-f0-9]{24}(?:-\d+q\d+)?\.[a-z0-9]+$/.test(name)) return;
@@ -226,12 +227,60 @@ export function createLocalizeImage(contentSourceDirs: () => string[]) {
     return undefined;
   }
 
-  return async function localizeImage(src: string): Promise<ResolvedImage | null> {
-    if (!src.startsWith("/media/")) return { src };
+  /**
+   * `_media/<hash>.json` の `source` から、元 URL → ローカル名を引く。
+   *
+   * 本文は Cosense の元 URL のまま持ち、配信時にだけローカルへ差し替える。
+   * これで `:/media/...` を本文に書き戻す必要がなくなる。
+   */
+  function buildSourceIndex(): Map<string, string> {
+    const index = new Map<string, string>();
+    for (const dir of contentSourceDirs()) {
+      const mediaDir = path.join(dir, "_media");
+      let entries: string[];
+      try {
+        entries = readdirSync(mediaDir);
+      } catch {
+        continue;
+      }
+      for (const entry of entries) {
+        if (!entry.endsWith(".json")) continue;
+        const key = entry.slice(0, -5);
+        if (!/^[a-f0-9]{24}$/.test(key)) continue;
+        let source: unknown;
+        try {
+          const parsed: unknown = JSON.parse(readFileSync(path.join(mediaDir, entry), "utf8"));
+          source = isRecord(parsed) ? parsed.source : undefined;
+        } catch {
+          continue;
+        }
+        if (typeof source !== "string" || !source) continue;
+        const local = entries.find(
+          (candidate) => candidate.startsWith(`${key}.`) && !candidate.endsWith(".json"),
+        );
+        if (local && !index.has(source)) index.set(source, local);
+      }
+    }
+    return index;
+  }
 
-    const name = path.basename(src);
+  function contentMediaName(src: string): string | undefined {
+    sourceIndex ??= buildSourceIndex();
+    return sourceIndex.get(src) ?? sourceIndex.get(src.replace(/[?#].*$/, ""));
+  }
+
+  return async function localizeImage(src: string): Promise<ResolvedImage | null> {
+    if (src.startsWith("/media/")) {
+      const name = path.basename(src);
+      ingestContentMedia(name);
+      return resolveMedia(src, contentMediaSource(name));
+    }
+
+    // 本文が Cosense の元 URL のままでも、sidecar があればローカル配信する。
+    const name = contentMediaName(src);
+    if (!name) return { src };
     ingestContentMedia(name);
-    return resolveMedia(src, contentMediaSource(name));
+    return resolveMedia(`/media/${name}`, src);
   };
 }
 
