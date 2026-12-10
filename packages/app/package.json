@@ -16,6 +16,7 @@
     "@ox-content/unplugin": "3.10.2",
     "@ox-content/vite-plugin": "3.10.2",
     "@saqula/app-core": "workspace:*",
+    "@saqula/app-style": "workspace:*",
     "@saqula/content": "workspace:*",
     "@saqula/cosense": "workspace:*",
     "@saqula/dialects": "workspace:*",

@@ -1,0 +1,29 @@
+{
+  "name": "@saqula/app-style",
+  "version": "0.0.1",
+  "description": "Shared layered CSS for saqula's site apps",
+  "style": "./src/index.css",
+  "files": [
+    "src"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": "./src/index.css",
+    "./index.css": "./src/index.css",
+    "./base.css": "./src/base.css",
+    "./reset.css": "./src/reset.css",
+    "./patterns.css": "./src/patterns.css",
+    "./typography.css": "./src/typography.css",
+    "./transitions.css": "./src/transitions.css",
+    "./palette": "./src/palette/index.css",
+    "./palette/*": "./src/palette/*",
+    "./components/*": "./src/components/*",
+    "./layout/*": "./src/layout/*"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  }
+}

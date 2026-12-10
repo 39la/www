@@ -25,6 +25,7 @@
         "@ox-content/unplugin": "3.10.2",
         "@ox-content/vite-plugin": "3.10.2",
         "@saqula/app-core": "workspace:*",
+        "@saqula/app-style": "workspace:*",
         "@saqula/content": "workspace:*",
         "@saqula/cosense": "workspace:*",
         "@saqula/dialects": "workspace:*",
@@ -56,6 +57,7 @@
         "@cosense-toolbox/parser": "0.1.0-beta.10",
         "@fontsource-variable/noto-sans-jp": "^5.3.1",
         "@saqula/app-core": "workspace:*",
+        "@saqula/app-style": "workspace:*",
         "@saqula/content": "workspace:*",
         "@saqula/cosense": "workspace:*",
         "@saqula/dialects": "workspace:*",
@@ -96,6 +98,10 @@
       "devDependencies": {
         "@types/node": "^24.0.0",
       },
+    },
+    "packages/app-style": {
+      "name": "@saqula/app-style",
+      "version": "0.0.1",
     },
     "packages/content": {
       "name": "@saqula/content",
@@ -713,6 +719,8 @@
     "@saqula/app-astro": ["@saqula/app-astro@workspace:packages/app-astro"],
 
     "@saqula/app-core": ["@saqula/app-core@workspace:packages/app-core"],
+
+    "@saqula/app-style": ["@saqula/app-style@workspace:packages/app-style"],
 
     "@saqula/content": ["@saqula/content@workspace:packages/content"],
 
