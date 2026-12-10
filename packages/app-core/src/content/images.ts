@@ -35,27 +35,41 @@ export async function createContentImageIndex(
   const byPath = new Map<string, ContentImage[]>();
   const byAbsolute = new Map<string, ContentImage[]>();
 
+  const candidates = new Map<string, ImageFile>();
+
   for (const source of sources) {
     for (const file of collectImages(source, resolveDir, isIgnored)) {
-      const key = absoluteKey(file.absolutePath);
-      const known = byAbsolute.get(key);
-      if (known?.some((image) => image.absolutePath === file.absolutePath)) continue;
-
-      const type = await detectImageTypeFromFile(file.absolutePath);
-      if (!type) continue;
-
-      const image: ContentImage = {
-        absolutePath: file.absolutePath,
-        directory: path.dirname(file.absolutePath),
-        relativePath: file.relativePath,
-        type,
-      };
-      add(byAbsolute, key, image);
-      const basename = normalizeKey(path.posix.basename(file.relativePath));
-      add(byBase, basename, image);
-      add(byBase, basename.replace(IMAGE_EXTENSION, ""), image);
-      add(byPath, normalize(file.relativePath.replace(IMAGE_EXTENSION, "")), image);
+      candidates.set(file.absolutePath, file);
     }
+  }
+
+  const types = new Map<string, ImageType>();
+  const queue = [...candidates.values()];
+
+  for (let index = 0; index < queue.length; index += 32) {
+    await Promise.all(
+      queue.slice(index, index + 32).map(async (file) => {
+        const type = await detectImageTypeFromFile(file.absolutePath);
+        if (type) types.set(file.absolutePath, type);
+      }),
+    );
+  }
+
+  for (const file of queue) {
+    const type = types.get(file.absolutePath);
+    if (!type) continue;
+
+    const image: ContentImage = {
+      absolutePath: file.absolutePath,
+      directory: path.dirname(file.absolutePath),
+      relativePath: file.relativePath,
+      type,
+    };
+    add(byAbsolute, absoluteKey(file.absolutePath), image);
+    const basename = normalizeKey(path.posix.basename(file.relativePath));
+    add(byBase, basename, image);
+    add(byBase, basename.replace(IMAGE_EXTENSION, ""), image);
+    add(byPath, normalize(file.relativePath.replace(IMAGE_EXTENSION, "")), image);
   }
 
   return {

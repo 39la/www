@@ -14,6 +14,7 @@
   "dependencies": {
     "@astrojs/markdown-satteri": "0.4.7",
     "@astrojs/mdx": "8.1.3",
+    "@cosense-toolbox/parser": "0.1.0-beta.10",
     "@fontsource-variable/noto-sans-jp": "^5.3.1",
     "@saqula/app-core": "workspace:*",
     "@saqula/content": "workspace:*",
@@ -28,8 +29,7 @@
     "satteri": "0.11.6",
     "takumi-js": "^2.20.0",
     "tinyglobby": "^0.2.17",
-    "yaml": "^2.9.1",
-    "@cosense-toolbox/parser": "0.1.0-beta.10"
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",

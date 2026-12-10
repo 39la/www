@@ -26,7 +26,7 @@ export const siteInfo = {
   name: SITE_NAME,
   description: SITE_DESCRIPTION,
   author: SITE_AUTHOR,
-}
+};
 
 /** OGP の `og:locale`。 */
 const SITE_OG_LOCALE = "ja_JP";

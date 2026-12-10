@@ -11,7 +11,7 @@ import {
   type VisibilityConfig,
   type VisibilityInput,
 } from "@saqula/visibility";
-import { pageDates } from "./dates";
+import { pageDates, primePageDates, type DateSource } from "./dates";
 import { describePage } from "./describe-page";
 import { createContentImageIndex } from "./images";
 import { parseLinkTarget } from "@saqula/content";
@@ -130,6 +130,8 @@ export async function loadPages(root: string): Promise<LoadResult> {
   );
   profile.image = performance.now() - imageStart;
 
+  const pendingDates: { page: Page; source: DateSource }[] = [];
+
   for (const { source, dir, files: candidates } of sources) {
     const readStart = performance.now();
     const fileSources = await readSourceFiles(candidates);
@@ -187,13 +189,11 @@ export async function loadPages(root: string): Promise<LoadResult> {
         }
 
         seen.add(description.path);
-        const datesStart = performance.now();
-        const dates = await pageDates({
+        const dateSource: DateSource = {
           filePath,
           created: typeof data.created === "string" ? data.created : undefined,
           updated: typeof data.updated === "string" ? data.updated : undefined,
-        });
-        profile.dates += performance.now() - datesStart;
+        };
         const summaryStart = performance.now();
         const metadata = resolvePageMetadata({
           body,
@@ -206,7 +206,7 @@ export async function loadPages(root: string): Promise<LoadResult> {
         });
         profile.summary += performance.now() - summaryStart;
 
-        pages.push({
+        const page: Page = {
           source: fileSource,
           body,
           data,
@@ -227,9 +227,9 @@ export async function loadPages(root: string): Promise<LoadResult> {
           visibility: resolvedVisibility.visibility,
           summary: metadata.summary,
           thumbnail: metadata.thumbnail,
-          created: dates.created,
-          updated: dates.updated,
-        });
+        };
+        pages.push(page);
+        pendingDates.push({ page, source: dateSource });
       } catch (error) {
         errors.push({
           filePath,
@@ -238,6 +238,17 @@ export async function loadPages(root: string): Promise<LoadResult> {
       }
     }
   }
+
+  const datesStart = performance.now();
+  await primePageDates(pendingDates.map((item) => item.source));
+  await Promise.all(
+    pendingDates.map(async ({ page, source }) => {
+      const dates = await pageDates(source);
+      page.created = dates.created;
+      page.updated = dates.updated;
+    }),
+  );
+  profile.dates += performance.now() - datesStart;
 
   profile.total = performance.now() - totalStart;
   if (process.env.OX_PROFILE === "1") {

@@ -1,10 +1,10 @@
-import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { APIRoute, AstroIntegration } from "astro";
 import { createLocalizeImage } from "@saqula/app-core";
-import { MEDIA_ROOT, rewriteHtmlImages } from "@saqula/media";
+import { MEDIA_ROOT, rewriteHtmlImages, syncMediaFiles } from "@saqula/media";
 import { htmlResponse } from "../html-response";
 import { respond } from "../http/response";
 import { contentSourceDirs } from "../site/config";
@@ -43,9 +43,10 @@ export function media(): AstroIntegration {
       },
 
       "astro:build:done": async ({ dir, logger }) => {
+        const started = performance.now();
         const result = await localizeBuiltHtml(fileURLToPath(dir));
         logger.info(
-          `media: ${result.pages} HTML / ${result.copied} ファイル（参照 ${result.files}）`,
+          `media: ${result.pages} HTML / ${result.copied} ファイル（参照 ${result.files}） ${Math.round(performance.now() - started)}ms`,
         );
       },
     },
@@ -58,13 +59,13 @@ export interface BuildMediaResult {
   copied: number;
 }
 
-export async function localizeBuiltHtml(root: string): Promise<BuildMediaResult> {
+export async function localizeBuiltHtml(root: string, concurrency = 8): Promise<BuildMediaResult> {
   const files = await htmlFiles(root);
   const used = new Set<string>();
 
-  for (let index = 0; index < files.length; index += 8) {
+  for (let index = 0; index < files.length; index += concurrency) {
     await Promise.all(
-      files.slice(index, index + 8).map(async (file) => {
+      files.slice(index, index + concurrency).map(async (file) => {
         const html = await readFile(file, "utf8");
         const rewritten = await rewriteHtmlImages(html, localize);
 
@@ -74,30 +75,8 @@ export async function localizeBuiltHtml(root: string): Promise<BuildMediaResult>
     );
   }
 
-  const copied = await copyUsed(root, used);
+  const copied = await syncMediaFiles(path.join(root, "media"), used);
   return { pages: files.length, files: used.size, copied };
-}
-
-async function copyUsed(root: string, used: Set<string>): Promise<number> {
-  if (!existsSync(MEDIA_ROOT)) return 0;
-
-  const target = path.join(root, "media");
-  await mkdir(target, { recursive: true });
-
-  const names = new Set([...used].map((pathname) => path.basename(pathname)));
-  let copied = 0;
-
-  for (const name of await readdir(MEDIA_ROOT)) {
-    if (!names.has(name)) continue;
-    await cp(path.join(MEDIA_ROOT, name), path.join(target, name));
-    copied += 1;
-  }
-
-  for (const name of await readdir(target)) {
-    if (!names.has(name)) await rm(path.join(target, name), { force: true });
-  }
-
-  return copied;
 }
 
 async function htmlFiles(root: string): Promise<string[]> {
@@ -139,4 +118,6 @@ function notFound(): Response {
   });
 }
 
-export const onRequest = htmlResponse(async (html) => (await rewriteHtmlImages(html, localize)).html);
+export const onRequest = htmlResponse(
+  async (html) => (await rewriteHtmlImages(html, localize)).html,
+);

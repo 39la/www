@@ -2,6 +2,7 @@ import { createReadStream, existsSync } from "node:fs";
 import path from "node:path";
 import { oxContentCustomHost } from "@ox-content/vite-plugin";
 import { defineConfig, type Plugin } from "vite";
+import { rotateOutDir } from "./src/dist";
 
 const MEDIA_MIME: Record<string, string> = {
   avif: "image/avif",
@@ -54,25 +55,29 @@ const oxContent = {
   docs: false as const,
 };
 
-export default defineConfig({
-  appType: "mpa",
-  plugins: [
-    mediaServe,
-    oxContentCustomHost({
-      host: "./src/host.ts",
-      oxContent,
-      build: { transformHtml: false },
-      dev: {
-        routeDependencies: [{ path: "site.config.json", kind: "file" }],
-      },
-    }),
-  ],
-  build: {
-    outDir: "dist",
-    manifest: true,
-    rollupOptions: { input: "src/client.ts" },
-  },
-  server: {
-    fs: { strict: false },
-  },
+export default defineConfig(({ command }) => {
+  if (command === "build") rotateOutDir("dist");
+
+  return {
+    appType: "mpa",
+    plugins: [
+      mediaServe,
+      oxContentCustomHost({
+        host: "./src/host.ts",
+        oxContent,
+        build: { transformHtml: false },
+        dev: {
+          routeDependencies: [{ path: "site.config.json", kind: "file" }],
+        },
+      }),
+    ],
+    build: {
+      outDir: "dist",
+      manifest: true,
+      rollupOptions: { input: "src/client.ts" },
+    },
+    server: {
+      fs: { strict: false },
+    },
+  };
 });

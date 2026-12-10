@@ -1,4 +1,3 @@
-import type { Graph } from "schema-dts";
 import { buildJsonLd, oembedPath, sectionLabel } from "@saqula/app-core";
 import {
   pageInfo,
@@ -20,7 +19,7 @@ import { isPublished } from "./visibility";
 
 export interface PageDescriptor {
   metadata: PageMetadata;
-  jsonLd?: Graph;
+  jsonLd?: Record<string, unknown>;
   discordEmbed?: DiscordComponentEmbed;
   dates?: { created?: string; updated?: string };
 }
@@ -29,7 +28,7 @@ function jsonLdOf(
   metadata: PageMetadata,
   info: ReturnType<typeof pageInfo>,
   section: string | undefined,
-): Graph {
+): Record<string, unknown> {
   const openGraph = metadata.openGraph;
 
   return buildJsonLd(
@@ -45,7 +44,7 @@ function jsonLdOf(
       updated: info.dates.updated,
     },
     siteInfo,
-  ) as unknown as Graph;
+  );
 }
 
 export async function articleDescriptor(entry: ContentPageEntry): Promise<PageDescriptor> {
@@ -126,7 +125,7 @@ export function indexDescriptor(options: IndexDescriptorOptions = {}): PageDescr
         kind: "website",
       },
       siteInfo,
-    ) as unknown as Graph,
+    ),
   };
 }
 

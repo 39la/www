@@ -2,14 +2,7 @@ import { getCollection } from "astro:content";
 import { collectCosenseUrlBlocks } from "@saqula/cosense";
 import { createCatalog, type Page } from "@saqula/app-core";
 import type { Visibility } from "@saqula/visibility";
-import {
-  isCosensePage,
-  isLinkPage,
-  pageInfo,
-  pageOf,
-  type LinkPageEntry,
-  type PageEntry,
-} from "./page-info";
+import { isCosensePage, pageInfo, pageOf, type LinkPageEntry, type PageEntry } from "./page-info";
 
 export type { ContentPageEntry, LinkPageEntry, PageEntry } from "./page-info";
 export {
@@ -48,9 +41,29 @@ export function entryFor(page: Page): PageEntry {
   return entry;
 }
 
+const catalogProfile = { calls: 0, ms: 0 };
+
+if (process.env.OX_PROFILE === "1") {
+  process.once("exit", () => {
+    console.log(
+      `[profile:catalog] calls=${catalogProfile.calls} total=${catalogProfile.ms.toFixed(0)}ms`,
+    );
+  });
+}
+
+let catalogCache:
+  | { entries: PageEntry[]; catalog: Awaited<ReturnType<typeof createCatalog>> }
+  | undefined;
+
 export async function getPageCatalog() {
+  const started = performance.now();
   const entries = await getPages();
-  return createCatalog(entries.map(pageOf));
+  const cached = catalogCache;
+  const catalog = cached?.entries === entries ? cached.catalog : createCatalog(entries.map(pageOf));
+  catalogCache = { entries, catalog };
+  catalogProfile.calls += 1;
+  catalogProfile.ms += performance.now() - started;
+  return catalog;
 }
 
 function filterPages(keep: (visibility: Visibility, page: Page) => boolean): Promise<PageEntry[]> {

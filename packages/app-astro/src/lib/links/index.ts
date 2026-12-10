@@ -29,9 +29,5 @@ export {
  * 取得に失敗してもページは描けるので、エラーは握りつぶす。
  */
 export async function prefetchLinks(urls: readonly string[], siteUrl: string): Promise<void> {
-  await Promise.all(
-    urls.map((url) =>
-      resolveLink(url, siteUrl).catch(() => undefined),
-    ),
-  );
+  await Promise.all(urls.map((url) => resolveLink(url, siteUrl).catch(() => undefined)));
 }

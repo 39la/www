@@ -52,7 +52,9 @@ type RenderContext = {
 };
 
 const ENABLE_OG = process.env.OX_OG !== "off";
+const titleCollator = new Intl.Collator("ja");
 const PROFILE = process.env.OX_PROFILE === "1";
+const hostStarted = performance.now();
 const profile = {
   load: 0,
   graph: 0,
@@ -63,10 +65,15 @@ const profile = {
   mdx: 0,
   template: 0,
   count: 0,
+  firstRender: 0,
+  lastRender: 0,
 };
 
 if (PROFILE) {
   process.once("beforeExit", () => {
+    console.log(
+      `[profile:timeline] hostStart→firstRender=${(profile.firstRender - hostStarted).toFixed(0)}ms first→last=${(profile.lastRender - profile.firstRender).toFixed(0)}ms last→exit=${(performance.now() - profile.lastRender).toFixed(0)}ms`,
+    );
     console.log(
       `[profile] load=${profile.load.toFixed(0)}ms graph=${profile.graph.toFixed(0)}ms render=${profile.render.toFixed(0)}ms cosense=${profile.cosense.toFixed(0)}ms markdown=${profile.markdown.toFixed(0)}ms mdx=${profile.mdx.toFixed(0)}ms template=${profile.template.toFixed(0)}ms media=${profile.media.toFixed(0)}ms count=${profile.count}`,
     );
@@ -319,16 +326,16 @@ export default {
     profile.graph = performance.now() - graphStart;
     const contentPages = buildPages.filter((page) => page.format !== "link");
     const listed = contentPages.filter((page) => page.visibility.build && page.visibility.index);
-    const sortedByTitle = [...listed].sort((a, b) => a.title.localeCompare(b.title, "ja"));
+    const sortedByTitle = [...listed].sort((a, b) => titleCollator.compare(a.title, b.title));
     const sortedByUpdated = [...listed].sort(
       (a, b) =>
         (Date.parse(b.updated ?? "") || 0) - (Date.parse(a.updated ?? "") || 0) ||
-        a.title.localeCompare(b.title, "ja"),
+        titleCollator.compare(a.title, b.title),
     );
     const sortedByCreated = [...listed].sort(
       (a, b) =>
         (Date.parse(a.created ?? "") || 0) - (Date.parse(b.created ?? "") || 0) ||
-        a.title.localeCompare(b.title, "ja"),
+        titleCollator.compare(a.title, b.title),
     );
 
     const pageRoutes = buildPages.map((page) => ({
@@ -443,6 +450,9 @@ export default {
         } finally {
           profile.render += performance.now() - renderStart;
           profile.count += 1;
+          const now = performance.now();
+          if (!profile.firstRender) profile.firstRender = now;
+          profile.lastRender = now;
         }
       },
     }));

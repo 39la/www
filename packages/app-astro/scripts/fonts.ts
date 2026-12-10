@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { SubsetFontOptions } from "subset-font";
@@ -41,7 +41,14 @@ export interface FamilyPlan {
   licenses: string[];
 }
 
-export interface Page {
+export interface ScannedFile {
+  absolutePath: string;
+  relativePath: string;
+  mtimeMs: number;
+  size: number;
+}
+
+interface Page {
   id: string;
   body: Set<number>;
   display: Set<number>;
@@ -54,7 +61,11 @@ export interface Group {
 
 type Face = { group: Group; file: string; weight: string };
 type FamilyState = { hash: string; faces: Face[] };
-type Manifest = { version: string; families: Record<string, FamilyState | undefined> };
+type Manifest = {
+  version: string;
+  content?: string;
+  families: Record<string, FamilyState | undefined>;
+};
 
 const CORE_RANGES: [number, number][] = [
   [0x20, 0x7e],
@@ -221,24 +232,50 @@ async function collectUiChars(): Promise<Set<number>> {
   return chars;
 }
 
-async function collect(): Promise<{ pages: Page[]; uiChars: Set<number>; files: number }> {
-  const pages: Page[] = [];
+async function scan(): Promise<{ files: ScannedFile[]; signature: string }> {
+  const files: ScannedFile[] = [];
 
   for (const source of getContent().sources) {
     const dir = resolveContentPath(source.dir);
     const found = await discoverSourceFiles(source, dir, undefined);
-    const contents = await readSourceFiles(found.files);
 
-    for (const [absolutePath, text] of contents) {
-      if (typeof text !== "string") continue;
-      const display = new Set<number>();
-      collectDisplayText(text, absolutePath, display);
-      pages.push({
-        id: path.relative(dir, absolutePath),
-        body: codepointsOf(text),
-        display,
+    for (const absolutePath of found.files) {
+      const info = await stat(absolutePath);
+      files.push({
+        absolutePath,
+        relativePath: path.relative(dir, absolutePath),
+        mtimeMs: info.mtimeMs,
+        size: info.size,
       });
     }
+  }
+
+  files.sort((a, b) => a.absolutePath.localeCompare(b.absolutePath));
+
+  return {
+    files,
+    signature: sha256(
+      files.map((file) => `${file.absolutePath}\0${file.mtimeMs}\0${file.size}`).join("\n"),
+    ).slice(0, 16),
+  };
+}
+
+async function collect(
+  files: ScannedFile[],
+): Promise<{ pages: Page[]; uiChars: Set<number>; files: number }> {
+  const pages: Page[] = [];
+  const contents = await readSourceFiles(files.map((file) => file.absolutePath));
+
+  for (const file of files) {
+    const text = contents.get(file.absolutePath);
+    if (typeof text !== "string") continue;
+    const display = new Set<number>();
+    collectDisplayText(text, file.absolutePath, display);
+    pages.push({
+      id: file.relativePath,
+      body: codepointsOf(text),
+      display,
+    });
   }
 
   pages.sort((a, b) => a.id.localeCompare(b.id));
@@ -400,7 +437,11 @@ async function readManifest(): Promise<Manifest> {
       if (isFamilyState(family)) families[key] = family;
     }
 
-    return { version: PIPELINE_VERSION, families };
+    return {
+      version: PIPELINE_VERSION,
+      ...(typeof value.content === "string" ? { content: value.content } : {}),
+      families,
+    };
   } catch {
     return { version: PIPELINE_VERSION, families: {} };
   }
@@ -492,8 +533,24 @@ async function removeStale(keep: Set<string>, licenses: Set<string>): Promise<vo
 export async function generate(check = false): Promise<boolean> {
   process.chdir(packageDir);
 
-  const { pages, uiChars, files } = await collect();
+  const scanned = await scan();
   const manifest = await readManifest();
+  const upToDate =
+    manifest.content === scanned.signature &&
+    existsSync(cssPath) &&
+    FAMILIES.every((plan) => {
+      const state = manifest.families[plan.key];
+      return Boolean(state && facesExist(state.faces));
+    });
+
+  if (check) {
+    console.log(upToDate ? "[fonts] 最新" : "[fonts] 生成物が古い");
+    return upToDate;
+  }
+
+  if (upToDate) return true;
+
+  const { pages, uiChars, files } = await collect(scanned.files);
   const outputs: { plan: FamilyPlan; faces: Face[] }[] = [];
   const states: Record<string, FamilyState> = {};
   let stale = !existsSync(cssPath);
@@ -551,7 +608,7 @@ export async function generate(check = false): Promise<boolean> {
   await mkdir(publicDir, { recursive: true });
   await removeStale(keep, licenses);
   await writeFile(cssPath, renderCss(outputs));
-  await writeManifest({ version: PIPELINE_VERSION, families: states });
+  await writeManifest({ version: PIPELINE_VERSION, content: scanned.signature, families: states });
 
   const summary = outputs.map(({ plan, faces }) => `${plan.key}:${faces.length}`).join(" ");
   console.log(`[fonts] ${files} ページ ${summary}`);

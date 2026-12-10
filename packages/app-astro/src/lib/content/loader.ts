@@ -12,20 +12,43 @@ const FORMAT_OF: Record<LoaderFormat, Page["format"][]> = {
   link: ["link"],
 };
 
-let snapshot: { root: string; pages: Promise<Page[]> } | undefined;
+interface Snapshot {
+  root: string;
+  promise: Promise<Page[]>;
+  pages?: Page[];
+}
 
-function loadSnapshot(root: string): Promise<Page[]> {
-  if (snapshot?.root === root) return snapshot.pages;
+const SNAPSHOT = Symbol.for("@saqula/app-astro:content");
+type SnapshotStore = Map<string, Snapshot>;
 
-  const pages = loadPages(root).then((result) => {
+function snapshotStore(): SnapshotStore {
+  const global = globalThis as typeof globalThis & { [SNAPSHOT]?: SnapshotStore };
+  return (global[SNAPSHOT] ??= new Map());
+}
+
+export function loadAllPages(root: string): Promise<Page[]> {
+  const store = snapshotStore();
+  const known = store.get(root);
+  if (known) return known.promise;
+
+  const snapshot: Snapshot = { root, promise: Promise.resolve([]) };
+  snapshot.promise = loadPages(root).then((result) => {
     for (const error of result.errors) {
       console.error(`[content] ${error.filePath}: ${error.message}`);
     }
+    snapshot.pages = result.pages;
     return result.pages;
   });
 
-  snapshot = { root, pages };
-  return pages;
+  store.set(root, snapshot);
+  return snapshot.promise;
+}
+
+export function loadedPages(): Page[] | undefined {
+  for (const snapshot of snapshotStore().values()) {
+    if (snapshot.pages) return snapshot.pages;
+  }
+  return undefined;
 }
 
 export function createContentLoader(format: LoaderFormat): Loader {
@@ -35,7 +58,7 @@ export function createContentLoader(format: LoaderFormat): Loader {
     name: `${format}-content-loader`,
     load: async ({ config, store, watcher }) => {
       const root = fileURLToPath(config.root);
-      const entries = (await loadSnapshot(root)).filter((page) => wanted.has(page.format));
+      const entries = (await loadAllPages(root)).filter((page) => wanted.has(page.format));
       const ids = new Set<string>();
 
       for (const page of entries) {
@@ -44,10 +67,9 @@ export function createContentLoader(format: LoaderFormat): Loader {
         store.set({
           id,
           data: { page },
-          body: page.body,
           filePath: path.relative(root, page.filePath).split(path.sep).join("/"),
           digest: createHash("sha1").update(`${page.path}\n${page.body}`).digest("hex"),
-          ...(format === "markdown" ? { deferredRender: true } : {}),
+          ...(format === "markdown" ? { body: page.body, deferredRender: true } : {}),
         });
       }
 

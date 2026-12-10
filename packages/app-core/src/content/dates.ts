@@ -224,6 +224,20 @@ function warnOnce(repo: string, error: unknown): void {
 }
 
 /** ファイルの日付。明示された `created` / `updated` を優先し、無い方だけ git で補う。 */
+export async function primePageDates(sources: readonly DateSource[]): Promise<void> {
+  const pending = new Map<string, Promise<PageDates | undefined>>();
+
+  for (const source of sources) {
+    if (explicitDate(source.created) && explicitDate(source.updated)) continue;
+
+    const absolute = path.resolve(source.filePath);
+    if (statDates.has(absolute) || pending.has(absolute)) continue;
+    pending.set(absolute, filePathDates(absolute));
+  }
+
+  await Promise.all(pending.values());
+}
+
 export async function pageDates(source: DateSource): Promise<PageDates> {
   const explicitCreated = explicitDate(source.created);
   const explicitUpdated = explicitDate(source.updated);

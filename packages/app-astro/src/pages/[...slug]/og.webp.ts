@@ -5,6 +5,8 @@ import { getOutDir } from "../../lib/site/config";
 import { ensureOgImage, OG_IMAGE, writeOgImages } from "../../lib/og";
 import { getPublishedPages, pageInfo, type PageEntry } from "../../lib/content/pages";
 
+const ENABLE_OG = process.env.OX_OG !== "off";
+
 let batch: Promise<void> | undefined;
 
 async function ensureOgImages(pages: readonly PageEntry[]): Promise<void> {
@@ -25,7 +27,7 @@ export const getStaticPaths = (async () => {
   // 本番ビルドでは1ページ1ルートを作らず、ここで一括生成して
   // 各ページのディレクトリに直接書き出す。dev はオンデマンドに描画する。
   if (import.meta.env.PROD) {
-    await ensureOgImages(pages);
+    if (ENABLE_OG) await ensureOgImages(pages);
     return [];
   }
 

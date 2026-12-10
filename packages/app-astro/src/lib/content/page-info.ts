@@ -9,8 +9,20 @@ export type LinkPageEntry = CollectionEntry<"links">;
 export type ContentPageEntry = MarkdownPageEntry | CosensePageEntry;
 export type PageEntry = ContentPageEntry | LinkPageEntry;
 
+function isPage(value: unknown): value is Page {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "path" in value &&
+    "title" in value &&
+    "body" in value
+  );
+}
+
 export function pageOf(entry: PageEntry): Page {
-  return entry.data.page as Page;
+  const page: unknown = entry.data.page;
+  if (!isPage(page)) throw new Error("ページのデータが壊れています");
+  return page;
 }
 
 export function isCosensePage(entry: PageEntry): entry is CosensePageEntry {

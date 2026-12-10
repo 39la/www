@@ -1,10 +1,16 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { cp, mkdir, readFile, readdir, rm } from "node:fs/promises";
+import { readFileSync, readdirSync } from "node:fs";
+import { mkdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { configureLinkCards } from "@saqula/link-cards";
-import { configureMedia, flushMediaMetadata, mediaProfile, rewriteHtmlImages } from "@saqula/media";
+import {
+  configureMedia,
+  flushMediaMetadata,
+  mediaProfile,
+  rewriteHtmlImages,
+  syncMediaFiles,
+} from "@saqula/media";
 import { createOg, type OgRenderer } from "@saqula/og";
 import { generateOgImages, resolveOgImageOptions } from "@ox-content/vite-plugin";
 import sharp from "sharp";
@@ -17,17 +23,7 @@ const used = new Set<string>();
 let registered = false;
 
 async function copyUsed(): Promise<void> {
-  const source = path.resolve(".cache/media");
-  const target = path.resolve("dist/media");
-  if (!existsSync(source)) return;
-
-  await cp(source, target, { recursive: true });
-  const names = new Set([...used].map((pathname) => path.basename(pathname)));
-  await Promise.all(
-    (await readdir(target))
-      .filter((name) => !names.has(name))
-      .map((name) => rm(path.join(target, name), { force: true })),
-  );
+  await syncMediaFiles(path.resolve("dist/media"), used);
 }
 
 export async function rewriteMedia(html: string): Promise<string> {

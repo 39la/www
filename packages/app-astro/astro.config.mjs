@@ -14,20 +14,37 @@ import { visibilityMdastPlugin } from "@saqula/visibility/plugin";
 import { satteriDialects, satteriDialectsHast } from "@saqula/dialects";
 import { linkHandlingPlugins } from "./src/lib/links/markdown.ts";
 import { staticJsxAnchorsPlugin } from "./src/lib/links/markdown.ts";
-import { createCatalog, isTypedRef, loadPages } from "@saqula/app-core";
+import { createCatalog, isTypedRef } from "@saqula/app-core";
+import { loadedPages } from "./src/lib/content/loader.ts";
 import { createContentImageIndex } from "./src/lib/content/images.ts";
 import { softBreakMdastPlugin } from "./src/lib/markdown/softbreak.ts";
 import { codeBlockA11yPlugin } from "./src/lib/markdown/code-blocks.ts";
+import { rotateOutDir } from "./src/lib/dist.ts";
+import path from "node:path";
 
 const projectRoot = fileURLToPath(new URL(".", import.meta.url));
 
-const catalog = createCatalog((await loadPages(projectRoot)).pages);
+let catalog = createCatalog([]);
+/** @type {import("@saqula/app-core").Page[] | undefined} */
+let catalogPages;
+
+const getCatalog = () => {
+  const pages = loadedPages();
+  if (!pages) throw new Error("content is not loaded");
+  if (catalogPages !== pages) {
+    catalog = createCatalog(pages);
+    catalogPages = pages;
+  }
+  return catalog;
+};
 const images = await createContentImageIndex();
 
 // dev では非表示区間を「削除」ではなく「属性付きで残す」。切り替え UI が
 // CSS で出し分けるため。ビルドでは必ず削除する。
 // NODE_ENV は Astro CLI が設定するが、外部で固定されていても dev を優先する。
 const dev = process.env.NODE_ENV === "development" || process.argv.includes("dev");
+
+if (process.argv.includes("build")) rotateOutDir(path.resolve(projectRoot, getOutDir()));
 
 const site = getSite();
 const previewUrl =
@@ -83,7 +100,7 @@ export default defineConfig({
               if (attachment) return { href: attachment, kind: "attachment" };
 
               if (isTypedRef(target)) return undefined;
-              const resolution = catalog.resolve(target, "wiki");
+              const resolution = getCatalog().resolve(target, "wiki");
               if (!resolution || resolution.kind === "missing") return { missing: true };
               if (resolution.kind === "text") return { text: true };
               return { href: resolution.page.path, kind: "note" };

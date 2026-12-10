@@ -11,6 +11,7 @@ export {
   type ImageMime,
   type ImageType,
 } from "./store";
+export { syncMediaFiles } from "./export";
 export {
   flushMediaMetadata,
   mediaProfile,

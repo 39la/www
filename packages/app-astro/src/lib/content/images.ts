@@ -1,7 +1,4 @@
-import {
-  createContentImageIndex as createIndex,
-  createIgnoreRules,
-} from "@saqula/app-core";
+import { createContentImageIndex as createIndex, createIgnoreRules } from "@saqula/app-core";
 import { getContent, resolveContentPath } from "../site/config";
 
 let pending: ReturnType<typeof createIndex> | undefined;
@@ -13,11 +10,7 @@ async function buildIndex() {
   for (const source of content.sources) {
     rules.set(
       source.name,
-      await createIgnoreRules(
-        resolveContentPath(source.dir),
-        source.ignoreFiles,
-        source.ignore,
-      ),
+      await createIgnoreRules(resolveContentPath(source.dir), source.ignoreFiles, source.ignore),
     );
   }
 

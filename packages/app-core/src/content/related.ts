@@ -17,6 +17,8 @@ export interface RelatedLinks {
 
 const EMPTY: RelatedLinks = { outgoing: [], incoming: [], twoHop: [] };
 
+const titleCollator = new Intl.Collator("ja");
+
 function stemOf(page: Page): string | undefined {
   return page.relativePath
     .split("/")
@@ -104,7 +106,7 @@ export function buildRelatedGraph(pages: readonly Page[]): PageGraph<Page> {
   const collectTime = performance.now() - collectStart;
   const graphStart = performance.now();
   const graph = buildPageGraph(inputs, {
-    compare: (a, b) => a.title.localeCompare(b.title, "ja"),
+    compare: (a, b) => titleCollator.compare(a.title, b.title),
   });
   if (process.env.OX_PROFILE === "1") {
     console.log(

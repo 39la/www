@@ -38,8 +38,10 @@ function escapeMarkdownText(value: string): string {
     .replace(/\r?\n/g, " ");
 }
 
+const titleCollator = new Intl.Collator("ja");
+
 function sortByTitle(pages: readonly Page[]): Page[] {
-  return [...pages].sort((a, b) => a.title.localeCompare(b.title, "ja"));
+  return [...pages].sort((a, b) => titleCollator.compare(a.title, b.title));
 }
 
 function published(pages: readonly Page[]): Page[] {
