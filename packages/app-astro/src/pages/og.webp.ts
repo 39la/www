@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { image } from "../lib/http/response";
+import { image } from "../lib/http";
 import { ensureSiteOgImage, OG_IMAGE } from "../lib/og";
 
 export const prerender = true;

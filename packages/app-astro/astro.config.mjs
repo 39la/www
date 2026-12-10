@@ -3,11 +3,10 @@ import { fileURLToPath } from "node:url";
 import mdx from "@astrojs/mdx";
 import { defineConfig } from "astro/config";
 import { searchForWorkspaceRoot } from "vite";
-import { contentSourceDirs, getContent, getOutDir, getSite } from "./src/lib/site/config.ts";
-import { clientScripts } from "./src/lib/client/integration.ts";
-import { devPreview } from "./src/lib/dev/preview/integration.ts";
-import { media } from "./src/lib/media/index.ts";
-import { staticHeaders } from "./src/lib/http/integration.ts";
+import { contentSourceDirs, getContent, getOutDir, getSite } from "./src/lib/config.ts";
+import { clientScripts } from "./src/lib/client.ts";
+import { media } from "./src/lib/media.ts";
+import { staticHeaders } from "./src/lib/http.ts";
 import { satteri } from "@astrojs/markdown-satteri";
 import { visibilityMdastPlugin } from "@saqula/visibility/plugin";
 import { satteriDialects, satteriDialectsHast } from "@saqula/dialects";
@@ -33,11 +32,6 @@ const getCatalog = () => {
   return catalog;
 };
 const images = await createContentImageIndex();
-
-// dev では非表示区間を「削除」ではなく「属性付きで残す」。切り替え UI が
-// CSS で出し分けるため。ビルドでは必ず削除する。
-// NODE_ENV は Astro CLI が設定するが、外部で固定されていても dev を優先する。
-const dev = process.env.NODE_ENV === "development" || process.argv.includes("dev");
 
 if (process.argv.includes("build")) rotateOutDir(path.resolve(projectRoot, getOutDir()));
 
@@ -66,7 +60,7 @@ export default defineConfig({
     concurrency: 8,
   },
 
-  integrations: [mdx(), devPreview(), media(), clientScripts(), staticHeaders()],
+  integrations: [mdx(), media(), clientScripts(), staticHeaders()],
 
   markdown: {
     // Sätteri は Astro 7 の既定プロセッサ。mdast plugin を差し込むために
@@ -82,7 +76,7 @@ export default defineConfig({
         gfm: { footnotes: { label: "脚注", backLabel: "参照{reference}に戻る" } },
       },
       mdastPlugins: [
-        visibilityMdastPlugin({ markers: getContent().visibility.markers, markHidden: dev }),
+        visibilityMdastPlugin({ markers: getContent().visibility.markers }),
         staticJsxAnchorsPlugin(),
         satteriDialects({
           // `^[...]` のインライン脚注（Obsidian / Zenn）。

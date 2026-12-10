@@ -2,12 +2,11 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { APIRoute, AstroIntegration } from "astro";
+import type { APIRoute, AstroIntegration, MiddlewareHandler } from "astro";
 import { createLocalizeImage } from "@saqula/app-core";
 import { MEDIA_ROOT, rewriteHtmlImages, syncMediaFiles } from "@saqula/media";
-import { htmlResponse } from "../html";
-import { respond } from "../http/response";
-import { contentSourceDirs } from "../site/config";
+import { respond } from "./http";
+import { contentSourceDirs } from "./config";
 
 const localize = createLocalizeImage(contentSourceDirs);
 
@@ -33,12 +32,12 @@ export function media(): AstroIntegration {
 
         addMiddleware({
           order: "pre",
-          entrypoint: new URL("./index.ts", import.meta.url),
+          entrypoint: new URL("./media.ts", import.meta.url),
         });
 
         injectRoute({
           pattern: "/media/[...path]",
-          entrypoint: new URL("./index.ts", import.meta.url),
+          entrypoint: new URL("./media.ts", import.meta.url),
         });
       },
 
@@ -116,6 +115,26 @@ function notFound(): Response {
     status: 404,
     headers: { "Cross-Origin-Resource-Policy": "cross-origin" },
   });
+}
+
+function htmlResponse(transform: (html: string) => string | Promise<string>): MiddlewareHandler {
+  return async (_context, next) => {
+    const response = await next();
+    const contentType = response.headers.get("content-type") ?? "";
+
+    if (!contentType.includes("text/html") || !response.body) return response;
+
+    const html = await transform(await response.text());
+
+    const headers = new Headers(response.headers);
+    headers.delete("content-length");
+
+    return new Response(html, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  };
 }
 
 export const onRequest = htmlResponse(

@@ -6,7 +6,7 @@ import type { SubsetFontOptions } from "subset-font";
 import { glob } from "tinyglobby";
 import { fontFaceRule, subsetWoff2, writeWoff2 } from "./lib/font-face";
 import { discoverSourceFiles, readSourceFiles, writeFileAtomic } from "@saqula/app-core";
-import { getContent, getSite, resolveContentPath } from "../src/lib/site/config";
+import { getContent, getSite, resolveContentPath } from "../src/lib/config";
 
 const packageDir = fileURLToPath(new URL("..", import.meta.url));
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));

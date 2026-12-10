@@ -8,7 +8,7 @@ import {
   loadPages,
   type Page,
 } from "@saqula/app-core";
-import { getContent, resolveContentPath } from "./site/config";
+import { getContent, resolveContentPath } from "./config";
 
 type LoaderFormat = "markdown" | "cosense" | "link";
 

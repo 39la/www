@@ -1,5 +1,5 @@
 import type { AstroIntegration } from "astro";
-import { getClient, type ClientSettings } from "../site/config";
+import { getClient, type ClientSettings } from "./config";
 
 /**
  * `client` 設定に応じて、有効な機能のスクリプトだけをページに注入する。

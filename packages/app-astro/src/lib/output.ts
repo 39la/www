@@ -4,7 +4,7 @@ import { stringify as stringifyYaml } from "yaml";
 import { feedContentType, renderFeeds, rawContentType, type FeedKind } from "@saqula/app-core";
 import { splitFrontmatter } from "@saqula/content";
 import { getPublishedPages, pageInfo, pageOf, pageRedactedBody, type PageEntry } from "./pages";
-import { respond } from "./http/response";
+import { respond } from "./http";
 import { siteInfo, SITE_LANGUAGE } from "./site";
 
 export function feedEndpoint(kind: FeedKind): APIRoute {

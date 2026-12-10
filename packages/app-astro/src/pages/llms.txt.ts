@@ -1,7 +1,7 @@
 import type { APIRoute } from "astro";
 import { renderLlms } from "@saqula/app-core";
 import { getPublishedPages, pageOf } from "../lib/pages";
-import { text } from "../lib/http/response";
+import { text } from "../lib/http";
 import { siteInfo } from "../lib/site";
 
 export const GET: APIRoute = async () =>

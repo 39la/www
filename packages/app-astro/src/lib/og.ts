@@ -2,10 +2,10 @@ import { mkdir, readdir, readFile, rm, stat, unlink, writeFile } from "node:fs/p
 import path from "node:path";
 import { trimSlashes } from "@saqula/content";
 import { writeFileAtomic } from "@saqula/app-core";
-import { isLinkPage, pageInfo, type PageEntry } from "../pages";
-import { ogHtml, ogNameForHtml, renderOgMarkup, siteOgHtml, OG_IMAGE } from "./render";
+import { isLinkPage, pageInfo, type PageEntry } from "./pages";
+import { ogHtml, ogNameForHtml, renderOgMarkup, siteOgHtml, OG_IMAGE } from "./og-render";
 
-export { OG_IMAGE } from "./render";
+export { OG_IMAGE } from "./og-render";
 
 const CACHE_ROOT = path.join(process.cwd(), ".cache", "og");
 const pending = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();

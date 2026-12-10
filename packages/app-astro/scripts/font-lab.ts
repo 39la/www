@@ -13,7 +13,6 @@
  *   IBM/plex @ibm/plex-mono@2.5.0
  *
  * 生成物は .cache/font-lab に置く（git 管理外）。
- * dev では lib/dev/preview/font-lab.ts が /font-lab/* として配信する。
  * 実行: cd packages/app && bun run fonts:lab
  */
 import { existsSync } from "node:fs";

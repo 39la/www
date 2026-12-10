@@ -6,8 +6,8 @@ import path from "node:path";
 import { Renderer } from "@takumi-rs/core";
 import { escapeHtml } from "@cosense-toolbox/parser/html";
 import { render, setGlyphCacheMaxBytes } from "takumi-js";
-import { pageInfo, type PageEntry } from "../pages";
-import { SITE_HOST, SITE_LANGUAGE, SITE_NAME } from "../site";
+import { pageInfo, type PageEntry } from "./pages";
+import { SITE_HOST, SITE_LANGUAGE, SITE_NAME } from "./site";
 
 /**
  * 配信する OG 画像の形式。

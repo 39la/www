@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { APIRoute, GetStaticPaths } from "astro";
-import { image } from "../../lib/http/response";
-import { getOutDir } from "../../lib/site/config";
+import { image } from "../../lib/http";
+import { getOutDir } from "../../lib/config";
 import { ensureOgImage, OG_IMAGE, writeOgImages } from "../../lib/og";
 import { getPublishedPages, pageInfo, type PageEntry } from "../../lib/pages";
 

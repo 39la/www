@@ -15,7 +15,20 @@ import {
 export type { ClientSettings } from "./config-schema";
 
 const CONFIG_FILE = "site.config.json";
-const CONFIG_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+
+function findConfigRoot(start: string): string {
+  let current = start;
+
+  for (;;) {
+    if (existsSync(path.join(current, CONFIG_FILE))) return current;
+
+    const parent = path.dirname(current);
+    if (parent === current) return process.cwd();
+    current = parent;
+  }
+}
+
+const CONFIG_ROOT = findConfigRoot(fileURLToPath(new URL(".", import.meta.url)));
 
 let cached: { data: SiteConfigFile; dir: string } | undefined;
 let contentCache: ContentSettings | undefined;
@@ -95,7 +108,7 @@ function loadConfig(): { data: SiteConfigFile; dir: string } {
         ? `WWW_CONFIG が指す設定ファイルが見つかりません: ${requested}`
         : [
             `${CONFIG_FILE} が見つかりません。`,
-            `  - ${CONFIG_FILE} を packages/app 直下に置く`,
+            `  - ${CONFIG_FILE} を packages/app-astro 直下に置く`,
             `  - または WWW_CONFIG=/path/to/${CONFIG_FILE} を指定する`,
             "site.config.example.json をコピーして始められます。",
           ].join("\n"),

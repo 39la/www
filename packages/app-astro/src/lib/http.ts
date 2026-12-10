@@ -1,12 +1,6 @@
-import { SECURITY_HEADERS } from "@saqula/app-core";
-
-export type JsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | JsonValue[]
-  | { [key: string]: JsonValue };
+import { writeFile } from "node:fs/promises";
+import type { AstroIntegration } from "astro";
+import { renderHeadersFile, SECURITY_HEADERS } from "@saqula/app-core";
 
 function mergeHeaders(base: HeadersInit, extra: HeadersInit): Headers {
   const headers = new Headers(base);
@@ -54,4 +48,16 @@ export function image(
   return respond(bytes, {
     headers: mergeHeaders({ "Content-Type": type }, headers),
   });
+}
+
+export function staticHeaders(): AstroIntegration {
+  return {
+    name: "static-headers",
+    hooks: {
+      "astro:build:done": async ({ dir, logger }) => {
+        await writeFile(new URL("./_headers", dir), renderHeadersFile());
+        logger.info("_headers を生成しました");
+      },
+    },
+  };
 }

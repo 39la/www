@@ -2,7 +2,7 @@ import type { APIRoute, GetStaticPaths } from "astro";
 import { pageOembed } from "@saqula/app-core";
 import { trimSlashes } from "@saqula/content";
 import { getPublishedPages, pageInfo, pageOf, type PageEntry } from "../../lib/pages";
-import { json } from "../../lib/http/response";
+import { json } from "../../lib/http";
 import { siteInfo } from "../../lib/site";
 
 export const getStaticPaths = (async () => {
