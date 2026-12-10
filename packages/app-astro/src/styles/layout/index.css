@@ -1,0 +1,72 @@
+@layer components {
+  main.index {
+    --card-grid-columns: repeat(auto-fill, minmax(172px, 1fr));
+    padding-block-start: 0;
+
+    @media (max-width: 44rem) {
+      --card-summary-lines: 3;
+    }
+
+    & > nav {
+      margin-block: var(--space-3);
+      font-family: var(--font-sans);
+      font-size: var(--font-size-xs);
+
+      &:has(+ .index-status:not([hidden])) {
+        margin-block-end: var(--space-1);
+      }
+
+      ul {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-1);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      a {
+        display: block;
+        padding: 0.35em 0.9em;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        color: var(--primary);
+        text-decoration: none;
+        transition:
+          background-color var(--duration) var(--ease),
+          color var(--duration) var(--ease);
+
+        &:hover {
+          background: var(--primary-soft);
+        }
+
+        &[aria-current="page"] {
+          border-color: var(--primary);
+          background: var(--primary);
+          color: var(--on-primary);
+        }
+      }
+    }
+
+    & > .index-status {
+      margin-block: 0 var(--space-2);
+      color: var(--muted);
+      font-family: var(--font-sans);
+      font-size: var(--font-size-xs);
+      font-variant-numeric: tabular-nums;
+    }
+
+    & > .card-grid > li:nth-child(n + 13) {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 10rem;
+
+      @media (max-width: 44rem) {
+        contain-intrinsic-size: auto 8rem;
+      }
+    }
+  }
+
+  html[data-index-order="random"] main.index > ul {
+    visibility: hidden;
+  }
+}

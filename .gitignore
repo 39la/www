@@ -4,6 +4,10 @@ packages/app/public/font-lab/
 !packages/app/public/fonts/OFL.txt
 !packages/app/public/fonts/OFL-MPLUS1.txt
 packages/app/src/styles/fonts.generated.css
+packages/app-astro/public/fonts/*
+!packages/app-astro/public/fonts/OFL.txt
+!packages/app-astro/public/fonts/OFL-MPLUS1.txt
+packages/app-astro/src/styles/fonts.generated.css
 packages/*/dist/
 dist/
 .tmp/

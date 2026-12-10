@@ -1,0 +1,18 @@
+---
+import IndexLayout from "../layouts/IndexLayout.astro";
+import { getListedPages } from "../lib/content/pages";
+import { shuffle } from "../lib/shuffle";
+import { indexDescriptor } from "../lib/site/page-descriptor";
+
+// JS が無いときもランダムに見えるよう、ビルド時にも並べ替えておく。
+// 訪問ごとの並べ替えはクライアントで行う。
+const pages = shuffle([...(await getListedPages())]);
+const descriptor = indexDescriptor({
+  path: "/random/",
+  title: "ランダム順",
+  description: "ページをランダムに並べた一覧。",
+  noindex: true,
+});
+---
+
+<IndexLayout descriptor={descriptor} pages={pages} order="random" />

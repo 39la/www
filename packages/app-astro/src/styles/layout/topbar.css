@@ -1,0 +1,97 @@
+/* トップバーの中身。ブランドと検索。 */
+@layer components {
+  :root {
+    --z-topbar: 30;
+  }
+
+  body > header {
+    --control-border: 0;
+    --control-bg: var(--on-primary);
+    --control-color: var(--primary);
+    --control-muted-color: var(--primary-muted);
+    --control-focus-bg: var(--on-primary);
+    --control-hover-bg: var(--on-primary);
+    --control-hover-border: 0;
+
+    & > a {
+      color: var(--on-primary);
+      font-family: var(--font-sans);
+      font-weight: var(--font-weight-bold);
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    & > search {
+      margin-inline-start: auto;
+
+      @media (max-width: 44rem) {
+        flex: 1 1 100%;
+      }
+    }
+
+    & form {
+      display: flex;
+      font-family: var(--font-sans);
+      align-items: center;
+      gap: var(--space-1);
+      padding: 0.15rem 0.2rem 0.15rem 0.7rem;
+      width: 100%;
+
+      &:hover {
+        border-color: var(--control-hover-border);
+        background-color: var(--control-hover-bg);
+      }
+
+      &:focus-within {
+        border-color: var(--primary);
+        background-color: var(--control-focus-bg);
+        outline: var(--focus-ring-width) solid var(--on-primary);
+        outline-offset: 2px;
+      }
+
+      & input {
+        width: clamp(9rem, 20vw, 16rem);
+        min-width: 0;
+        padding-block: 0.32rem;
+        border: 0;
+        background: transparent;
+        color: inherit;
+
+        &:focus {
+          outline: none;
+        }
+
+        &::placeholder {
+          color: var(--control-muted-color);
+          opacity: 1;
+        }
+
+        @media (max-width: 44rem) {
+          width: 100%;
+        }
+      }
+
+      & button {
+        display: grid;
+        width: 1.9rem;
+        height: 1.9rem;
+        place-items: center;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: var(--control-muted-color);
+        cursor: pointer;
+
+        &:hover {
+          background: var(--primary);
+          color: var(--on-primary);
+        }
+      }
+
+      & svg {
+        width: 1.05rem;
+        height: 1.05rem;
+      }
+    }
+  }
+}

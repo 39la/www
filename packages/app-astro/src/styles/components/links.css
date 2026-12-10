@@ -1,0 +1,155 @@
+/* URL だけの段落・行から作るリンクカードと埋め込み、本文内のリンク状態。
+   カードは本文と同じ幅の横長ボックス、埋め込みはプロバイダのコンテンツ幅に合わせる。 */
+@layer components {
+  /* リンクカード用CSS */
+  .link-blocks {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .link-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 1px solid var(--box-border-color);
+    color: inherit;
+    text-decoration: none;
+
+    &:has(.link-card-image) {
+      grid-template-columns: minmax(0, 1fr) 7rem;
+      align-items: center;
+    }
+
+    @media (hover: hover) {
+      &:hover .link-card-image {
+        border-color: var(--box-hover-fg);
+      }
+    }
+  }
+
+  .link-card-body {
+    display: grid;
+    gap: 0.15rem;
+    min-width: 0;
+  }
+
+  .link-card-site {
+    --label-color: var(--box-text-muted-color, var(--muted));
+    --label-font: var(--font-mono);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &::after {
+      content: " ↗" / "";
+    }
+  }
+
+  .link-card-title {
+    --text-title-leading: normal;
+    color: var(--box-text-color, var(--ink));
+    transition: color var(--duration) var(--ease);
+  }
+
+  .link-card-description {
+    color: var(--box-text-muted-color, var(--muted));
+  }
+
+  .link-card-image {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    border: 1px solid var(--box-border-color);
+    object-fit: cover;
+    background: var(--box-bg);
+    transition: border-color var(--duration) var(--ease);
+  }
+
+  /* embed / iframe用 */
+  .embed {
+    max-width: 100%;
+    margin-inline: auto;
+
+    iframe {
+      display: block;
+      width: 100%;
+      height: var(--embed-height, auto);
+      aspect-ratio: var(--embed-ratio, auto);
+      border: 0;
+      background: transparent;
+    }
+
+    /* プロバイダ側のコンテンツ幅に合わせる。余白を白い箱で埋めない。 */
+    &[data-provider="x"] {
+      width: min(100%, 550px);
+    }
+
+    &[data-provider="instagram"] {
+      width: min(100%, 658px);
+    }
+
+    &[data-provider="speakerdeck"] {
+      width: min(100%, 710px);
+    }
+
+    &[data-provider="bandcamp"] {
+      width: min(100%, 700px);
+    }
+  }
+
+  article a[href^="http"]:not(.link-card, :has(> img, > picture)) {
+    font-family: var(--font-mono);
+  }
+
+  /* 外部リンクは別タブで開くので、本文中では矢印を添える。
+     リンクカードと、画像そのものを包むリンクは対象外。記号は読み上げない。
+     印刷時は base.css が URL を後ろに出すので、画面だけに限定する。 */
+  @media screen {
+    article a[target="_blank"]:not(.link-card, :has(> img, > picture)) {
+      &::after {
+        content: "↗" / "";
+        color: var(--muted);
+        font-family: var(--font-sans);
+        font-size: 80%;
+      }
+    }
+  }
+
+  @media print {
+    article a.link-card::after {
+      content: none;
+    }
+
+    figure.embed {
+      display: none;
+    }
+  }
+
+  /* 赤リンクは色だけに頼らず、休止時から点線下線を出す。 */
+  article a.is-missing {
+    color: var(--danger);
+    text-decoration: underline dotted;
+    text-decoration-color: currentColor;
+
+    &:hover {
+      text-decoration-style: solid;
+    }
+  }
+
+  @media (max-width: 36rem) {
+    .link-card:has(.link-card-image) {
+      grid-template-columns: minmax(0, 1fr) 5rem;
+    }
+  }
+
+  /* 狭い画面では画像を落として、タイトルと説明の幅を優先する。 */
+  @media (max-width: 30rem) {
+    .link-card:has(.link-card-image) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .link-card-image {
+      display: none;
+    }
+  }
+}

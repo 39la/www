@@ -1,0 +1,74 @@
+/* リンクプレビュー <div popover="manual"> */
+
+/*
+ * 画面の上にも下にも収まらない極端な高さのときだけ、左上へ逃がす。
+ * 通常は flip-block でリンクの上に出る。
+ */
+@position-try --preview-clamp {
+  top: var(--space-3);
+  left: var(--space-3);
+  margin-block-start: 0;
+}
+
+@layer components {
+  .link-preview {
+    width: min(22rem, calc(100% - var(--space-3) * 2));
+    padding: var(--space-3) calc(var(--space-3) + 1rem) var(--space-3) var(--space-3);
+    border: 1px solid var(--box-border-color);
+    background: var(--base);
+    color: var(--ink);
+    font-family: var(--font-serif);
+    font-size: var(--font-size-xs);
+    line-height: 1.5;
+    text-wrap: pretty;
+    pointer-events: auto;
+
+    @supports (top: anchor(bottom)) {
+      position: fixed;
+      position-anchor: --link-preview;
+      inset: auto;
+      top: anchor(bottom);
+      /* リンクの左端に合わせつつ、右端が画面からはみ出さないところまで寄せる。 */
+      left: clamp(var(--space-3), anchor(left), calc(100% - var(--space-3) - 22rem));
+      margin: 0;
+      margin-block-start: var(--space-2);
+      position-try-fallbacks: flip-block, --preview-clamp;
+    }
+
+    @supports not (top: anchor(bottom)) {
+      display: none;
+
+      &:popover-open {
+        display: none;
+      }
+    }
+
+    &::after {
+      content: "→" / "";
+      position: absolute;
+      inset-block-start: var(--space-3);
+      inset-inline-end: var(--space-3);
+      color: var(--box-border-color);
+      font-family: var(--font-mono);
+      font-size: var(--font-size-xs);
+      line-height: 1;
+    }
+  }
+
+  .is-preview-anchor {
+    anchor-name: --link-preview;
+  }
+
+  .link-preview-title {
+    --text-title-leading: 1.35;
+    display: block;
+    margin-block-start: var(--space-2);
+    color: var(--ink);
+  }
+
+  .link-preview-summary {
+    --lines: 3;
+    margin-block-start: 0.3em;
+    color: var(--muted);
+  }
+}

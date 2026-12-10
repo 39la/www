@@ -22,7 +22,9 @@
     "check:static": "vp check --continue-on-error",
     "check:types": "tsrs -p tsconfig.typecheck.json --noEmit --fast --runExternalCode",
     "build:packages": "vp run -F '@saqula/*' -F '!@saqula/app' build",
-    "cache:clear": "rm -rf packages/app/.cache/links packages/app/.cache/media packages/app/.cache/media-metadata.json packages/app/.cache/html"
+    "cache:clear": "rm -rf packages/app/.cache/links packages/app/.cache/media packages/app/.cache/media-metadata.json packages/app/.cache/html",
+    "dev:astro": "vp run -F @saqula/app-astro dev",
+    "build:astro": "vp run -F @saqula/app-astro build"
   },
   "devDependencies": {
     "@projectwallace/css-analyzer": "^10.1.0",

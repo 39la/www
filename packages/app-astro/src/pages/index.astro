@@ -1,0 +1,13 @@
+---
+import IndexLayout from "../layouts/IndexLayout.astro";
+import { getListedPages, sortPagesByUpdated } from "../lib/content/pages";
+import { indexDescriptor } from "../lib/site/page-descriptor";
+
+const pages = await sortPagesByUpdated(await getListedPages());
+---
+
+<IndexLayout
+  descriptor={indexDescriptor({ oembed: true, discordEmbed: true })}
+  pages={pages}
+  order="updated"
+/>

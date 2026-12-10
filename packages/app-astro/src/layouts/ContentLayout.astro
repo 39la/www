@@ -1,0 +1,62 @@
+---
+import Layout from "./Layout.astro";
+import LinkRelations from "../components/LinkRelations.astro";
+import PageDates from "../components/PageDates.astro";
+import PageSources from "../components/PageSources.astro";
+import TableOfContents from "../components/TableOfContents.astro";
+import type { MarkdownHeading } from "astro";
+import type { PageDates as PageDatesInfo } from "@saqula/app-core";
+import type { RelatedLinks } from "../lib/content/related";
+import type { PageDescriptor } from "../lib/site/page-descriptor";
+
+interface Props {
+  descriptor: PageDescriptor;
+  title: string;
+  titleFromBody?: boolean;
+  related?: RelatedLinks;
+  headings?: MarkdownHeading[];
+  dates?: PageDatesInfo;
+  sources?: string[];
+}
+
+const {
+  descriptor,
+  title,
+  titleFromBody = false,
+  related,
+  headings = [],
+  dates,
+  sources = [],
+} = Astro.props;
+
+const tocHeadings = headings.filter(
+  (heading) => (heading.depth === 2 || heading.depth === 3) && heading.slug !== "footnote-label",
+);
+const hasDates = Boolean(dates?.created || dates?.updated);
+const hasToc = tocHeadings.length > 0;
+const hasPageInfo = hasDates || sources.length > 0;
+const hasSide = hasToc || hasPageInfo;
+const sideLabel = hasToc ? (hasPageInfo ? "目次とページ情報" : "目次") : "ページ情報";
+---
+
+<Layout descriptor={descriptor}>
+  <main class="content" id="main">
+    <article>
+      {!titleFromBody && <h1>{title}</h1>}
+      <slot />
+    </article>
+    {related && <LinkRelations related={related} />}
+    {hasSide && (
+      <div class="page-side">
+        <button type="button" popovertarget="side-popover" aria-label={sideLabel}>
+          <span aria-hidden="true">🔖</span>
+        </button>
+        <div id="side-popover" popover>
+          {hasToc && <TableOfContents headings={tocHeadings} />}
+          {dates && <PageDates dates={dates} />}
+          <PageSources sources={sources} />
+        </div>
+      </div>
+    )}
+  </main>
+</Layout>

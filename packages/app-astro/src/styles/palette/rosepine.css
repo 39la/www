@@ -1,0 +1,53 @@
+/* Rose Pine。ライトは Dawn、ダークは Rose Pine。https://rosepinetheme.com/palette
+   color-scheme は base.css の :root が light dark を持っている。 */
+:root {
+  --rp-base: light-dark(#faf4ed, #191724);
+  --rp-surface: light-dark(#fffaf3, #1f1d2e);
+  --rp-overlay: light-dark(#f2e9e1, #26233a);
+  --rp-muted: light-dark(#9893a5, #6e6a86);
+  --rp-subtle: light-dark(#797593, #908caa);
+  --rp-text: light-dark(#575279, #e0def4);
+  --rp-love: light-dark(#b4637a, #eb6f92);
+  --rp-gold: light-dark(#ea9d34, #f6c177);
+  --rp-rose: light-dark(#d7827e, #ebbcba);
+  --rp-pine: light-dark(#286983, #31748f);
+  --rp-foam: light-dark(#56949f, #9ccfd8);
+  --rp-iris: light-dark(#907aa9, #c4a7e7);
+  --rp-highlight-low: light-dark(#f4ede8, #21202e);
+  --rp-highlight-med: light-dark(#dfdad9, #403d52);
+  --rp-highlight-high: light-dark(#cecacd, #524f67);
+}
+
+:root[data-palette="rosepine"] {
+  --base: var(--rp-base);
+  --surface: var(--rp-surface);
+  --surface-muted: var(--rp-overlay);
+  --ink: var(--rp-text);
+  /* Dawn の subtle は補助文には薄いので、text を混ぜて 4.5 近くまで上げる */
+  --muted: color-mix(in oklab, var(--rp-subtle) 62%, var(--rp-text));
+  --line: var(--rp-highlight-med);
+
+  --primary: light-dark(var(--rp-pine), var(--rp-rose));
+  --on-primary: light-dark(#ffffff, var(--rp-base));
+  --primary-soft: var(--rp-overlay);
+
+  --danger: var(--rp-love);
+  --link: light-dark(var(--rp-pine), var(--rp-rose));
+
+  --syntax-bg: var(--rp-overlay);
+  --syntax-text: var(--rp-text);
+  --syntax-comment: var(--rp-muted);
+  --syntax-keyword: light-dark(var(--rp-pine), var(--rp-foam));
+  --syntax-string: light-dark(var(--rp-love), var(--rp-gold));
+  --syntax-number: var(--rp-rose);
+  --syntax-function: light-dark(var(--rp-foam), var(--rp-iris));
+  --syntax-type: var(--rp-iris);
+  --syntax-variable: var(--rp-text);
+  --syntax-constant: var(--rp-love);
+  --syntax-punctuation: var(--rp-subtle);
+  --syntax-operator: light-dark(var(--rp-pine), var(--rp-foam));
+  --syntax-tag: var(--rp-love);
+  --syntax-attribute: var(--rp-gold);
+  --syntax-property: var(--rp-foam);
+  --syntax-meta: var(--rp-muted);
+}

@@ -1,0 +1,30 @@
+---
+import { feedPath } from "../lib/output/feed";
+import { absoluteUrl, SITE_LICENSE, SITE_ME, SITE_NAME } from "../lib/site";
+---
+
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" sizes="any" />
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+<link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+<link
+  rel="alternate"
+  type="application/rss+xml"
+  title={`${SITE_NAME} RSS`}
+  href={absoluteUrl(feedPath("rss"))}
+/>
+<link
+  rel="alternate"
+  type="application/atom+xml"
+  title={`${SITE_NAME} Atom`}
+  href={absoluteUrl(feedPath("atom"))}
+/>
+<link
+  rel="alternate"
+  type="application/feed+json"
+  title={`${SITE_NAME} JSON Feed`}
+  href={absoluteUrl(feedPath("json"))}
+/>
+{SITE_ME.map((href) => (
+  <link rel="me" href={href} />
+))}
+{SITE_LICENSE && <link rel="license" href={SITE_LICENSE} />}

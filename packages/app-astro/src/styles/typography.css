@@ -1,0 +1,9 @@
+:root {
+  --font-serif: "Shippori Mincho B1", var(--font-system-serif);
+  --font-sans: "M PLUS 1", var(--font-system-sans);
+}
+
+html:has(main.index) {
+  --font-serif: var(--font-system-serif);
+  --font-sans: var(--font-system-sans);
+}

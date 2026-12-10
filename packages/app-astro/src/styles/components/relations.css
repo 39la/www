@@ -1,0 +1,26 @@
+/* ページの関連ページ。カードグリッドの形は cards.css と共有する。
+   ここに残すのは、aside の配置・グリッドのサイズ・見出しセルの色だけ。 */
+@layer components {
+  aside {
+    display: grid;
+    gap: var(--space-4);
+    /* 画面外の関連ページは描画まで止める。unicode-range で分けた
+       フォントのうち、ここにしか出ない字の取得も一緒に遅れる。 */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 28rem;
+
+    /* 一覧より少し小さくする。グリッドの形自体は cards.css。 */
+    --card-grid-columns: repeat(auto-fill, minmax(148px, 1fr));
+  }
+
+  /* ページからのリンク／へのリンクの見出しは、向きが分かるように反転する。 */
+  aside .relation-outgoing li:has(> h2),
+  aside .relation-incoming li:has(> h2) {
+    background: var(--primary);
+
+    h2,
+    span {
+      color: var(--on-primary);
+    }
+  }
+}

@@ -1,0 +1,500 @@
+/*
+ * base。セマンティック HTML の要素と契約の既定。
+ * レイヤーは読み込み側で付ける（ファイル自体はレイヤーを持たない）。
+ *
+ *   @import url("./reset.css") layer(reset);
+ *   @import url("./base.css") layer(base);
+ *   @import url("./palette/index.css") layer(palette);
+ *
+ * 読むカスタムプロパティは、このファイルの「契約」で宣言した名前だけ。
+ * 色の既定はシステム色なので、パレットを読み込まなくてもライト/ダークに追従する。
+ *
+ * ブレークポイント: 44rem（詰め）/ 64rem（目次2カラム）。
+ */
+:root {
+  color-scheme: light dark;
+
+  --base: Canvas;
+  --ink: CanvasText;
+  --muted: GrayText;
+  --surface: color-mix(in oklab, CanvasText 4%, Canvas);
+  --surface-muted: color-mix(in oklab, CanvasText 8%, Canvas);
+  --line: color-mix(in oklab, CanvasText 14%, Canvas);
+  --primary: LinkText;
+  --on-primary: Canvas;
+  --primary-soft: color-mix(in oklab, LinkText 14%, Canvas);
+  --link: LinkText;
+  --danger: LinkText;
+
+  --font-system-serif:
+    "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
+  --font-system-sans:
+    "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", "Helvetica Neue",
+    Arial, sans-serif;
+  --font-serif: var(--font-system-serif);
+  --font-sans: var(--font-system-sans);
+  --font-mono:
+    "SFMono-Regular", "Cascadia Mono", Consolas, "Liberation Mono", Menlo, ui-monospace, monospace;
+
+  --font-size-body: clamp(0.9rem, 0.97rem + 0.1vw, 1.0625rem);
+  --font-size-xs: 0.8rem;
+  --font-size-label: 0.7rem;
+  --font-size-title: 1rem;
+  --font-size-index: clamp(1.3rem, 3vw, 1.8rem);
+  --text-h1: 3rem;
+  --text-h2: 2.4rem;
+  --text-h3: 1.5rem;
+  --text-h4: 1.2rem;
+  --text-h5: 0.9rem;
+  --text-h6: 0.8rem;
+
+  --leading-body: 1.85;
+  --leading-tight: 1.25;
+  --leading-code: 1.6;
+
+  --font-weight-regular: 400;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --measure: 44em;
+
+  --flow-gap: 3.9rem;
+  --list-indent: 1.5rem;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1.5rem;
+  --space-4: 3rem;
+
+  --rule: 1px solid var(--line);
+
+  --anchor-offset: 5.5rem;
+
+  --link-color: var(--link);
+  --link-decoration: none;
+  --link-decoration-hover: underline;
+  --link-thickness: 0.1em;
+  --link-offset: 0.16em;
+
+  --heading-spacing: 0;
+
+  --code-bg: var(--surface-muted);
+  --code-text: var(--ink);
+  --code-border: 1px solid var(--line);
+
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 3px;
+  --focus-ring-color: var(--primary);
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration: 0.2s;
+}
+
+/* ============================================================
+ * 要素
+ * ============================================================ */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  background: var(--base);
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-kerning: normal;
+  font-size: 100%;
+  font-size-adjust: from-font;
+  line-height: var(--leading-body);
+  line-break: strict;
+  overflow-wrap: anywhere;
+  text-autospace: normal;
+  text-spacing-trim: trim-start;
+  scrollbar-gutter: stable;
+  scroll-behavior: smooth;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+
+  @media (prefers-reduced-motion: reduce) {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  font-size: var(--font-size-body);
+}
+
+a {
+  color: var(--link-color);
+  text-decoration: var(--link-decoration);
+  text-decoration-skip-ink: auto;
+  text-decoration-thickness: var(--link-thickness);
+  text-underline-offset: var(--link-offset);
+}
+
+/* 本文内のリンクだけホバーで下線。UI リンクは各コンポーネントの状態に任せる。 */
+article :is(p, li, blockquote, dd, td, th, figcaption, h1, h2, h3, h4) a:hover {
+  text-decoration: var(--link-decoration-hover);
+  text-decoration-thickness: max(0.12em, var(--link-thickness));
+}
+
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+:where(h1, h2, h3, h4, h5, h6) {
+  /* sticky なトップバーに見出しが隠れないよう、アンカーの着地点を下げる。 */
+  scroll-margin-block-start: var(--anchor-offset);
+  font-family: var(--font-sans);
+  color: var(--primary);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--heading-spacing);
+}
+
+h1 {
+  font-size: var(--text-h1);
+  font-weight: var(--font-weight-bold);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+h2 {
+  font-size: var(--text-h2);
+  font-weight: var(--font-weight-bold);
+}
+
+h3 {
+  font-size: var(--text-h3);
+  font-weight: var(--font-weight-bold);
+}
+
+h4 {
+  font-size: var(--text-h4);
+  font-weight: var(--font-weight-semibold);
+}
+
+h5 {
+  font-size: var(--text-h5);
+  font-weight: var(--font-weight-semibold);
+}
+
+h6 {
+  font-size: var(--text-h6);
+  font-weight: var(--font-weight-semibold);
+}
+
+code,
+pre,
+kbd,
+samp {
+  font-family: var(--font-mono);
+}
+
+:not(pre) > code {
+  padding: 0.12em 0.36em;
+  border: 1px solid var(--line);
+  background: var(--code-bg);
+  color: var(--code-text);
+  font-size: 80%;
+}
+
+pre {
+  border: var(--code-border);
+  background: var(--code-bg);
+  color: var(--code-text);
+  line-height: var(--leading-code);
+  tab-size: 2;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+
+  code {
+    font-size: 80%;
+  }
+}
+
+blockquote {
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3) 0;
+  border-inline-start: 2px solid var(--primary);
+
+  cite,
+  footer {
+    color: var(--muted);
+    font-size: var(--font-size-xs);
+    font-style: normal;
+  }
+
+  footer {
+    display: block;
+    margin-block-start: var(--space-2);
+    text-align: end;
+
+    &::before {
+      content: "—— ";
+    }
+  }
+
+  blockquote {
+    border-inline-start-color: var(--line);
+    padding-inline-start: var(--space-2);
+  }
+}
+
+li > blockquote {
+  margin-block: var(--space-2);
+}
+
+table {
+  width: 100%;
+  border: 1px solid var(--primary);
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  border: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+}
+
+th {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-family: var(--font-sans);
+  font-size: 80%;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.02em;
+}
+
+caption {
+  caption-side: bottom;
+  color: var(--muted);
+  font-size: 80%;
+  text-align: start;
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--primary);
+}
+
+img,
+video {
+  height: auto;
+}
+
+audio {
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+sup {
+  font-size: 70%;
+  line-height: 0;
+  vertical-align: super;
+}
+
+del {
+  color: var(--muted);
+  text-decoration-thickness: 0.06em;
+}
+
+strong,
+b {
+  font-weight: var(--font-weight-bold);
+}
+
+::selection {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* ============================================================
+ * フロー
+ * 文字列の分割・折り返し、和文の約物、行の流れ。
+ * ============================================================ */
+
+/* コード・日付・入力欄では自動アキを切る。コードは桁、日付は表記、
+   入力欄はカーソル位置が崩れるため。 */
+:where(pre) {
+  text-autospace: no-autospace;
+  text-spacing-trim: space-all;
+}
+
+:where(time) {
+  text-autospace: no-autospace;
+}
+
+:where(
+  input:not([type="button" i], [type="submit" i], [type="reset" i]),
+  textarea,
+  [contenteditable]
+) {
+  text-autospace: no-autospace;
+}
+
+:where(h1, h2, h3, h4, h5, h6) {
+  text-wrap: balance;
+}
+
+/* 文節折り返しは見出しと表のセルだけ。本文に当てると行末が揃わない。 */
+@supports (word-break: auto-phrase) {
+  :where(h1, h2, h3, h4, h5, h6, th, td) {
+    word-break: auto-phrase;
+  }
+}
+
+/* 和文の見出しは text メトリクスで上下のハーフレディングを削る。 */
+@supports (text-box: trim-both text) {
+  :where(h1, h2, h3) {
+    text-box: trim-both text;
+  }
+}
+
+p {
+  text-wrap: pretty;
+}
+
+article {
+  /* 本文は auto-phrase にしない。見出し・セルだけ上のルールで切り替える。 */
+  word-break: normal;
+
+  a,
+  code {
+    overflow-wrap: anywhere;
+  }
+
+  /* 直下のブロックは上下とも同じ余白。隣同士はマージン相殺で 39px になる。 */
+  & > * {
+    margin-block: var(--flow-gap);
+  }
+
+  & > :first-child {
+    margin-block-start: 0;
+  }
+
+  & > :last-child {
+    margin-block-end: 0;
+  }
+
+  :is(ul, ol) {
+    padding-inline-start: var(--list-indent);
+  }
+
+  ol:has(> li:nth-child(10)) {
+    --list-indent: 2em;
+  }
+
+  li {
+    position: relative;
+    list-style: none;
+
+    &::before {
+      position: absolute;
+      inset-inline-start: calc(var(--list-indent) * -1);
+      color: var(--primary);
+      margin-block-start: 0.08em;
+      font-size: 90%;
+      font-family: var(--font-mono);
+      font-feature-settings:
+        "palt" off,
+        "kern" off;
+      font-optical-sizing: auto;
+      font-style: normal;
+      font-weight: var(--font-weight-semibold);
+    }
+  }
+
+  /* RFCっぽくて楽しい */
+  ul > li::before {
+    content: "o";
+  }
+
+  ul ul > li::before {
+    content: "*";
+  }
+
+  ul ul ul > li::before {
+    content: "+";
+  }
+
+  ul ul ul ul > li::before {
+    content: "-";
+  }
+
+  ol > li::before {
+    content: counter(list-item) ".";
+    font-variant-numeric: tabular-nums;
+  }
+
+  :is(ul, ol) :is(ul, ol) {
+    margin-block: 0.25lh;
+  }
+
+  /* Markdown の緩いリストは、li 内の段落の margin で間隔を持つ。 */
+  li > p {
+    margin-block: 0.5em;
+  }
+
+  blockquote > * + * {
+    margin-block-start: 0.6em;
+  }
+
+  blockquote > p + p {
+    margin-block-start: 0.4em;
+  }
+}
+
+/* ============================================================
+ * 印刷
+ *
+ * base は components より先のレイヤーなので、components が持つ
+ * display / width / padding を打ち消すところだけ !important を使う。
+ * ============================================================ */
+@media print {
+  body {
+    display: block !important;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  body > header,
+  body > footer,
+  aside {
+    display: none !important;
+  }
+
+  /* 2カラムのシェルを、紙では1カラムに落とす。 */
+  main {
+    display: block !important;
+    width: 100% !important;
+    padding: 0 !important;
+  }
+
+  main > article {
+    max-width: var(--measure);
+    margin-inline: auto;
+  }
+
+  article {
+    background: Canvas !important;
+    color: CanvasText;
+
+    a[href^="http"]::after {
+      content: " (" attr(href) ")";
+      color: var(--muted);
+      font-size: var(--font-size-xs);
+    }
+  }
+
+  article {
+    :is(h2, h3, h4) {
+      break-after: avoid;
+      scroll-margin-block-start: 0;
+    }
+
+    :is(figure, table, blockquote, pre) {
+      break-inside: avoid;
+    }
+  }
+}
