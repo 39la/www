@@ -1,3 +1,4 @@
 @layer reset, base, patterns, palette, components, override;
 @import "./fonts.generated.css" layer(base);
 @import "@saqula/app-style";
+@import "./ox-content.css";

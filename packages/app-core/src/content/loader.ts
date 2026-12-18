@@ -7,6 +7,7 @@ import {
   markdownSyntax,
   parseVisibilityInput,
   planFragments,
+  redactFragmentBody,
   type Visibility,
   type VisibilityConfig,
   type VisibilityInput,
@@ -60,6 +61,7 @@ export interface Page {
   target?: string;
   section: string;
   visibility: Visibility;
+  redactedLines: number;
   summary: string;
   thumbnail?: string;
   created?: string;
@@ -169,6 +171,7 @@ export async function loadPages(root: string): Promise<LoadResult> {
         });
         warnings.push(...fragments.warnings.map((warning) => `${relativePath}: ${warning}`));
         const visibleBody = filterFragmentBody(parsed.body, fragments);
+        const redactedBody = redactFragmentBody(parsed.body, fragments);
 
         const describeStart = performance.now();
         const description = describePage({
@@ -207,7 +210,7 @@ export async function loadPages(root: string): Promise<LoadResult> {
         profile.summary += performance.now() - summaryStart;
 
         const page: Page = {
-          source: fileSource,
+          source: `${parsed.header}${redactedBody.body}`,
           body,
           data,
           filePath,
@@ -225,6 +228,7 @@ export async function loadPages(root: string): Promise<LoadResult> {
           target,
           section: metadata.section,
           visibility: resolvedVisibility.visibility,
+          redactedLines: redactedBody.removed,
           summary: metadata.summary,
           thumbnail: metadata.thumbnail,
         };

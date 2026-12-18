@@ -1,5 +1,6 @@
 import { getCollection } from "astro:content";
 import type { CollectionEntry } from "astro:content";
+import { splitFrontmatter } from "@saqula/content";
 import { collectCosenseUrlBlocks } from "@saqula/cosense";
 import {
   buildRelatedGraph,
@@ -126,7 +127,7 @@ function isPublished(visibility: Visibility): boolean {
 }
 
 function isListed(visibility: Visibility): boolean {
-  return visibility.build && visibility.index;
+  return visibility.build && !visibility.unlisted;
 }
 
 export function getRoutablePages(): Promise<PageEntry[]> {
@@ -167,7 +168,8 @@ export async function resolveLinkTarget(entry: LinkPageEntry): Promise<PageEntry
 }
 
 export function pageRedactedBody(entry: PageEntry): { body: string; removed: number } {
-  return { body: pageInfo(entry).body, removed: 0 };
+  const page = pageInfo(entry).page;
+  return { body: splitFrontmatter(page.source, page.path).body, removed: page.redactedLines };
 }
 
 export function sortPagesByTitle(pages: PageEntry[]): PageEntry[] {

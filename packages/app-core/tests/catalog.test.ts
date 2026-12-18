@@ -4,7 +4,7 @@ import type { Visibility } from "@saqula/visibility";
 
 const visible: Visibility = {
   build: true,
-  index: true,
+  unlisted: false,
   noindex: false,
   links: "resolve",
   media: "show",

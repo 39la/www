@@ -2,6 +2,7 @@ import { renderCosense } from "@saqula/cosense";
 import { sectionLabel } from "@saqula/app-core";
 import type { OxContentCustomHostModule } from "@ox-content/vite-plugin/custom-host";
 import { renderDialects } from "./render/dialects";
+import { renderOx } from "./render/ox";
 import {
   renderContent,
   renderIndex,
@@ -53,6 +54,7 @@ type RenderContext = {
 };
 
 const ENABLE_OG = process.env.OX_OG !== "off";
+const USE_OX_MARKDOWN = process.env.OX_RENDERER !== "legacy";
 const titleCollator = new Intl.Collator("ja");
 const PROFILE = process.env.OX_PROFILE === "1";
 const hostStarted = performance.now();
@@ -298,7 +300,9 @@ export default {
     const graph = buildRelatedGraph(buildPages);
     profile.graph = performance.now() - graphStart;
     const contentPages = buildPages.filter((page) => page.format !== "link");
-    const listed = contentPages.filter((page) => page.visibility.build && page.visibility.index);
+    const listed = contentPages.filter(
+      (page) => page.visibility.build && !page.visibility.unlisted,
+    );
     const sortedByTitle = [...listed].sort((a, b) => titleCollator.compare(a.title, b.title));
     const sortedByUpdated = [...listed].sort(
       (a, b) =>
@@ -359,19 +363,23 @@ export default {
           } else if (native) {
             try {
               const mdxStart = performance.now();
-              rendered = await renderMdx(page.source, page.filePath, pages);
+              rendered = await renderMdx(page.body, page.filePath, pages);
               profile.mdx += performance.now() - mdxStart;
             } catch (error) {
               console.warn(`[mdx] ${page.relativePath}: ${String(error)}`);
               const fallback = await routeContext.markdown.render({
-                source: page.source,
+                source: page.body,
                 documentPath: page.filePath,
               });
               rendered = { html: fallback.html, toc: fallback.toc };
             }
+          } else if (USE_OX_MARKDOWN) {
+            const markdownStart = performance.now();
+            rendered = await renderOx(context.root, page.body, page.filePath, catalog, siteUrl);
+            profile.markdown += performance.now() - markdownStart;
           } else {
             const markdownStart = performance.now();
-            rendered = await renderDialects(page.source, page.filePath, pages, siteUrl);
+            rendered = await renderDialects(page.body, page.filePath, pages, siteUrl);
             profile.markdown += performance.now() - markdownStart;
           }
 

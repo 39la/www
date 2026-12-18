@@ -6,6 +6,7 @@ describe("routeSlug", () => {
     expect(routeSlug("#プロセカ")).toBe("＃プロセカ");
     expect(routeSlug("C#")).toBe("C＃");
     expect(routeSlug("100%?")).toBe("100％？");
+    expect(routeSlug("[Live] 100%?")).toBe("［Live］-100％？");
   });
 
   test("空白は - にまとめる", () => {

@@ -12,7 +12,7 @@ const visibilityMediaSchema = z.enum(VISIBILITY_MEDIA);
 const visibilityInputSchema = z
   .object({
     build: z.boolean().optional(),
-    index: z.boolean().optional(),
+    unlisted: z.boolean().optional(),
     noindex: z.boolean().optional(),
     links: visibilityLinksSchema.optional(),
     media: visibilityMediaSchema.optional(),

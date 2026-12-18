@@ -1,6 +1,7 @@
 import { createReadStream, existsSync } from "node:fs";
 import path from "node:path";
-import { rotateOutDir } from "./src/dist";
+import { rotateOutDir } from "./src/dist.ts";
+import { oxBaseOptions } from "./src/render/ox-options.ts";
 import { oxContentCustomHost } from "@ox-content/vite-plugin";
 import { defineConfig, type Plugin } from "vite";
 
@@ -39,14 +40,9 @@ const mediaServe: Plugin = {
 };
 
 const oxContent = {
+  ...oxBaseOptions,
   srcDir: ".",
   outDir: "dist",
-  highlight: true,
-  mdx: true,
-  containers: true,
-  cjkEmphasis: true,
-  budoux: true,
-  wikiLinks: { baseUrl: "" },
   blog: false,
   feeds: false,
   siteMaps: false,

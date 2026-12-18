@@ -10,8 +10,8 @@ export type VisibilityMedia = (typeof VISIBILITY_MEDIA)[number];
 export interface Visibility {
   /** 本番ビルドに含める。false は非公開。 */
   build: boolean;
-  /** トップ一覧・サイト内検索に出す。 */
-  index: boolean;
+  /** トップ一覧・サイト内検索に出さない。 */
+  unlisted: boolean;
   /** 検索エンジンに noindex を出す。sitemap からも外す。 */
   noindex: boolean;
   /** このページへのリンクの扱い。`resolve` のページだけグラフに載る。 */
@@ -70,7 +70,7 @@ function stricterMedia(a: VisibilityMedia, b: VisibilityMedia): VisibilityMedia 
 
 export const VISIBILITY_KEYS = [
   "build",
-  "index",
+  "unlisted",
   "noindex",
   "links",
   "media",
@@ -80,7 +80,7 @@ export type VisibilityKey = (typeof VISIBILITY_KEYS)[number];
 
 export const DEFAULT_VISIBILITY: Visibility = {
   build: true,
-  index: true,
+  unlisted: false,
   noindex: false,
   links: "resolve",
   media: "show",
@@ -91,7 +91,7 @@ export function normalizeVisibility(input: VisibilityInput | undefined): Visibil
   const visibility: Visibility = { ...DEFAULT_VISIBILITY, ...input };
 
   if (!visibility.build) {
-    visibility.index = false;
+    visibility.unlisted = true;
     visibility.links = "missing";
   }
 
@@ -307,7 +307,7 @@ export function parseVisibilityInput(value: unknown): VisibilityInput | undefine
   const result: VisibilityInput = {};
 
   if (typeof input.build === "boolean") result.build = input.build;
-  if (typeof input.index === "boolean") result.index = input.index;
+  if (typeof input.unlisted === "boolean") result.unlisted = input.unlisted;
   if (typeof input.noindex === "boolean") result.noindex = input.noindex;
   if (typeof input.links === "string" && VISIBILITY_LINKS.includes(input.links as never)) {
     result.links = input.links as VisibilityLinks;

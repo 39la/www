@@ -25,6 +25,14 @@ export type LinkResolution = ResolvedLink;
  */
 export const DECORATION_MARKERS = "!\"#%&'()*+,-./{|}<>_~=";
 
+const INVALID_HREF_CHARACTERS = /["<>`{}|\\^[\] ]/g;
+
+const encodeHref = (href: string): string =>
+  href.replace(
+    INVALID_HREF_CHARACTERS,
+    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`,
+  );
+
 export interface CosenseRenderOptions {
   /** 内部リンクの遷移先を返す。見つからなければ `searchHref` へ送る。 */
   resolveLink?: (title: string) => LinkResolution | undefined;
@@ -334,7 +342,7 @@ class Renderer {
       .map(([key, value]) => ` ${key}="${escapeHtml(value)}"`)
       .join("");
 
-    return `<a${extras.before ?? ""} href="${escapeHtml(href)}"${extras.afterHref ?? ""}${attrs}${extras.after ?? ""}>${content}</a>`;
+    return `<a${extras.before ?? ""} href="${escapeHtml(encodeHref(href))}"${extras.afterHref ?? ""}${attrs}${extras.after ?? ""}>${content}</a>`;
   }
 
   #renderInternalLink(label: string, target: string): string {

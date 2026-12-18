@@ -211,3 +211,20 @@ describe("renderCosense のアイコンと画像", () => {
     expect(html).toContain('src="/images/a.png"');
   });
 });
+
+describe("renderCosense のリンク", () => {
+  test("href に使えない文字はパーセントエンコードする", () => {
+    const { html } = renderCosense(
+      'タイトル\nhttps://example.com/[a\nhttps://example.com/a?q="b"\\&x=1\n',
+    );
+
+    expect(html).toContain('href="https://example.com/%5Ba"');
+    expect(html).toContain('href="https://example.com/a?q=%22b%22%5C&amp;x=1"');
+  });
+
+  test("パーセントエンコード済みの URL は変えない", () => {
+    const { html } = renderCosense("タイトル\nhttps://example.com/a%20b?q=1&x=2\n");
+
+    expect(html).toContain('href="https://example.com/a%20b?q=1&amp;x=2"');
+  });
+});

@@ -10,13 +10,15 @@
  * 置き換え、URL とファイル名を一致させる。
  */
 
-const RESERVED = /[%#?]/g;
+const RESERVED = /[%#?[\]]/g;
 const SPACES = /\s+/g;
 
 const REPLACEMENTS: Readonly<Record<string, string | undefined>> = {
   "%": "％",
   "#": "＃",
   "?": "？",
+  "[": "［",
+  "]": "］",
 };
 
 /** slug を URL・ファイル名の両方で安全な文字列にする。 */

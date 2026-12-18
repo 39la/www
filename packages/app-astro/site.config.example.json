@@ -38,7 +38,7 @@
       "presets": {
         "unlisted": {
           "build": true,
-          "index": false,
+          "unlisted": true,
           "noindex": true
         },
         "private": {

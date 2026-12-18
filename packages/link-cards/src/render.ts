@@ -2,7 +2,14 @@ import { escapeHtml, safeHref, safeSrc } from "@cosense-toolbox/parser/html";
 import type { Element, ElementContent } from "hast";
 import { embedMarkup } from "./embeds";
 import { resolveLink, resolveLinkSync, type LinkContent, type LinkResolution } from "./service";
-import { EXTERNAL_REL, EXTERNAL_TARGET, fallbackTitle, isExternalUrl, resolveWebUrl } from "./url";
+import {
+  EXTERNAL_REL,
+  EXTERNAL_TARGET,
+  encodeUrl,
+  fallbackTitle,
+  isExternalUrl,
+  resolveWebUrl,
+} from "./url";
 
 /**
  * カードと埋め込みの共通マークアップ。
@@ -183,7 +190,7 @@ function cardMarkup(card: CardView): MarkupElement | null {
     children.push(
       el("img", {
         class: "link-card-image",
-        src: image,
+        src: encodeUrl(image),
         alt: "",
         loading: "lazy",
         decoding: "async",
@@ -196,7 +203,7 @@ function cardMarkup(card: CardView): MarkupElement | null {
     "a",
     {
       class: "link-card box",
-      href,
+      href: encodeUrl(href),
       target: EXTERNAL_TARGET,
       rel: EXTERNAL_REL,
     },

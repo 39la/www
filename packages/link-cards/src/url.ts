@@ -12,6 +12,16 @@ export const EXTERNAL_TARGET = "_blank";
 /** 外部リンクに付ける rel。`noreferrer` は referrer を送らない意味も持つ。 */
 export const EXTERNAL_REL = "noopener noreferrer";
 
+const INVALID_URL_CHARACTERS = /["<>`{}|\\^[\] ]/g;
+
+/** `href` や `src` に入れられない文字をパーセントエンコードする。 */
+export function encodeUrl(value: string): string {
+  return value.replace(
+    INVALID_URL_CHARACTERS,
+    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`,
+  );
+}
+
 /** URL の同一性・OGP 取得から落とす追跡用クエリ。 */
 const TRACKING_PARAMETERS = new Set([
   "fbclid",

@@ -12,13 +12,13 @@ describe("parseVisibilityInput", () => {
     expect(
       parseVisibilityInput({
         build: false,
-        index: true,
+        unlisted: true,
         noindex: true,
         links: "text",
         media: "hide",
         unknown: 1,
       }),
-    ).toEqual({ build: false, index: true, noindex: true, links: "text", media: "hide" });
+    ).toEqual({ build: false, unlisted: true, noindex: true, links: "text", media: "hide" });
   });
 
   test("不正な値と非オブジェクトは無視する", () => {
@@ -30,7 +30,7 @@ describe("parseVisibilityInput", () => {
 describe("createVisibilityResolver", () => {
   test("source / path rules / preset / lock を順に適用する", () => {
     const resolver = createVisibilityResolver({
-      default: { index: false },
+      default: { unlisted: true },
       presets: { hidden: { build: false } },
       rules: [
         { source: "notes", dir: "drafts", preset: "hidden", locked: true },
@@ -44,7 +44,7 @@ describe("createVisibilityResolver", () => {
       page: { build: true },
     });
     expect(drafts.visibility.build).toBe(false);
-    expect(drafts.visibility.index).toBe(false);
+    expect(drafts.visibility.unlisted).toBe(true);
     expect(drafts.ignored).toEqual(["build"]);
 
     const secret = resolver.resolve({ source: "notes", path: "secret/a.md" });

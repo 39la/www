@@ -1,0 +1,103 @@
+@layer components {
+  article {
+    :is(h1, h2, h3, h4, h5, h6) {
+      position: relative;
+      scroll-margin-block-start: var(--anchor-offset);
+
+      .header-anchor {
+        position: absolute;
+        margin-inline-start: 0.35em;
+        color: var(--muted);
+        font-weight: var(--font-weight-regular);
+        text-decoration: none;
+        opacity: 0;
+        transition: opacity 120ms ease;
+
+        &:focus-visible {
+          opacity: 1;
+          outline: 2px solid var(--primary);
+          outline-offset: 0.15em;
+        }
+      }
+
+      &:hover .header-anchor {
+        opacity: 0.55;
+      }
+    }
+
+    section.footnotes {
+      margin-block-start: var(--space-4);
+      padding-block-start: var(--space-3);
+      border-block-start: 2px solid var(--primary);
+      color: var(--muted);
+      font-size: 80%;
+      line-height: 1.7;
+
+      ol {
+        --list-indent: 1.75em;
+
+        &:has(> li:nth-child(10)) {
+          --list-indent: 2em;
+        }
+
+        > li::before {
+          color: var(--muted);
+        }
+      }
+
+      li {
+        scroll-margin-block-start: var(--anchor-offset);
+
+        > p {
+          margin-block: 0;
+        }
+
+        & + li {
+          margin-block-start: 0;
+        }
+
+        &:target {
+          background: var(--primary-soft);
+          color: var(--ink);
+        }
+      }
+    }
+
+    sup a[href^="#fn-"] {
+      padding: 0.05em 0.3em;
+      font-variant-numeric: tabular-nums;
+      scroll-margin-block-start: var(--anchor-offset);
+
+      &:hover,
+      &:target {
+        color: var(--ink);
+        text-decoration: underline;
+        text-decoration-color: var(--primary);
+        text-decoration-thickness: 0.08em;
+        text-underline-offset: 0.12em;
+      }
+    }
+
+    .footnotes a[href^="#fnref-"] {
+      margin-inline-start: 0.35em;
+      padding-inline: 0.2em;
+      color: var(--muted);
+
+      &:hover {
+        background: var(--primary-soft);
+        color: var(--ink);
+      }
+
+      @media print {
+        display: none;
+      }
+    }
+
+    :is(.ox-container-title, .ox-callout-title) {
+      --text-ui-weight: var(--font-weight-bold);
+      --text-ui-spacing: 0.06em;
+      margin-block: 0 var(--space-2);
+      color: var(--callout-accent, var(--primary));
+    }
+  }
+}
