@@ -1,6 +1,6 @@
 {
   "name": "@saqula/og",
-  "version": "0.0.2",
+  "version": "0.0.1",
   "private": true,
   "description": "Cache-aware OG image service with an injected renderer",
   "type": "module",
