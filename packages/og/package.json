@@ -17,7 +17,7 @@
     "test": "bun test"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0"
+    "@types/node": "^26.6.12"
   },
   "engines": {
     "node": ">=22.23.4"

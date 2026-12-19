@@ -18,18 +18,18 @@
   },
   "dependencies": {
     "@cosense-toolbox/parser": "0.1.0-beta.10",
-    "@osdlc/markdown-link": "^0.11.1",
+    "@osdlc/markdown-link": "^0.12.0",
     "@saqula/content": "workspace:*",
     "@saqula/cosense": "workspace:*",
     "@saqula/link-cards": "workspace:*",
     "@saqula/media": "workspace:*",
     "@saqula/visibility": "workspace:*",
-    "feed": "^6",
-    "ignore": "^7.0.16",
+    "feed": "^6.0.0",
+    "ignore": "^7.0.18",
     "tinyglobby": "^0.2.17"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0"
+    "@types/node": "^26.6.12"
   },
   "engines": {
     "node": ">=22.23.4"

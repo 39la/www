@@ -21,11 +21,11 @@
     "test": "bun test"
   },
   "dependencies": {
-    "ignore": "^7.0.16"
+    "ignore": "^7.0.18"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
-    "satteri": "^0.11.6"
+    "@types/node": "^26.6.12",
+    "satteri": "^0.11.7"
   },
   "peerDependencies": {
     "satteri": "^0.11.6"

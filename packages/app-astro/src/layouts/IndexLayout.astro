@@ -27,9 +27,11 @@ const client = getClient();
 <Layout descriptor={descriptor}>
   <main class="index" id="main">
     <h1 class="sr-only">{ORDERS[order].heading}</h1>
-    {client.enabled && client.pageList && order === "random" && <script is:inline>
-      document.documentElement.dataset.indexOrder = "random";
-    </script>}
+    {client.enabled && client.pageList && order === "random" && (
+      <script is:inline>
+        document.documentElement.dataset.indexOrder = "random";
+      </script>
+    )}
     <nav aria-label="並び順">
       <ul>
         {Object.entries(ORDERS).map(([key, item]) => (
