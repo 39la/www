@@ -2,7 +2,7 @@ import { Feed as FeedWriter, type Item } from "feed";
 import { trimSlashes } from "@saqula/content";
 import { renderHeadersFile } from "./headers";
 import type { Page } from "../content/loader";
-import type { SiteInfo } from "../site";
+import { siteLocale, type SiteInfo } from "../site";
 
 export type { SiteInfo } from "../site";
 
@@ -91,7 +91,7 @@ function feedWriter(site: SiteInfo, items: readonly FeedItem[], kind: "rss" | "a
     title: site.name,
     link: absolute(site, "/"),
     description: site.description,
-    language: "ja",
+    language: siteLocale(site),
     feed: absolute(site, kind === "rss" ? "/feed.xml" : "/atom.xml"),
     updated: new Date(updated),
     ...(kind === "atom" ? { id: absolute(site, "/"), author: { name: site.author } } : {}),
@@ -129,7 +129,7 @@ export function renderFeeds(pages: readonly Page[], site: SiteInfo) {
         home_page_url: absolute(site, "/"),
         feed_url: absolute(site, "/feed.json"),
         description: site.description,
-        language: "ja",
+        language: siteLocale(site),
         items: items.map((item) => ({
           id: item.id,
           url: item.url,

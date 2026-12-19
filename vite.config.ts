@@ -57,6 +57,7 @@ export default defineConfig({
           "packages/cosense/src/**",
           "packages/link-cards/src/**",
           "packages/og/src/**",
+          "packages/dialects/src/ox/**",
         ],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",

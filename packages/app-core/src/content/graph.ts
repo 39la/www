@@ -6,7 +6,7 @@
  * プレビューや関連ページの見せ方は呼び出し側の責務。
  */
 
-interface PageGraphInput<T> {
+export interface PageGraphInput<T> {
   /** 一意な ID。リンクはこの ID で張る。 */
   id: string;
   /** 元のページ情報。 */
@@ -17,13 +17,13 @@ interface PageGraphInput<T> {
   targetable?: boolean;
 }
 
-type PageGraphIssue =
+export type PageGraphIssue =
   | { kind: "duplicate-page"; id: string }
   | { kind: "self-link"; source: string }
   | { kind: "unknown-target"; source: string; target: string }
   | { kind: "non-targetable-target"; source: string; target: string };
 
-interface PageGraphOptions<T> {
+export interface PageGraphOptions<T> {
   /** `outgoingEntries` / `incomingEntries` / `neighbors` と、対応する ID 配列の並び。同値なら入力順。 */
   compare?: (a: T, b: T) => number;
   /** 辺を捨てた理由を受け取る。省略時は通知しない。 */

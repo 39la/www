@@ -1,7 +1,7 @@
 import { escapeHtml, safeHref, safeSrc } from "@cosense-toolbox/parser/html";
 import type { Element, ElementContent } from "hast";
 import { embedMarkup } from "./embeds";
-import { resolveLink, resolveLinkSync, type LinkContent, type LinkResolution } from "./service";
+import type { LinkContent, LinkResolution } from "./service";
 import {
   EXTERNAL_REL,
   EXTERNAL_TARGET,
@@ -125,20 +125,27 @@ type CardView = { href: string } & Partial<
   Pick<Extract<LinkContent, { type: "card" }>, "title" | "description" | "image" | "site">
 >;
 
-export function renderUrlBlockSync(hrefs: readonly string[], siteUrl: string): string | undefined {
-  if (!allExternal(hrefs, siteUrl)) return undefined;
-  const markup = urlBlockMarkup(hrefs.map((href) => resolveLinkSync(href, siteUrl)));
-  return markup ? renderMarkupHtml(markup) : undefined;
-}
+export function createUrlBlocks(
+  resolve: (href: string, siteUrl: string) => Promise<LinkResolution>,
+  resolveSync: (href: string, siteUrl: string) => LinkResolution,
+) {
+  return {
+    renderUrlBlockSync(hrefs: readonly string[], siteUrl: string): string | undefined {
+      if (!allExternal(hrefs, siteUrl)) return undefined;
+      const markup = urlBlockMarkup(hrefs.map((href) => resolveSync(href, siteUrl)));
+      return markup ? renderMarkupHtml(markup) : undefined;
+    },
 
-export async function urlBlockHast(
-  hrefs: readonly string[],
-  siteUrl: string,
-): Promise<ElementContent[] | undefined> {
-  if (!allExternal(hrefs, siteUrl)) return undefined;
-  const resolved = await Promise.all(hrefs.map((href) => resolveLink(href, siteUrl)));
-  const markup = urlBlockMarkup(resolved);
-  return markup ? renderMarkupHast(markup) : undefined;
+    async urlBlockHast(
+      hrefs: readonly string[],
+      siteUrl: string,
+    ): Promise<ElementContent[] | undefined> {
+      if (!allExternal(hrefs, siteUrl)) return undefined;
+      const resolved = await Promise.all(hrefs.map((href) => resolve(href, siteUrl)));
+      const markup = urlBlockMarkup(resolved);
+      return markup ? renderMarkupHast(markup) : undefined;
+    },
+  };
 }
 
 function urlBlockMarkup(resolved: readonly LinkResolution[]): MarkupElement | undefined {

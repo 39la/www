@@ -1,5 +1,4 @@
-import { urlBlockHast } from "@saqula/link-cards";
-import { linkAttributes, sameUrl } from "@saqula/link-cards";
+import { linkAttributes, sameUrl, type LinkCards } from "@saqula/link-cards";
 
 type Node = {
   type: string;
@@ -57,7 +56,7 @@ function urlOnlyParagraph(node: Readonly<Node>): string[] | null {
   return hrefs.length > 0 ? hrefs : null;
 }
 
-export function rehypeLinks(siteUrl: string) {
+export function rehypeLinks(siteUrl: string, links: LinkCards) {
   return () =>
     async (tree: Node): Promise<void> => {
       const paragraphs: { node: Node; parent: Node; index: number }[] = [];
@@ -90,6 +89,7 @@ export function rehypeLinks(siteUrl: string) {
 
         const children = node.children;
         if (!Array.isArray(children)) return;
+
         for (const [childIndex, child] of children.entries()) {
           walk(child, [...ancestors, node], node, childIndex);
         }
@@ -100,8 +100,10 @@ export function rehypeLinks(siteUrl: string) {
       for (const item of paragraphs) {
         const hrefs = urlOnlyParagraph(item.node as never);
         if (!hrefs) continue;
-        const nodes = await urlBlockHast(hrefs, siteUrl);
+
+        const nodes = await links.urlBlockHast(hrefs, siteUrl);
         if (!nodes) continue;
+
         item.parent.children?.splice(item.index, 1, ...(nodes as Node[]));
       }
     };

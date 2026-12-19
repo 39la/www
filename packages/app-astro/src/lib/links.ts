@@ -7,14 +7,20 @@ import type {
   MdxJsxFlowElement,
   MdxJsxTextElement,
 } from "satteri";
-import { linkAttributes, resolveLink, sameUrl, urlBlockHast } from "@saqula/link-cards";
+import { createLinkCards, linkAttributes, sameUrl } from "@saqula/link-cards";
 
-export { linkAttributes, renderUrlBlockSync } from "@saqula/link-cards";
+export { linkAttributes } from "@saqula/link-cards";
+
+const cards = createLinkCards();
+
+export function renderUrlBlockSync(hrefs: readonly string[], siteUrl: string): string | undefined {
+  return cards.renderUrlBlockSync(hrefs, siteUrl);
+}
 
 type HastElement = Extract<HastNode, { type: "element" }>;
 
 export async function prefetchLinks(urls: readonly string[], siteUrl: string): Promise<void> {
-  await Promise.all(urls.map((url) => resolveLink(url, siteUrl).catch(() => undefined)));
+  await Promise.all(urls.map((url) => cards.resolve(url, siteUrl).catch(() => undefined)));
 }
 
 export function linkHandlingPlugins(siteUrl: string): HastPluginDefinition[] {
@@ -41,7 +47,7 @@ export function linkHandlingPlugins(siteUrl: string): HastPluginDefinition[] {
         const hrefs = urlOnlyParagraph(node);
         if (!hrefs || shouldSkipParagraph(node, ctx)) return;
 
-        const nodes = await urlBlockHast(hrefs, siteUrl);
+        const nodes = await cards.urlBlockHast(hrefs, siteUrl);
         if (nodes) ctx.replaceNode(node, nodes);
       },
     },

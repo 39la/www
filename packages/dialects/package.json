@@ -21,6 +21,10 @@
     "./core": {
       "types": "./src/core/index.ts",
       "default": "./src/core/index.ts"
+    },
+    "./ox": {
+      "types": "./src/ox/index.ts",
+      "default": "./src/ox/index.ts"
     }
   },
   "publishConfig": {

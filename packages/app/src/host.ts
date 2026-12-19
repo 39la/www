@@ -1,7 +1,6 @@
 import { renderCosense } from "@saqula/cosense";
 import { sectionLabel } from "@saqula/app-core";
 import type { OxContentCustomHostModule } from "@ox-content/vite-plugin/custom-host";
-import { renderDialects } from "./render/dialects";
 import { renderOx } from "./render/ox";
 import {
   renderContent,
@@ -14,10 +13,9 @@ import {
   type TocEntry,
 } from "./render/layout";
 import { loadPages, type Page } from "@saqula/app-core";
-import { renderUrlBlockSync } from "@saqula/link-cards";
 import { linkAttributes } from "@saqula/link-cards";
 import { buildJsonLd } from "@saqula/app-core";
-import { renderOg, rewriteMedia } from "./build";
+import { linkCards, renderOg, rewriteMedia } from "./build";
 import { renderMdx } from "./render/mdx";
 import {
   buildRelatedGraph,
@@ -54,7 +52,6 @@ type RenderContext = {
 };
 
 const ENABLE_OG = process.env.OX_OG !== "off";
-const USE_OX_MARKDOWN = process.env.OX_RENDERER !== "legacy";
 const titleCollator = new Intl.Collator("ja");
 const PROFILE = process.env.OX_PROFILE === "1";
 const hostStarted = performance.now();
@@ -122,7 +119,7 @@ function renderCosensePage(
       return undefined;
     },
     linkAttributes: (href) => linkAttributes(href, siteUrl),
-    renderUrlBlock: (urls) => renderUrlBlockSync(urls, siteUrl),
+    renderUrlBlock: (urls) => linkCards.renderUrlBlockSync(urls, siteUrl),
     warn: (message) => console.warn(`[cosense] ${page.relativePath}: ${message}`),
   });
 
@@ -266,6 +263,7 @@ export default {
       siteName,
       siteDescription,
       siteAuthor,
+      siteLocale,
       cosenseProject,
       client,
     } = await loadPages(context.root);
@@ -282,12 +280,14 @@ export default {
       name: siteName,
       description: siteDescription,
       author: siteAuthor,
+      locale: siteLocale,
     };
     fallbackSite = {
       name: siteName,
       description: siteDescription,
       url: siteUrl,
       author: siteAuthor,
+      locale: siteLocale,
     };
 
     const showSearch = client.enabled && client.pageList;
@@ -373,13 +373,16 @@ export default {
               });
               rendered = { html: fallback.html, toc: fallback.toc };
             }
-          } else if (USE_OX_MARKDOWN) {
-            const markdownStart = performance.now();
-            rendered = await renderOx(context.root, page.body, page.filePath, catalog, siteUrl);
-            profile.markdown += performance.now() - markdownStart;
           } else {
             const markdownStart = performance.now();
-            rendered = await renderDialects(page.body, page.filePath, pages, siteUrl);
+            rendered = await renderOx(
+              context.root,
+              page.body,
+              page.filePath,
+              catalog,
+              siteUrl,
+              linkCards,
+            );
             profile.markdown += performance.now() - markdownStart;
           }
 

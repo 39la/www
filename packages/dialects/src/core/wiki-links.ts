@@ -2,17 +2,103 @@ import { parseInner } from "@osdlc/markdown-link";
 import type { Image, Link } from "mdast";
 import type { DialectContext } from "./context";
 import type { ResolvedWikiLinksOptions } from "../options";
-import type { WikiLinkContext } from "../types";
 import { text } from "./nodes";
 
 const TYPED_REF = /^[a-z][a-z0-9+.-]*:/iu;
 
-/**
- * Sätteri が `features.wikilinks` で作った link ノードを、サイトのルートに解決する。
- *
- * source の位置が `[[` で始まるものだけを対象にするので、通常の Markdown
- * リンクには触らない。
- */
+export type WikiToken = NonNullable<ReturnType<typeof parseInner>>;
+
+export type WikiLinkDecision =
+  | { kind: "href"; href: string; missing: boolean }
+  | { kind: "text"; value: string };
+
+export type WikiEmbedDecision =
+  | { kind: "image"; href: string; alt: string; width: number | null; height: number | null }
+  | { kind: "link"; href: string; label: string }
+  | { kind: "text"; value: string };
+
+interface DecisionContext {
+  fileURL?: URL;
+}
+
+function withFragment(href: string, token: WikiToken): string {
+  const fragment = token.heading ? `#${token.heading}` : token.block ? `#^${token.block}` : "";
+  if (!fragment) return href;
+  return href.includes("#") ? href : `${href}${fragment}`;
+}
+
+export function decideWikiLink(
+  token: WikiToken,
+  options: ResolvedWikiLinksOptions,
+  context: DecisionContext = {},
+): WikiLinkDecision {
+  const label = token.alias || token.target;
+  const resolution = options.resolve(token.target, {
+    target: token.target,
+    heading: token.heading,
+    block: token.block,
+    alias: token.alias,
+    fileURL: context.fileURL,
+    isEmbed: false,
+  });
+
+  if (resolution && "href" in resolution) {
+    return { kind: "href", href: withFragment(resolution.href, token), missing: false };
+  }
+
+  if (resolution && "text" in resolution) {
+    return { kind: "text", value: resolution.label ?? label };
+  }
+
+  if (TYPED_REF.test(token.target)) {
+    return { kind: "text", value: token.alias || typedLabel(token.target) };
+  }
+
+  if (options.missing === "text") return { kind: "text", value: label };
+
+  return { kind: "href", href: options.searchHref(token.target), missing: true };
+}
+
+export function decideWikiEmbed(
+  token: WikiToken,
+  options: ResolvedWikiLinksOptions,
+  context: DecisionContext = {},
+): WikiEmbedDecision {
+  const label = token.alias && !token.size ? token.alias : token.target;
+
+  if (!token.size && TYPED_REF.test(token.target) && !token.alias) {
+    return { kind: "text", value: typedLabel(token.target) };
+  }
+
+  const resolution = options.resolve(token.target, {
+    target: token.target,
+    heading: token.heading,
+    block: token.block,
+    alias: token.alias,
+    fileURL: context.fileURL,
+    isEmbed: true,
+  });
+
+  if (!resolution || !("href" in resolution)) {
+    return {
+      kind: "text",
+      value: resolution && "label" in resolution ? (resolution.label ?? label) : label,
+    };
+  }
+
+  if (resolution.kind === "note") {
+    return { kind: "link", href: withFragment(resolution.href, token), label };
+  }
+
+  return {
+    kind: "image",
+    href: resolution.href,
+    alt: token.alias && !token.size ? token.alias : "",
+    width: token.size?.width ?? null,
+    height: token.size?.height ?? null,
+  };
+}
+
 export function transformWikiLink(
   node: Link,
   context: DialectContext,
@@ -25,37 +111,19 @@ export function transformWikiLink(
   const parsed = parseInner(inner, false);
   if (!parsed) return;
 
-  const wiki = toContext(parsed.target, parsed.heading, parsed.block, parsed.alias, fileURL, false);
-  const resolution = options.resolve(parsed.target, wiki);
+  const decision = decideWikiLink(parsed, options, { fileURL });
   const label = parsed.alias || parsed.target;
 
-  if (resolution && "href" in resolution) {
-    context.setUrl(node, resolution.href);
+  if (decision.kind === "text") {
+    context.replaceNode(node, text(decision.value));
     return;
   }
 
-  if (resolution && "text" in resolution) {
-    context.replaceNode(node, text(resolution.label ?? label));
-    return;
-  }
-
-  // `chatgpt:...` のような typed ref は、サイト内のページではない。
-  // alias があればそれを、無ければ scheme 名をテキストとして出す。
-  if (TYPED_REF.test(parsed.target)) {
-    context.replaceNode(node, text(parsed.alias || typedLabel(parsed.target)));
-    return;
-  }
-
-  if (options.missing === "text") {
-    context.replaceNode(node, text(label));
-    return;
-  }
-
-  context.setUrl(node, options.searchHref(parsed.target));
-  setMissingClass(node, context);
+  context.setUrl(node, decision.href);
+  context.setChildren(node, [text(label)]);
+  if (decision.missing) setMissingClass(node, context);
 }
 
-/** `![[...]]` の埋め込み。v1 は画像/添付とノートリンクへのフォールバックだけ。 */
 export function transformWikiImage(
   node: Image,
   context: DialectContext,
@@ -68,37 +136,31 @@ export function transformWikiImage(
   const parsed = parseInner(inner, true);
   if (!parsed) return;
 
-  const wiki = toContext(parsed.target, parsed.heading, parsed.block, parsed.alias, fileURL, true);
-  const resolution = options.resolve(parsed.target, wiki);
-  const label = parsed.alias && !parsed.size ? parsed.alias : parsed.target;
+  const decision = decideWikiEmbed(parsed, options, { fileURL });
 
-  if (!resolution || !("href" in resolution)) {
-    context.replaceNode(
-      node,
-      text(resolution && "label" in resolution ? (resolution.label ?? label) : label),
-    );
+  if (decision.kind === "text") {
+    context.replaceNode(node, text(decision.value));
     return;
   }
 
-  // ノートの transclusion はまだ未対応。リンクに落とす。
-  if (resolution.kind === "note") {
+  if (decision.kind === "link") {
     context.replaceNode(node, {
       type: "link",
-      url: resolution.href,
-      children: [text(label)],
+      url: decision.href,
+      children: [text(decision.label)],
     });
     return;
   }
 
-  context.setUrl(node, resolution.href);
-  context.setAlt(node, parsed.alias && !parsed.size ? parsed.alias : "");
+  context.setUrl(node, decision.href);
+  context.setAlt(node, decision.alt);
 
-  if (parsed.size) {
+  if (decision.width !== null || decision.height !== null) {
     const data = nodeData(node);
     const properties = dataProperties(data);
 
-    properties.width = parsed.size.width;
-    if (parsed.size.height !== null) properties.height = parsed.size.height;
+    if (decision.width !== null) properties.width = decision.width;
+    if (decision.height !== null) properties.height = decision.height;
 
     context.setData(node, { ...data, hProperties: properties });
   }
@@ -117,17 +179,6 @@ function wikiInner(
   if (!context.source.endsWith("]]", end)) return undefined;
 
   return context.source.slice(start + prefix.length, end - 2);
-}
-
-function toContext(
-  target: string,
-  heading: string | null,
-  block: string | null,
-  alias: string | null,
-  fileURL: URL | undefined,
-  isEmbed: boolean,
-): WikiLinkContext {
-  return { target, heading, block, alias, fileURL, isEmbed };
 }
 
 function typedLabel(target: string): string {

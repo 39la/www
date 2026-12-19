@@ -1,42 +1,71 @@
 import { existsSync } from "node:fs";
 import { copyFile, link, mkdir, readdir, rm } from "node:fs/promises";
 import path from "node:path";
-import { MEDIA_ROOT } from "./store";
+
+const MANAGED_FILE = /^[a-f0-9]{24}(?:-\d+q\d+)?\.[a-z0-9]+$/u;
+
+export interface SyncMediaOptions {
+  sourceRoot: string;
+  prune?: boolean;
+}
+
+export interface MediaSyncResult {
+  copied: number;
+  removed: number;
+}
+
+export function isManagedMediaFile(name: string): boolean {
+  return MANAGED_FILE.test(name);
+}
 
 export async function syncMediaFiles(
   targetDir: string,
   pathnames: Iterable<string>,
-): Promise<number> {
+  options: SyncMediaOptions,
+): Promise<MediaSyncResult> {
   const wanted = new Set([...pathnames].map((name) => path.basename(name)));
-  if (wanted.size === 0) return 0;
+  const sourceRoot = path.resolve(options.sourceRoot);
+  let copied = 0;
+  let removed = 0;
 
-  await mkdir(targetDir, { recursive: true });
+  if (wanted.size > 0) {
+    await mkdir(targetDir, { recursive: true });
+    const names = [...wanted];
 
-  const names = [...wanted];
-  let linked = 0;
+    for (let index = 0; index < names.length; index += 64) {
+      await Promise.all(
+        names.slice(index, index + 64).map(async (name) => {
+          const target = path.join(targetDir, name);
+          if (existsSync(target)) return;
 
-  for (let index = 0; index < names.length; index += 64) {
+          try {
+            await link(path.join(sourceRoot, name), target);
+          } catch {
+            await copyFile(path.join(sourceRoot, name), target);
+          }
+          copied += 1;
+        }),
+      );
+    }
+  }
+
+  if (options.prune) {
+    let existing: string[];
+    try {
+      existing = await readdir(targetDir);
+    } catch {
+      existing = [];
+    }
+
     await Promise.all(
-      names.slice(index, index + 64).map(async (name) => {
-        const target = path.join(targetDir, name);
-        if (existsSync(target)) return;
-
-        try {
-          await link(path.join(MEDIA_ROOT, name), target);
-        } catch {
-          await copyFile(path.join(MEDIA_ROOT, name), target);
-        }
-        linked += 1;
-      }),
+      existing
+        .filter((name) => !wanted.has(name) && isManagedMediaFile(name))
+        .map(async (name) => {
+          await rm(path.join(targetDir, name), { force: true });
+          removed += 1;
+        }),
     );
   }
 
-  const existing = await readdir(targetDir);
-  await Promise.all(
-    existing
-      .filter((name) => !wanted.has(name))
-      .map((name) => rm(path.join(targetDir, name), { force: true })),
-  );
-
-  return linked;
+  return { copied, removed };
 }

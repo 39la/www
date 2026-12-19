@@ -29,7 +29,8 @@ describe("[[wikilinks]]", () => {
   test("見出し付きリンクもページに解決する", async () => {
     const html = await render("[[Note#見出し]]", options);
 
-    expect(html).toContain('<a href="/Note/">Note#見出し</a>');
+    expect(html).toContain('href="/Note/#%E8%A6%8B%E5%87%BA%E3%81%97"');
+    expect(html).toContain(">Note</a>");
   });
 
   test("未解決リンクは検索への赤リンクになる", async () => {

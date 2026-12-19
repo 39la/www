@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createMedia } from "@saqula/media";
 import { createContentImageIndex, createIgnoreRules } from "@saqula/app-core";
 import { createLocalizeImage } from "@saqula/app-core";
 
@@ -25,6 +26,8 @@ function resolveDir(value: string): string {
   if (value.startsWith("~/")) return path.join(homedir(), value.slice(2));
   return path.isAbsolute(value) ? value : path.resolve(value);
 }
+
+export const media = createMedia({ cacheDir: path.resolve(".cache/media") });
 
 function contentSourceDirs(): string[] {
   return config.content.sources.map((source) => resolveDir(source.dir));
@@ -58,6 +61,7 @@ async function buildContentImageIndex() {
     content.sources,
     resolveContentPath,
     (source, relativePath) => rules.get(source.name)?.ignores(relativePath) ?? false,
+    media,
   );
 }
 
@@ -66,4 +70,4 @@ export function getContentImages() {
   return pending;
 }
 
-export const localizeImage = createLocalizeImage(contentSourceDirs);
+export const localizeImage = createLocalizeImage(contentSourceDirs, media);

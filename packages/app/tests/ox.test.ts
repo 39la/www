@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
 import type { Page, PageCatalog } from "@saqula/app-core";
+import { createLinkCards } from "@saqula/link-cards";
 import { renderOx } from "../src/render/ox";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -14,8 +15,19 @@ const catalog = {
   },
 } as unknown as PageCatalog<Page>;
 
+function compact(html: string): string {
+  return html.replace(/>\s+</g, "><");
+}
+
 function render(source: string) {
-  return renderOx(root, source, `${root}content/ox-test.md`, catalog, "https://example.com");
+  return renderOx(
+    root,
+    source,
+    `${root}content/ox-test.md`,
+    catalog,
+    "https://example.com",
+    createLinkCards({ enabled: false }),
+  );
 }
 
 describe("renderOx", () => {
@@ -42,21 +54,18 @@ const value = 1;
 `;
 
     const result = await render(source);
+    const html = compact(result.html);
 
-    expect(result.html).toContain('<h1 id="見出し">');
-    expect(result.html).toContain('class="header-anchor"');
-    expect(result.html).toContain(
-      'class="ox-container ox-container--message message message-alert"',
-    );
-    expect(result.html).toContain(
+    expect(html).toContain('<h1 id="見出し">');
+    expect(html).toContain('class="header-anchor"');
+    expect(html).toContain('<aside class="message message-alert">');
+    expect(html).toContain(
       '<aside class="callout callout-note"><p class="callout-title">Note</p><div class="callout-content">',
     );
-    expect(result.html).toContain('<a href="/existing/">Existing</a>');
-    expect(result.html).toContain('class="is-missing"');
-    expect(result.html).toContain('<section class="footnotes"');
-    expect(result.html).toContain(
-      '<p>インライン <a href="#fnref-inline-1" aria-label="Back to reference 1">↩</a></p>',
-    );
+    expect(html).toContain('<a href="/existing/">Existing</a>');
+    expect(html).toContain('class="is-missing"');
+    expect(html).toContain('<section class="footnotes"');
+    expect(html).toContain('<a href="#fnref-inline-1" aria-label="Back to reference 1">↩</a>');
     expect(result.html).toContain('<pre class="astro-code');
     expect(result.html).toContain("<br>");
     expect(result.toc).toEqual([{ depth: 1, text: "見出し", slug: "見出し", children: [] }]);
@@ -91,17 +100,19 @@ const value = 1;
 中身
 :::`;
 
-    const { html } = await render(source);
+    const { html: raw } = await render(source);
+    const html = compact(raw);
 
-    expect(html).toContain('<aside class="ox-container ox-container--message message">');
-    expect(html).toContain("message message-alert");
-    expect(html).toContain("note note-info");
-    expect(html).toContain("note note-warn");
-    expect(html).toContain("note note-alert");
+    expect(html).toContain('<aside class="message">');
+    expect(html).toContain('class="message message-alert"');
+    expect(html).toContain('class="note note-info"');
+    expect(html).toContain('class="note note-warn"');
+    expect(html).toContain('class="note note-alert"');
     expect(html).not.toContain("ox-container-title");
     expect(html).not.toContain("独自タイトル");
-    expect(html).toContain('<details class="ox-container ox-container--details details">');
-    expect(html).toContain('<summary>詳細</summary><div class="details-content">');
+    expect(html).toContain(
+      '<details class="details"><summary>詳細</summary><div class="details-content">',
+    );
     expect(html).toContain("<p>中身</p>");
   });
 
@@ -130,7 +141,8 @@ const value = 1;
 > [!NOTE] See **this**
 > next line`;
 
-    const { html } = await render(source);
+    const { html: raw } = await render(source);
+    const html = compact(raw);
 
     expect(html).toContain(
       '<aside class="callout callout-note"><p class="callout-title"><strong>Title</strong> bold</p><div class="callout-content">',
@@ -152,9 +164,9 @@ const value = 1;
     expect(html).toContain(
       '<aside class="callout callout-quote"><p class="callout-title">引用</p>',
     );
-    expect(html).toContain("<p>See <strong>this</strong>\nnext line</p>");
-    expect(html).not.toContain("[!note]");
-    expect(html).not.toContain("[!hint]");
+    expect(raw).toContain("<p>See <strong>this</strong>\nnext line</p>");
+    expect(raw).not.toContain("[!note]");
+    expect(raw).not.toContain("[!hint]");
   });
 
   test("未対応の ::: は内容を保った directive にし、コードフェンス内は触らない", async () => {

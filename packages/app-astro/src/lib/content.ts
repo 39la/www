@@ -9,6 +9,7 @@ import {
   type Page,
 } from "@saqula/app-core";
 import { getContent, resolveContentPath } from "./config";
+import { mediaStore } from "./media-store";
 
 type LoaderFormat = "markdown" | "cosense" | "link";
 
@@ -107,6 +108,7 @@ async function buildImageIndex() {
     content.sources,
     resolveContentPath,
     (source, relativePath) => rules.get(source.name)?.ignores(relativePath) ?? false,
+    mediaStore,
   );
 }
 

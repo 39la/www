@@ -6,6 +6,7 @@ export {
   isReservedPage,
   pageDetails,
   pageOgPath,
+  RESERVED_OUTPUT_SEGMENTS,
   rawContentType,
   sortPagesByCreated,
   sortPagesByTitle,
@@ -14,7 +15,14 @@ export {
 } from "./content/page";
 export { createContentImageIndex } from "./content/images";
 export { dateTime, pageDates, type DateSource, type PageDates } from "./content/dates";
-export { loadPages, type LoadResult, type Page } from "./content/loader";
+export {
+  loadPages,
+  type LoadOptions,
+  type LoadResult,
+  type Page,
+  type SiteConfig,
+  type SourceConfig,
+} from "./content/loader";
 export {
   createIgnoreRules,
   discoverSourceFiles,
@@ -25,13 +33,25 @@ export {
 } from "./content/files";
 export { createLocalizeImage, sectionLabel } from "./content/metadata";
 export {
+  describePage,
+  catalogPageOf,
+  type DescribePageInput,
+  type PageDescription,
+} from "./content/describe-page";
+export {
   isTypedRef,
   PageCatalog,
   type CatalogPage,
   type CatalogResolution,
   type LinkKind,
 } from "./content/catalog";
-export type { PageGraph } from "./content/graph";
+export {
+  buildPageGraph,
+  type PageGraph,
+  type PageGraphInput,
+  type PageGraphIssue,
+  type PageGraphOptions,
+} from "./content/graph";
 export {
   buildRelatedGraph,
   createCatalog,
@@ -76,10 +96,13 @@ export {
 } from "./output/discord";
 export {
   articleDescriptor,
+  DEFAULT_DESCRIPTOR_COPY,
   indexDescriptor,
   linkDescriptor,
   notFoundDescriptor,
   resolvePageMetadata,
+  type DescriptorCopy,
+  type DescriptorOptions,
   type IndexDescriptorOptions,
   type MetadataInput,
   type OpenGraph,
@@ -90,4 +113,4 @@ export {
 export { buildJsonLd, serializeJsonLd, type JsonLdInput } from "./output/jsonld";
 export { writeFileAtomic } from "./output/cache";
 export { rotateOutDir } from "./output/dist";
-export type { SiteInfo, SiteMeta } from "./site";
+export { openGraphLocale, siteLocale, type SiteInfo, type SiteMeta } from "./site";

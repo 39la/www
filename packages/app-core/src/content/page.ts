@@ -109,7 +109,7 @@ export function sortPagesByCreated(pages: readonly Page[]): Page[] {
   return [...pages].sort(comparePagesByCreated);
 }
 
-const RESERVED_OUTPUTS = new Set([
+export const RESERVED_OUTPUT_SEGMENTS: ReadonlySet<string> = new Set([
   "_astro",
   "_headers",
   ".well-known",
@@ -135,9 +135,13 @@ const RESERVED_OUTPUTS = new Set([
   "404.html",
 ]);
 
-export function isReservedOutputPath(pagePath: string): boolean {
+export function isReservedOutputPath(
+  pagePath: string,
+  additional: readonly string[] = [],
+): boolean {
   const segment = pagePath.split("/")[1]?.toLowerCase() ?? "";
-  return RESERVED_OUTPUTS.has(segment);
+  if (RESERVED_OUTPUT_SEGMENTS.has(segment)) return true;
+  return additional.some((value) => value.toLowerCase() === segment);
 }
 
 export function isReservedPage(page: Page): boolean {

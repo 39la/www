@@ -12,14 +12,6 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileTypeFromBuffer, fileTypeFromFile } from "file-type";
 
-/**
- * 画像の実体から MIME と拡張子を決める。
- *
- * Content-Type は `application/octet-stream` のことも、`image/jpg` のような
- * 非標準のこともある。拡張子はキャッシュファイル名と配信ヘッダに使うので、
- * 先頭バイトを見て決める。SVG だけはテキストなので別扱い。
- */
-
 export type ImageMime =
   | "image/png"
   | "image/jpeg"
@@ -114,27 +106,7 @@ function isSvg(bytes: Uint8Array): boolean {
   return text.startsWith("<svg") || (text.startsWith("<?xml") && text.includes("<svg"));
 }
 
-export let MEDIA_ROOT = path.join(process.cwd(), ".cache", "media");
-
-export function setMediaRoot(root: string): void {
-  MEDIA_ROOT = root;
-}
 const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
-
-function storeMediaBytes(bytes: Uint8Array, type: ImageType): string {
-  const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 24);
-  const pathname = `/media/${hash}.${type.extension}`;
-  const filePath = path.join(MEDIA_ROOT, `${hash}.${type.extension}`);
-
-  if (!existsSync(filePath)) {
-    mkdirSync(MEDIA_ROOT, { recursive: true });
-    const temporary = `${filePath}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
-    writeFileSync(temporary, bytes);
-    renameSync(temporary, filePath);
-  }
-
-  return pathname;
-}
 
 interface CacheEntry {
   mtimeMs: number;
@@ -142,30 +114,55 @@ interface CacheEntry {
   pathname: string | null;
 }
 
-const cache = new Map<string, CacheEntry>();
-
-export function ingestLocalImage(filePath: string, type: ImageType): string | null {
-  const absolute = path.resolve(filePath);
-
-  let stat;
-  try {
-    stat = statSync(absolute);
-  } catch {
-    return null;
-  }
-
-  const cached = cache.get(absolute);
-  if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
-    return cached.pathname;
-  }
-
-  const pathname = storeImage(absolute, stat, type);
-  cache.set(absolute, { mtimeMs: stat.mtimeMs, size: stat.size, pathname });
-  return pathname;
+export interface MediaStore {
+  readonly root: string;
+  ingestLocalImage(filePath: string, type: ImageType): string | null;
 }
 
-function storeImage(absolute: string, stat: Stats, type: ImageType): string | null {
-  if (!stat.isFile() || stat.size === 0 || stat.size > MAX_MEDIA_BYTES) return null;
+export function createMediaStore(root: string): MediaStore {
+  const mediaRoot = path.resolve(root);
+  const cache = new Map<string, CacheEntry>();
 
-  return storeMediaBytes(readFileSync(absolute), type);
+  const storeMediaBytes = (bytes: Uint8Array, type: ImageType): string => {
+    const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 24);
+    const pathname = `/media/${hash}.${type.extension}`;
+    const filePath = path.join(mediaRoot, `${hash}.${type.extension}`);
+
+    if (!existsSync(filePath)) {
+      mkdirSync(mediaRoot, { recursive: true });
+      const temporary = `${filePath}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+      writeFileSync(temporary, bytes);
+      renameSync(temporary, filePath);
+    }
+
+    return pathname;
+  };
+
+  const storeImage = (absolute: string, stat: Stats, type: ImageType): string | null => {
+    if (!stat.isFile() || stat.size === 0 || stat.size > MAX_MEDIA_BYTES) return null;
+    return storeMediaBytes(readFileSync(absolute), type);
+  };
+
+  return {
+    root: mediaRoot,
+    ingestLocalImage(filePath: string, type: ImageType): string | null {
+      const absolute = path.resolve(filePath);
+
+      let stat;
+      try {
+        stat = statSync(absolute);
+      } catch {
+        return null;
+      }
+
+      const cached = cache.get(absolute);
+      if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
+        return cached.pathname;
+      }
+
+      const pathname = storeImage(absolute, stat, type);
+      cache.set(absolute, { mtimeMs: stat.mtimeMs, size: stat.size, pathname });
+      return pathname;
+    },
+  };
 }

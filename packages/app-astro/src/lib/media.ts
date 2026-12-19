@@ -4,11 +4,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { APIRoute, AstroIntegration, MiddlewareHandler } from "astro";
 import { createLocalizeImage } from "@saqula/app-core";
-import { MEDIA_ROOT, rewriteHtmlImages, syncMediaFiles } from "@saqula/media";
 import { respond } from "./http";
 import { contentSourceDirs } from "./config";
+import { mediaStore } from "./media-store";
 
-const localize = createLocalizeImage(contentSourceDirs);
+const localize = createLocalizeImage(contentSourceDirs, mediaStore);
 
 const MEDIA_MIME: Record<string, string> = {
   avif: "image/avif",
@@ -66,7 +66,7 @@ export async function localizeBuiltHtml(root: string, concurrency = 8): Promise<
     await Promise.all(
       files.slice(index, index + concurrency).map(async (file) => {
         const html = await readFile(file, "utf8");
-        const rewritten = await rewriteHtmlImages(html, localize);
+        const rewritten = await mediaStore.rewriteHtmlImages(html, localize);
 
         for (const pathname of rewritten.used) used.add(pathname);
         if (rewritten.html !== html) await writeFile(file, rewritten.html);
@@ -74,8 +74,8 @@ export async function localizeBuiltHtml(root: string, concurrency = 8): Promise<
     );
   }
 
-  const copied = await syncMediaFiles(path.join(root, "media"), used);
-  return { pages: files.length, files: used.size, copied };
+  const synced = await mediaStore.syncMediaFiles(path.join(root, "media"), used, { prune: true });
+  return { pages: files.length, files: used.size, copied: synced.copied };
 }
 
 async function htmlFiles(root: string): Promise<string[]> {
@@ -89,8 +89,9 @@ export const GET: APIRoute = async ({ params }) => {
   const name = params.path;
   if (!name) return notFound();
 
-  const file = path.resolve(MEDIA_ROOT, name);
-  if (!file.startsWith(MEDIA_ROOT + path.sep) || !existsSync(file)) return notFound();
+  const root = mediaStore.root;
+  const file = path.resolve(root, name);
+  if (!file.startsWith(root + path.sep) || !existsSync(file)) return notFound();
 
   const mime = MEDIA_MIME[path.extname(file).slice(1).toLowerCase()];
   if (!mime) return notFound();
@@ -138,5 +139,5 @@ function htmlResponse(transform: (html: string) => string | Promise<string>): Mi
 }
 
 export const onRequest = htmlResponse(
-  async (html) => (await rewriteHtmlImages(html, localize)).html,
+  async (html) => (await mediaStore.rewriteHtmlImages(html, localize)).html,
 );

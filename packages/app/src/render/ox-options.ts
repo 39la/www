@@ -8,7 +8,7 @@ export const oxBaseOptions = {
   strikethrough: true,
   cjkEmphasis: true,
   wikiLinks: false,
-  containers: { types: { message: { title: "Message" } } },
+  containers: false,
   headingPermalinks: false,
   highlight: false,
   toc: true,

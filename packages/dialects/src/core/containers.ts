@@ -2,162 +2,146 @@ import type { Paragraph } from "mdast";
 import type { DialectContext } from "./context";
 import type { ResolvedContainerOptions } from "../options";
 import type { NoteSeverity } from "../types";
-import {
-  element,
-  text,
-  textContent,
-  type Directive,
-  type ElementProperties,
-  type Node,
-} from "./nodes";
+import { element, text, textContent, type Directive, type ElementProperties } from "./nodes";
 import { containerRest } from "./source";
+
+export type ContainerPlan =
+  | { kind: "drop" }
+  | { kind: "unwrap" }
+  | {
+      kind: "element";
+      tag: "aside" | "details" | "div";
+      properties: ElementProperties;
+      title?: string;
+      wrapContent?: boolean;
+      warning?: string;
+    };
+
+export function resolveContainer(
+  name: string,
+  rest: string,
+  attributes: Directive["attributes"],
+  options: ResolvedContainerOptions | null,
+): ContainerPlan {
+  const lower = name.toLowerCase();
+
+  if (!options) return { kind: "unwrap" };
+
+  switch (lower) {
+    case "message": {
+      if (!options.message) return { kind: "unwrap" };
+      const alert = rest.toLowerCase() === "alert";
+      const warning =
+        rest !== "" && !alert
+          ? `:::message の "${rest}" は解釈できません。alert だけ対応しています。`
+          : undefined;
+      return {
+        kind: "element",
+        tag: "aside",
+        properties: { className: alert ? ["message", "message-alert"] : "message" },
+        warning,
+      };
+    }
+
+    case "details": {
+      if (!options.details) return { kind: "unwrap" };
+      const openValue = attributes?.open;
+      const open = openValue !== undefined && openValue !== "false";
+      const properties: ElementProperties = { className: "details" };
+      if (open) properties.open = true;
+      return {
+        kind: "element",
+        tag: "details",
+        properties,
+        title: rest || options.detailsFallbackTitle,
+        wrapContent: true,
+      };
+    }
+
+    case "note": {
+      if (!options.note) return { kind: "unwrap" };
+      const severity = noteSeverity(rest);
+      return {
+        kind: "element",
+        tag: "aside",
+        properties: { className: ["note", `note-${severity.severity}`] },
+        warning: severity.warning,
+      };
+    }
+
+    default: {
+      if (options.unknown === "drop") return { kind: "drop" };
+      const safeName = lower.replace(/[^a-z0-9-]/gu, "-");
+      return {
+        kind: "element",
+        tag: "div",
+        properties: { className: ["directive", "directive-unknown", `directive-${safeName}`] },
+        warning: `未対応の :::${lower} です。内容をそのまま出力します。`,
+      };
+    }
+  }
+}
 
 export function transformContainer(
   node: Directive,
   context: DialectContext,
-  options: ResolvedContainerOptions,
+  options: ResolvedContainerOptions | null,
 ): void {
-  const name = node.name.toLowerCase();
-  const label = directiveLabel(node);
-  const rest = label ?? containerRest(node, context.source);
-  const children = node.children.filter((child) => !isDirectiveLabel(child));
+  const plan = resolveContainer(
+    node.name,
+    directiveLabel(node) ?? containerRest(node, context.source),
+    node.attributes,
+    options,
+  );
 
-  switch (name) {
-    case "message":
-      if (!options.message) {
-        context.replaceNode(node, children);
-        return;
-      }
-
-      renderMessage(node, context, rest, children);
-      return;
-
-    case "details":
-      if (!options.details) {
-        context.replaceNode(node, children);
-        return;
-      }
-
-      renderDetails(node, context, rest, children, options);
-      return;
-
-    case "note":
-      if (!options.note) {
-        context.replaceNode(node, children);
-        return;
-      }
-
-      renderNote(node, context, rest, children);
-      return;
-
-    default:
-      renderUnknown(node, context, name, children, options);
-  }
-}
-
-function renderMessage(
-  node: Directive,
-  context: DialectContext,
-  rest: string,
-  children: Node[],
-): void {
-  const alert = rest.toLowerCase() === "alert";
-
-  if (rest !== "" && !alert) {
-    context.report({
-      message: `:::message の "${rest}" は解釈できません。alert だけ対応しています。`,
+  if (plan.kind === "unwrap") {
+    context.replaceNode(
       node,
-      severity: "warning",
-    });
+      node.children.filter((child) => !isDirectiveLabel(child)),
+    );
+    return;
   }
 
-  context.replaceNode(
-    node,
-    element("aside", { className: alert ? ["message", "message-alert"] : "message" }, children),
-  );
-}
-
-function renderDetails(
-  node: Directive,
-  context: DialectContext,
-  rest: string,
-  children: Node[],
-  options: ResolvedContainerOptions,
-): void {
-  const title = rest || options.detailsFallbackTitle;
-  const openValue = node.attributes?.open;
-  const open = openValue !== undefined && openValue !== "false";
-  const properties: ElementProperties = { className: "details" };
-
-  if (open) properties.open = true;
-
-  const content =
-    children.length > 0 ? [element("div", { className: "details-content" }, children)] : [];
-
-  context.replaceNode(
-    node,
-    element("details", properties, [element("summary", {}, [text(title)]), ...content]),
-  );
-}
-
-function renderNote(
-  node: Directive,
-  context: DialectContext,
-  rest: string,
-  children: Node[],
-): void {
-  const severity = noteSeverity(rest, node, context);
-
-  context.replaceNode(
-    node,
-    element("aside", { className: ["note", `note-${severity}`] }, children),
-  );
-}
-
-function renderUnknown(
-  node: Directive,
-  context: DialectContext,
-  name: string,
-  children: Node[],
-  options: ResolvedContainerOptions,
-): void {
-  if (options.unknown === "drop") {
+  if (plan.kind === "drop") {
     context.removeNode(node);
     return;
   }
 
-  context.report({
-    message: `未対応の :::${name} です。内容をそのまま出力します。`,
-    node,
-    severity: "warning",
-  });
+  if (plan.warning) {
+    context.report({ message: plan.warning, node, severity: "warning" });
+  }
 
-  const safeName = name.replace(/[^a-z0-9-]/gu, "-");
+  const children = node.children.filter((child) => !isDirectiveLabel(child));
 
-  context.replaceNode(
-    node,
-    element(
-      "div",
-      { className: ["directive", "directive-unknown", `directive-${safeName}`] },
-      children,
-    ),
-  );
+  if (plan.tag === "details") {
+    const content =
+      plan.wrapContent && children.length > 0
+        ? [element("div", { className: "details-content" }, children)]
+        : [];
+    context.replaceNode(
+      node,
+      element("details", plan.properties, [
+        element("summary", {}, [text(plan.title ?? "")]),
+        ...content,
+      ]),
+    );
+    return;
+  }
+
+  context.replaceNode(node, element(plan.tag, plan.properties, children));
 }
 
-function noteSeverity(rest: string, node: Directive, context: DialectContext): NoteSeverity {
+function noteSeverity(rest: string): { severity: NoteSeverity; warning?: string } {
   const value = rest.toLowerCase();
 
-  if (value === "" || value === "info") return "info";
-  if (value === "warn" || value === "warning") return "warn";
-  if (value === "alert") return "alert";
+  if (value === "" || value === "info") return { severity: "info" };
+  if (value === "warn" || value === "warning") return { severity: "warn" };
+  if (value === "alert") return { severity: "alert" };
 
-  context.report({
-    message: `:::note の "${rest}" は解釈できません。info / warn / alert のどれかを使ってください。`,
-    node,
-    severity: "warning",
-  });
-
-  return "info";
+  return {
+    severity: "info",
+    warning: `:::note の "${rest}" は解釈できません。info / warn / alert のどれかを使ってください。`,
+  };
 }
 
 function isDirectiveLabel(node: unknown): node is Paragraph {

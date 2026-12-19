@@ -66,6 +66,34 @@ export default defineConfig({
 });
 ```
 
+## ox-content アダプタ
+
+`@saqula/dialects/ox` は ox-content の Markdown レンダラ向けアダプタ。
+
+```ts
+import { createOxContentMarkdownRenderer } from "@ox-content/vite-plugin/markdown";
+import { oxDialects, oxDialectsHast, prepareOxSource } from "@saqula/dialects/ox";
+
+const prepared = prepareOxSource(source, options);
+const renderer = createOxContentMarkdownRenderer({
+  root: cwd,
+  oxContent: {
+    containers: false,
+    transformers: [oxDialects(options)],
+  },
+});
+const result = await renderer.render({ source: prepared.source, documentPath: filePath });
+
+const processor = unified().use(oxDialectsHast(options)).use(rehypeStringify);
+```
+
+- `prepareOxSource` は `:::` コンテナを HTML ラッパーへ展開し、ox-content のネイティブなコンテナ機能に頼らず Sätteri と同じマークアップにする。返す `warnings` を診断として使える。
+- `oxDialects` は ox-content の mdast トランスフォーマー。callout・wikilink・インライン脚注・ソフトブレークを変換する。ox-content は mdast の `data.hName` / `data.hProperties` を解釈しないため、アダプタが等価な HTML と属性へ落とす。
+- `oxDialectsHast` は rehype プラグイン。callout タイトルの余分な空白を取り除き、画像キャプションを `figure > figcaption` にする。
+- リンク解決は `wikiLinks.resolve` を渡す。埋め込み `![[...]]` は `resolve(target, { isEmbed: true })` が `{ href, kind: "attachment" }` を返すと画像になる。
+
+Sätteri と ox-content の両エンジンで、コンテナ・callout・wikilink・画像キャプションの出力が同じ契約になることを結合テストで確認している。脚注の GFM マークアップは各エンジンのレンダラが決めるため、参照・定義・強調の保持を共通の契約とする。
+
 ## 出力
 
 ```md
@@ -264,7 +292,7 @@ satteriDialects({
 
 - `:::` を使うには `features.directive: true`、`[[...]]` を使うには
   `features.wikilinks: true` が必要。
-- wikilink の見出し・block はページへのリンクまで。フラグメントはまだ付けない。
+- wikilink の見出し・block は解決先 href に `#見出し` / `#^block` を付ける。`href` に既に `#` があるときは触らない。
 - ノートの transclusion（`![[Note]]` の本文展開）は未対応。リンクに落とす。
 - インライン脚注の入れ子、リンクの中、見出しの中、GFM 脚注定義の中は未対応。
 - 画像キャプションは Zenn の `*caption*` だけ。GitHub の生 HTML はそのまま通し、

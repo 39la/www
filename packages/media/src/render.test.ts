@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { rewriteHtmlImages, type ResolvedImage } from "./render";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { createMediaRenderer, type ImageResolver, type ResolvedImage } from "./render";
+
+const cacheDir = await mkdtemp(path.join(tmpdir(), "saqula-media-test-"));
+const renderer = createMediaRenderer({ cacheDir });
+const rewriteHtmlImages = (html: string, resolve: ImageResolver) =>
+  renderer.rewriteHtmlImages(html, resolve);
 
 const resolved: ResolvedImage = {
   src: "/media/abc-400q82.webp",

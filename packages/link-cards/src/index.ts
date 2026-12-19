@@ -12,11 +12,10 @@ export {
   sameUrl,
 } from "./url";
 export { embedMarkup, matchEmbed, resolveEmbedAsync, type EmbedInfo } from "./embeds";
-export { renderUrlBlockSync, urlBlockHast } from "./render";
 export {
-  configureLinkCards,
-  resolveLink,
-  resolveLinkSync,
+  createLinkCards,
+  type LinkCards,
+  type LinkCardsOptions,
   type LinkContent,
   type LinkResolution,
 } from "./service";

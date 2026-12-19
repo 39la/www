@@ -2,7 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { globSync } from "tinyglobby";
 import { normalizeKey } from "@saqula/content";
-import { detectImageTypeFromFile, ingestLocalImage, type ImageType } from "@saqula/media";
+import { detectImageTypeFromFile, type ImageType, type Media } from "@saqula/media";
 import type { FileSource } from "./files";
 
 const IMAGE_EXTENSION = /\.(?:png|jpe?g|gif|webp|avif|jxl|svg|bmp|ico)$/i;
@@ -30,6 +30,7 @@ export async function createContentImageIndex(
   sources: readonly FileSource[],
   resolveDir: (value: string) => string,
   isIgnored: (source: FileSource, relativePath: string) => boolean,
+  media: Media,
 ): Promise<ContentImageIndex> {
   const byBase = new Map<string, ContentImage[]>();
   const byPath = new Map<string, ContentImage[]>();
@@ -78,7 +79,7 @@ export async function createContentImageIndex(
       if (!normalized) return undefined;
 
       const candidates = byPath.get(normalized) ?? byBase.get(path.posix.basename(normalized));
-      return localize(nearest(candidates, fileURL));
+      return localize(nearest(candidates, fileURL), media);
     },
     resolveLocal(url, fileURL) {
       if (!fileURL) return undefined;
@@ -88,7 +89,7 @@ export async function createContentImageIndex(
 
       const absolutePath = path.resolve(path.dirname(fileURLToPath(fileURL)), safeDecode(trimmed));
       const matches = byAbsolute.get(absoluteKey(absolutePath));
-      return matches?.length === 1 ? localize(matches[0]) : undefined;
+      return matches?.length === 1 ? localize(matches[0], media) : undefined;
     },
   };
 }
@@ -142,9 +143,9 @@ function nearest(candidates: readonly ContentImage[] | undefined, fileURL: URL |
   return first.candidate;
 }
 
-function localize(image: ContentImage | undefined): string | undefined {
+function localize(image: ContentImage | undefined, media: Media): string | undefined {
   if (!image) return undefined;
-  return ingestLocalImage(image.absolutePath, image.type) ?? undefined;
+  return media.ingestLocalImage(image.absolutePath, image.type) ?? undefined;
 }
 
 function add<T>(map: Map<string, T[]>, key: string, value: T): void {

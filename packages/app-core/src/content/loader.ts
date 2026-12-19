@@ -15,21 +15,23 @@ import {
 import { pageDates, primePageDates, type DateSource } from "./dates";
 import { describePage } from "./describe-page";
 import { createContentImageIndex } from "./images";
+import { createMedia, type Media } from "@saqula/media";
 import { parseLinkTarget } from "@saqula/content";
 import { splitFrontmatter } from "@saqula/content";
-import { resolvePageMetadata } from "./metadata";
+import { resolvePageSummary } from "./metadata";
 import { discoverSourceFiles, readSourceFiles, type FileSource } from "./files";
 
-interface SourceConfig extends FileSource {
+export interface SourceConfig extends FileSource {
   visibility?: VisibilityInput;
 }
 
-interface SiteConfig {
+export interface SiteConfig {
   site?: {
     url?: string;
     name?: string;
     description?: string;
     author?: string;
+    locale?: string;
   };
   content: {
     sources: SourceConfig[];
@@ -77,8 +79,14 @@ export interface LoadResult {
   siteName: string;
   siteDescription: string;
   siteAuthor: string;
+  siteLocale: string;
   cosenseProject: string | undefined;
   client: { enabled: boolean; pageList: boolean };
+}
+
+export interface LoadOptions {
+  config?: SiteConfig;
+  media?: Media;
 }
 
 function resolveDir(root: string, dir: string): string {
@@ -87,12 +95,13 @@ function resolveDir(root: string, dir: string): string {
   return path.resolve(root, dir);
 }
 
-export async function loadPages(root: string): Promise<LoadResult> {
-  const config = JSON.parse(
-    await fs.readFile(path.join(root, "site.config.json"), "utf8"),
-  ) as SiteConfig;
+export async function loadPages(root: string, options: LoadOptions = {}): Promise<LoadResult> {
+  const config =
+    options.config ??
+    (JSON.parse(await fs.readFile(path.join(root, "site.config.json"), "utf8")) as SiteConfig);
 
   const siteUrl = (config.site?.url ?? "https://example.com").replace(/\/+$/, "");
+  const media = options.media ?? createMedia();
   const profile = {
     image: 0,
     scan: 0,
@@ -129,6 +138,7 @@ export async function loadPages(root: string): Promise<LoadResult> {
     config.content.sources,
     (dir) => resolveDir(root, dir),
     (source, relativePath) => rulesBySource.get(source.name)?.ignores(relativePath) ?? false,
+    media,
   );
   profile.image = performance.now() - imageStart;
 
@@ -198,7 +208,7 @@ export async function loadPages(root: string): Promise<LoadResult> {
           updated: typeof data.updated === "string" ? data.updated : undefined,
         };
         const summaryStart = performance.now();
-        const metadata = resolvePageMetadata({
+        const summary = resolvePageSummary({
           body,
           format: description.format,
           title: description.title,
@@ -226,11 +236,11 @@ export async function loadPages(root: string): Promise<LoadResult> {
           extension: description.extension,
           format: description.format,
           target,
-          section: metadata.section,
+          section: summary.section,
           visibility: resolvedVisibility.visibility,
           redactedLines: redactedBody.removed,
-          summary: metadata.summary,
-          thumbnail: metadata.thumbnail,
+          summary: summary.summary,
+          thumbnail: summary.thumbnail,
         };
         pages.push(page);
         pendingDates.push({ page, source: dateSource });
@@ -270,6 +280,7 @@ export async function loadPages(root: string): Promise<LoadResult> {
     siteName: config.site?.name ?? "site",
     siteDescription: config.site?.description ?? "",
     siteAuthor: config.site?.author ?? config.site?.name ?? "site",
+    siteLocale: config.site?.locale ?? "ja",
     cosenseProject: config.content.cosenseProject,
     client: {
       enabled: config.client?.enabled ?? true,

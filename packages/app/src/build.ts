@@ -3,43 +3,36 @@ import { readFileSync, readdirSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { configureLinkCards } from "@saqula/link-cards";
-import {
-  configureMedia,
-  flushMediaMetadata,
-  mediaProfile,
-  rewriteHtmlImages,
-  syncMediaFiles,
-} from "@saqula/media";
+import { createLinkCards } from "@saqula/link-cards";
 import { createOg, type OgRenderer } from "@saqula/og";
 import { generateOgImages, resolveOgImageOptions } from "@ox-content/vite-plugin";
 import sharp from "sharp";
-import { localizeImage } from "./content";
+import { localizeImage, media } from "./content";
 
-configureMedia({ cacheDir: path.resolve(".cache/media") });
-configureLinkCards({ cacheDir: path.resolve(".cache/links") });
+export const linkCards = createLinkCards({ cacheDir: path.resolve(".cache/links") });
 
 const used = new Set<string>();
 let registered = false;
 
 async function copyUsed(): Promise<void> {
-  await syncMediaFiles(path.resolve("dist/media"), used);
+  await media.syncMediaFiles(path.resolve("dist/media"), used, { prune: true });
 }
 
 export async function rewriteMedia(html: string): Promise<string> {
-  const { html: next, used: pageUsed } = await rewriteHtmlImages(html, localizeImage);
+  const { html: next, used: pageUsed } = await media.rewriteHtmlImages(html, localizeImage);
   for (const pathname of pageUsed) used.add(pathname);
 
   if (!registered) {
     registered = true;
     process.once("beforeExit", () => {
       if (process.env.OX_PROFILE === "1") {
-        const p = mediaProfile();
+        const p = media.profile();
         console.log(
           `[profile:media] calls=${p.calls} withImages=${p.withImages} images=${p.images} parse=${p.parse.toFixed(0)}ms resolve=${p.resolve.toFixed(0)}ms serialize=${p.serialize.toFixed(0)}ms variants=${p.variants} cache=${p.cache} meta=${p.meta.toFixed(0)}ms check=${p.check.toFixed(0)}ms encode=${p.encode.toFixed(0)}ms`,
         );
       }
-      flushMediaMetadata()
+      media
+        .flushMetadata()
         .then(copyUsed)
         .catch((error) => console.error(`[media] copy failed: ${String(error)}`));
     });
@@ -72,7 +65,11 @@ const OG_OPTIONS = resolveOgImageOptions({
   takumi: { fonts: FONT_FILES, systemFontFallback: true },
 });
 
-const renderOgImage: OgRenderer = async ({ title, description, siteName }) => {
+const renderOgImage: OgRenderer<{
+  title: string;
+  description: string | undefined;
+  siteName: string;
+}> = async ({ title, description, siteName }) => {
   const key = createHash("sha1")
     .update(`${title}\n${description ?? ""}\n${siteName}\n${TEMPLATE_HASH}`)
     .digest("hex")
@@ -93,10 +90,27 @@ const renderOgImage: OgRenderer = async ({ title, description, siteName }) => {
   return new Uint8Array(webp);
 };
 
-const renderOgImageCached = createOg({
+function isWebp(data: Uint8Array): boolean {
+  return (
+    data.length >= 12 &&
+    data[0] === 0x52 &&
+    data[1] === 0x49 &&
+    data[2] === 0x46 &&
+    data[3] === 0x46 &&
+    data[8] === 0x57 &&
+    data[9] === 0x45 &&
+    data[10] === 0x42 &&
+    data[11] === 0x50
+  );
+}
+
+const ogImages = createOg<{ title: string; description: string | undefined; siteName: string }>({
   renderer: renderOgImage,
-  cacheKey: TEMPLATE_HASH,
+  digest: ({ title, description, siteName }) =>
+    [title, description ?? "", siteName, TEMPLATE_HASH].join("\n"),
   cacheDir: path.resolve(".cache/og"),
+  extension: "webp",
+  validate: isWebp,
 });
 
 export async function renderOg(
@@ -104,5 +118,6 @@ export async function renderOg(
   description: string | undefined,
   siteName: string,
 ): Promise<Uint8Array> {
-  return renderOgImageCached({ title, description, siteName });
+  const { bytes } = await ogImages.render({ title, description, siteName });
+  return bytes;
 }

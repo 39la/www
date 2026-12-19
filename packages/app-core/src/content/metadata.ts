@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { PAGE_EXTENSION, trimSlashes, type PageFormat } from "@saqula/content";
 import { cosenseImageUrls, cosensePlainText, cosenseTitle } from "@saqula/cosense";
 import { displayText } from "@osdlc/markdown-link";
-import { MEDIA_ROOT, resolveMedia, type ResolvedImage } from "@saqula/media";
+import { createMedia, type Media, type ResolvedImage } from "@saqula/media";
 import { fenceLines } from "@saqula/visibility";
 
 const BARE_URL = /https?:\/\/\S+/giu;
@@ -182,21 +182,24 @@ export function sectionLabel(section: string): string {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-export function createLocalizeImage(contentSourceDirs: () => string[]) {
+export function createLocalizeImage(
+  contentSourceDirs: () => string[],
+  media: Media = createMedia(),
+) {
   const sourceCache = new Map<string, string | null>();
   let sourceIndex: Map<string, string> | undefined;
 
   function ingestContentMedia(name: string): void {
     if (!/^[a-f0-9]{24}(?:-\d+q\d+)?\.[a-z0-9]+$/.test(name)) return;
 
-    const target = path.join(MEDIA_ROOT, name);
+    const target = path.join(media.root, name);
     if (existsSync(target)) return;
 
     for (const dir of contentSourceDirs()) {
       const source = path.join(dir, "_media", name);
       try {
         if (!statSync(source).isFile()) continue;
-        mkdirSync(MEDIA_ROOT, { recursive: true });
+        mkdirSync(media.root, { recursive: true });
         copyFileSync(source, target);
         return;
       } catch {
@@ -273,14 +276,14 @@ export function createLocalizeImage(contentSourceDirs: () => string[]) {
     if (src.startsWith("/media/")) {
       const name = path.basename(src);
       ingestContentMedia(name);
-      return resolveMedia(src, contentMediaSource(name));
+      return media.resolveMedia(src, contentMediaSource(name));
     }
 
     // 本文が Cosense の元 URL のままでも、sidecar があればローカル配信する。
     const name = contentMediaName(src);
     if (!name) return { src };
     ingestContentMedia(name);
-    return resolveMedia(`/media/${name}`, src);
+    return media.resolveMedia(`/media/${name}`, src);
   };
 }
 
@@ -292,7 +295,7 @@ interface LocalImageIndex {
   resolveLocal(url: string, fileURL: URL | undefined): string | undefined;
 }
 
-export interface PageMetadataInput {
+export interface PageSummaryInput {
   body: string;
   format: PageFormat;
   title: string;
@@ -302,14 +305,14 @@ export interface PageMetadataInput {
   images: LocalImageIndex;
 }
 
-export interface PageMetadata {
+export interface PageSummary {
   summary: string;
   thumbnail?: string;
   section: string;
 }
 
 /** summary / thumbnail / section の優先順位を一箇所に集める。 */
-export function resolvePageMetadata(input: PageMetadataInput): PageMetadata {
+export function resolvePageSummary(input: PageSummaryInput): PageSummary {
   const { body, format, title, filePath, relativePath, data, images } = input;
   const explicitSummary = typeof data.summary === "string" ? data.summary.trim() : "";
   const plain = stripBareUrls(

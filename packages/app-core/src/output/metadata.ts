@@ -6,9 +6,7 @@ import type { SiteInfo } from "../site";
 import { homeDiscordEmbed, type DiscordComponentEmbed } from "./discord";
 import { buildJsonLd, type JsonLdInput } from "./jsonld";
 import { oembedPath } from "./oembed";
-
-const OG_FALLBACK_PATH = "/og.webp";
-const OG_LOCALE = "ja_JP";
+import { openGraphLocale, siteLocale } from "../site";
 
 export type RawContentType = "text/plain" | "text/markdown";
 
@@ -59,7 +57,7 @@ function absolute(site: SiteInfo, pathname: string): string {
 
 export function resolvePageMetadata(site: SiteInfo, input: MetadataInput): PageMetadata {
   const canonical = input.canonicalPath ? absolute(site, input.canonicalPath) : undefined;
-  const image = absolute(site, input.ogImage ?? OG_FALLBACK_PATH);
+  const image = absolute(site, input.ogImage ?? site.ogImage ?? "/og.webp");
 
   return {
     title: input.title === site.name ? input.title : `${input.title} | ${site.name}`,
@@ -72,7 +70,7 @@ export function resolvePageMetadata(site: SiteInfo, input: MetadataInput): PageM
           title: input.title,
           description: input.description,
           url: canonical,
-          locale: OG_LOCALE,
+          locale: openGraphLocale(siteLocale(site)),
           image,
           imageAlt: input.ogImageAlt,
           section: input.ogType === "article" ? input.source : undefined,
@@ -112,13 +110,46 @@ function jsonLdOf(
   );
 }
 
-export function articleDescriptor(page: Page, site: SiteInfo): PageDescriptor {
+export interface DescriptorCopy {
+  article(input: { title: string; siteName: string }): string;
+  articleWithSection(input: { title: string; siteName: string; section: string }): string;
+  link(input: { title: string; targetTitle: string }): string;
+  notFoundTitle: string;
+  notFoundDescription: string;
+}
+
+export const DEFAULT_DESCRIPTOR_COPY: DescriptorCopy = {
+  article: ({ title, siteName }) => `「${title}」は ${siteName} のページです。`,
+  articleWithSection: ({ title, siteName, section }) =>
+    `「${title}」は ${siteName} の ${section} ページです。`,
+  link: ({ targetTitle }) => `「${targetTitle}」への案内ページです。`,
+  notFoundTitle: "404 Not Found",
+  notFoundDescription: "ページが見つかりませんでした",
+};
+
+export interface DescriptorOptions {
+  /** slash ページとして扱う section。null で無効。省略時は "slashpages"。 */
+  slashSection?: string | null;
+  copy?: Partial<DescriptorCopy>;
+}
+
+function descriptorCopy(options?: DescriptorOptions): DescriptorCopy {
+  return { ...DEFAULT_DESCRIPTOR_COPY, ...options?.copy };
+}
+
+export function articleDescriptor(
+  page: Page,
+  site: SiteInfo,
+  options?: DescriptorOptions,
+): PageDescriptor {
   const details = pageDetails(page);
-  const isSlashPage = details.section === "slashpages";
+  const slashSection = options?.slashSection === undefined ? "slashpages" : options.slashSection;
+  const isSlashPage = slashSection !== null && details.section === slashSection;
   const section = details.section && !isSlashPage ? sectionLabel(details.section) : undefined;
+  const copy = descriptorCopy(options);
   const fallback = section
-    ? `「${details.title}」は ${site.name} の ${section} ページです。`
-    : `「${details.title}」は ${site.name} のページです。`;
+    ? copy.articleWithSection({ title: details.title, siteName: site.name, section })
+    : copy.article({ title: details.title, siteName: site.name });
 
   const metadata = resolvePageMetadata(site, {
     title: details.title,
@@ -150,14 +181,22 @@ export function articleDescriptor(page: Page, site: SiteInfo): PageDescriptor {
   };
 }
 
-export function linkDescriptor(page: Page, target: Page, site: SiteInfo): PageDescriptor {
+export function linkDescriptor(
+  page: Page,
+  target: Page,
+  site: SiteInfo,
+  options?: DescriptorOptions,
+): PageDescriptor {
   const details = pageDetails(page);
   const targetDetails = pageDetails(target);
 
   return {
     metadata: resolvePageMetadata(site, {
       title: details.title,
-      description: `「${targetDetails.title}」への案内ページです。`,
+      description: descriptorCopy(options).link({
+        title: details.title,
+        targetTitle: targetDetails.title,
+      }),
       noindex: true,
       ogType: "website",
       ogImageAlt: `${site.name} — ${details.title}`,
@@ -208,11 +247,12 @@ export function indexDescriptor(
   };
 }
 
-export function notFoundDescriptor(site: SiteInfo): PageDescriptor {
+export function notFoundDescriptor(site: SiteInfo, options?: DescriptorOptions): PageDescriptor {
+  const copy = descriptorCopy(options);
   return {
     metadata: resolvePageMetadata(site, {
-      title: "404 Not Found",
-      description: "ページが見つかりませんでした",
+      title: copy.notFoundTitle,
+      description: copy.notFoundDescription,
       noindex: true,
       ogType: "website",
       ogImageAlt: site.name,
