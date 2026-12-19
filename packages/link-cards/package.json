@@ -1,6 +1,6 @@
 {
   "name": "@saqula/link-cards",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "description": "Link extraction, URL policy, external metadata, card and embed rendering",
   "type": "module",

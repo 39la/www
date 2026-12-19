@@ -1,6 +1,6 @@
 {
   "name": "@saqula/dialects",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Markdown dialect plugins: containers, callouts, wiki links, inline footnotes and image captions",
   "repository": {
     "type": "git",

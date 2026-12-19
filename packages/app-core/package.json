@@ -1,6 +1,6 @@
 {
   "name": "@saqula/app-core",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "description": "Framework-independent content, link, media and output pipeline for the site app",
   "type": "module",

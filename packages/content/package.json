@@ -1,6 +1,6 @@
 {
   "name": "@saqula/content",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Visibility policy and Cosense notation: page and fragment visibility, Markdown line scanning, the Sätteri mdast plugin, and Cosense rendering.",
   "repository": {
     "type": "git",

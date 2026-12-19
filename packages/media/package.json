@@ -1,6 +1,6 @@
 {
   "name": "@saqula/media",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "description": "Content-addressed media store, image variants and HTML image rewriting",
   "type": "module",
